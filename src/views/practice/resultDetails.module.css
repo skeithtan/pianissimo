@@ -86,7 +86,9 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-m);
+  /* Concentric with the listen buttons in its bottom corners (U174): half their 40 px, plus the
+     padding and border. */
+  border-radius: calc(20px + var(--space-3) + 1px);
   background: var(--bg);
 }
 

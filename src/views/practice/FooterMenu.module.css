@@ -18,7 +18,8 @@
   /* No overflow here: the Speed presets popover opens on top of the menu. Placement sets a
      max-height (and scrolling) only when the menu cannot fit. */
   overscroll-behavior: contain;
-  border-radius: var(--radius-l);
+  /* Concentric with the controls in its corners (U174): their radius plus the side padding and border. */
+  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);

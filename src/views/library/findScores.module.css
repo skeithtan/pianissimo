@@ -1,6 +1,8 @@
 /* The guide draws its own top: the sheet's close button floats over the hero. */
 .dialog {
   --sheet-width: 1000px;
+  /* The conversation's bubbles. */
+  --bubble-radius: 24px;
 }
 
 .dialog > header {
@@ -12,7 +14,6 @@
 .dialog > header button {
   width: var(--touch);
   padding: 0;
-  border-radius: 50%;
   background: color-mix(in srgb, var(--bg-raised) 72%, transparent);
 }
 
@@ -228,7 +229,8 @@
   gap: var(--space-6);
   margin: var(--space-7) var(--space-5) 0;
   padding: var(--space-6) var(--space-6);
-  border-radius: 40px;
+  /* Concentric with the attachment bubble in its corner (U174): the bubble's radius plus the padding. */
+  border-radius: calc(var(--bubble-radius) + var(--space-6));
   background: var(--tile-moss);
 }
 
@@ -280,7 +282,7 @@
 .attachment,
 .bubble,
 .reply {
-  border-radius: 24px;
+  border-radius: var(--bubble-radius);
   background: var(--bg-raised);
 }
 
@@ -298,7 +300,8 @@
   gap: 5px;
   width: 52px;
   padding: 8px 5px;
-  border-radius: 4px;
+  /* Concentric with the attachment around it (its radius less its padding). */
+  border-radius: calc(var(--bubble-radius) - var(--space-3));
   background: var(--score-paper);
   box-shadow: 0 0 0 1px var(--border);
 }
@@ -319,6 +322,8 @@
 .bubble button {
   justify-self: start;
   margin-left: calc(-1 * var(--space-4));
+  /* In the bubble's corner, 8 px from its edges: concentric with it. */
+  border-radius: calc(var(--bubble-radius) - var(--space-2));
   color: var(--accent);
 }
 

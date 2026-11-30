@@ -88,10 +88,11 @@ function fadeInFrom(from: number): Keyframe[] {
 }
 
 /**
- * Corner radius of the expanded tablet card (CSS `.resultDetails`, `.resultCard[data-expanded]
- * .result`, `.resultOutline`), used for the growing shape from the start.
+ * Corner radius of the pill and of the expanded tablet card (CSS `--result-radius`: the badge's
+ * 22 px, the 12 px air and the 1 px border, concentric with the badge), used for the growing
+ * shape from the start.
  */
-export const CARD_RADIUS = 24
+export const CARD_RADIUS = 35
 
 /**
  * The tablet opening: `pill` is the pill's rectangle before expanding, `card` the summary row's

@@ -20,7 +20,8 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-l);
+  /* Concentric with the rows and buttons in its corners (U174): their radius plus padding and border. */
+  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
   background: var(--bg-elevated);
   min-width: 0;
 }

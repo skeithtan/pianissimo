@@ -506,6 +506,10 @@
   /* The chevron's room above the pill, the air around its badge (the peek under it included). */
   --result-lift: 24px;
   --result-air: var(--space-3);
+  /* Concentric with the badge in the pill's corner (and Hide in the other): its radius (half of
+     44 px) plus the air and the border between them. The expanded card keeps it, so the opening
+     motion (resultMotion.ts CARD_RADIUS) never changes the corners. */
+  --result-radius: calc(22px + var(--result-air) + 1px);
   --result-panel-width: min(760px, 100%);
   position: relative;
   pointer-events: auto;
@@ -540,8 +544,8 @@
 .resultOutline > span {
   position: absolute;
   box-sizing: border-box;
-  width: 24px;
-  height: 24px;
+  width: var(--result-radius);
+  height: var(--result-radius);
   border: 0 solid var(--result-border);
   opacity: 0;
 }
@@ -549,29 +553,29 @@
   top: 0;
   left: 0;
   border-width: 1px 0 0 1px;
-  border-top-left-radius: 24px;
+  border-top-left-radius: var(--result-radius);
 }
 .resultOutline > [data-edge='tr'] {
   top: 0;
   right: 0;
   border-width: 1px 1px 0 0;
-  border-top-right-radius: 24px;
+  border-top-right-radius: var(--result-radius);
 }
 .resultOutline > [data-edge='bl'] {
   bottom: 0;
   left: 0;
   border-width: 0 0 1px 1px;
-  border-bottom-left-radius: 24px;
+  border-bottom-left-radius: var(--result-radius);
 }
 .resultOutline > [data-edge='br'] {
   bottom: 0;
   right: 0;
   border-width: 0 1px 1px 0;
-  border-bottom-right-radius: 24px;
+  border-bottom-right-radius: var(--result-radius);
 }
 .resultOutline > :is([data-edge='l'], [data-edge='r']) {
-  top: 24px;
-  bottom: 24px;
+  top: var(--result-radius);
+  bottom: var(--result-radius);
   width: 1px;
   height: auto;
   background: var(--result-border);
@@ -606,7 +610,7 @@
   background: var(--bg-elevated);
   color: var(--fg);
   border: 1px solid var(--result-border);
-  border-radius: var(--radius-l);
+  border-radius: var(--result-radius);
   touch-action: none;
   user-select: none;
 }
@@ -634,7 +638,7 @@
   margin: var(--result-air) calc(-1 * var(--space-2)) 0;
   padding: 0 var(--space-3);
   overflow: hidden;
-  border-radius: 0 0 calc(var(--radius-l) - 1px) calc(var(--radius-l) - 1px);
+  border-radius: 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px);
   color: var(--fg);
   font-size: var(--text-s);
   -webkit-mask-image: var(--result-peek-fade);
@@ -726,10 +730,10 @@
   left: -1px;
   right: -1px;
   box-sizing: border-box;
-  height: calc(var(--result-intro-shift) + var(--radius-l) + 1px);
+  height: calc(var(--result-intro-shift) + var(--result-radius) + 1px);
   border: 1px solid var(--result-border);
   border-bottom: 0;
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  border-radius: var(--result-radius) var(--result-radius) 0 0;
   background: inherit;
   animation: result-intro-cap var(--result-preview-duration) var(--ease-out) both;
 }
@@ -739,7 +743,7 @@
   right: 0;
   bottom: 0;
   height: 8px;
-  border-radius: 0 0 calc(var(--radius-l) - 1px) calc(var(--radius-l) - 1px);
+  border-radius: 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px);
   background: linear-gradient(transparent, color-mix(in srgb, var(--bg-elevated) 65%, transparent));
 }
 .resultCard[data-intro] .resultPeek {
@@ -774,15 +778,15 @@
   0%,
   48% {
     transform: translateY(calc(-1 * var(--result-intro-shift)));
-    clip-path: inset(0 0 0 0 round 0 0 21px 21px);
+    clip-path: inset(0 0 0 0 round 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px));
   }
   100% {
     transform: translateY(0);
-    clip-path: inset(0 0 var(--result-intro-shift) 0 round 0 0 21px 21px);
+    clip-path: inset(0 0 var(--result-intro-shift) 0 round 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px));
   }
 }
 .resultCard[data-expanded] .result {
-  border-radius: 0 0 24px 24px;
+  border-radius: 0 0 var(--result-radius) var(--result-radius);
   border-top-color: transparent;
 }
 .resultCard[data-tone='clean'] {
@@ -846,7 +850,7 @@
   color: var(--fg);
   border: 1px solid var(--result-border);
   border-bottom: 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--result-radius) var(--result-radius) 0 0;
   z-index: 1;
   animation: result-unfold var(--result-open-duration) var(--ease-out) both;
 }
@@ -860,11 +864,11 @@
 }
 @keyframes result-unfold {
   from {
-    clip-path: inset(100% 0 0 0 round 24px 24px 0 0);
+    clip-path: inset(100% 0 0 0 round var(--result-radius) var(--result-radius) 0 0);
     opacity: 0.4;
   }
   to {
-    clip-path: inset(0 0 0 0 round 24px 24px 0 0);
+    clip-path: inset(0 0 0 0 round var(--result-radius) var(--result-radius) 0 0);
     opacity: 1;
   }
 }
@@ -1256,6 +1260,11 @@
   background: var(--fill);
   animation: rise var(--dur-base) var(--ease-out) both;
 }
+/* Its buttons are circles: the ✕ at the capsule's end is then concentric with it (the capsule's
+   radius less the padding is the button's own half height). */
+.repeatPanel .iconButton {
+  border-radius: 50%;
+}
 .repeatPanel[data-layout='compact'] {
   flex-wrap: nowrap;
   gap: var(--space-1);
@@ -1360,7 +1369,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--border);
-  border-radius: var(--radius-l);
+  /* The other popovers' radius (U174), so the family stays alike. */
+  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
   background: var(--bg-elevated);
   text-align: start;
   outline: none;

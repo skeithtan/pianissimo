@@ -132,7 +132,8 @@
   gap: var(--space-4);
   padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-m);
+  /* Concentric with the controls in its corners (U174): their radius plus the padding and border. */
+  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
 }
 .groupTitle {
   margin: 0;

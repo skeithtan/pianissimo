@@ -11,9 +11,10 @@
   --drawing-width: min(380px, 100% - 408px);
   position: relative;
   min-width: 0;
+  --card-radius: 28px;
   padding: var(--space-5);
   background: var(--tile);
-  border-radius: 28px;
+  border-radius: var(--card-radius);
 }
 
 /* Each piece has a quiet ground of its own (U157). */
@@ -68,7 +69,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 28px;
+  border-radius: var(--card-radius);
   cursor: pointer;
 }
 
@@ -203,6 +204,10 @@
   display: grid;
   gap: var(--space-1);
 }
+/* Its rows' hover and press fills are concentric with it: its radius less its padding. */
+.menu > button {
+  border-radius: calc(var(--radius-m) - var(--space-2));
+}
 
 .menu button {
   width: 100%;
@@ -253,6 +258,14 @@
     --drawing-right: 60px;
     --drawing-width: 84px;
     padding: var(--space-4);
+  }
+
+  /* Continue practice and Options sit in the featured card's bottom corners here, or Work on does
+     under them on the narrowest screens: concentric, and alike. */
+  .card[data-featured] .iconButton,
+  .card[data-featured] .stretched,
+  .card[data-featured] .workOn {
+    border-radius: calc(var(--card-radius) - var(--space-4));
   }
 
   .drawing {

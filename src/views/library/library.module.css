@@ -408,7 +408,8 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-m);
+  /* Concentric with the fields and buttons in its corners (U174): their radius plus padding and border. */
+  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
 }
 .section[data-state='needs'] {
   border-color: var(--warning);
@@ -525,7 +526,9 @@
 }
 .check {
   border: 1px solid var(--border);
-  border-radius: var(--radius-m);
+  /* Concentric with the tag in its corner (U174): half the tag's height (about 21 px) plus the
+     summary's 12 px padding and the border. */
+  border-radius: 24px;
   background: var(--bg-elevated);
 }
 .check summary {

@@ -1,21 +1,22 @@
-/* The one solid block among the pale rows: it leads the page, in the app's own olive. */
+/* The one solid block among the pale rows: it leads the page, in the app's own olive. Its corners
+   are the rows' 28 px; the round close button sits in one of them, concentric with it. */
 .notice {
+  --notice-radius: 28px;
   position: relative;
   overflow: hidden;
   display: grid;
   gap: var(--space-5);
   padding: var(--space-6);
-  border-radius: 28px;
+  border-radius: var(--notice-radius);
   background: var(--lead);
   color: var(--lead-fg);
 }
 
-/* Other missing features keep to the rows' scale beside it. */
+/* Other missing features keep to the rows' scale beside it (their corners too: the close is there). */
 .notice[data-quiet] {
   --lead: var(--fill);
   --lead-fg: var(--fg);
   padding: var(--space-5);
-  border-radius: var(--radius-l);
 }
 
 .notice[data-quiet] h2 {
@@ -95,8 +96,9 @@
 
 .close {
   position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
+  /* Its center is the corner's center: inset by the corner's radius less its own. */
+  top: calc(var(--notice-radius) - var(--touch) / 2);
+  right: calc(var(--notice-radius) - var(--touch) / 2);
   display: grid;
   place-items: center;
   width: var(--touch);
@@ -131,7 +133,11 @@
   .notice {
     gap: var(--space-4);
     padding: var(--space-5) var(--space-4) var(--space-4);
-    border-radius: var(--radius-l);
+  }
+
+  /* The actions wrap down to the bottom corner here, 16 px in: concentric with it. */
+  .actions :is(a, button) {
+    border-radius: calc(var(--notice-radius) - var(--space-4));
   }
 
   .text h2 {

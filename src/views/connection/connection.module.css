@@ -55,7 +55,8 @@
 .live {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  border-radius: var(--radius-l);
+  /* Concentric with the status badge in a step's corner (U174): its radius plus the padding and border. */
+  border-radius: calc(17px + var(--space-4) + 1px);
 }
 .step {
   scroll-margin-top: var(--space-4);
@@ -213,7 +214,9 @@
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-m);
+  /* About concentric with its round icon (U174): half of 28 px plus the padding (12 px down, 16 px
+     in) and the border, taken between the two. */
+  border-radius: calc(14px + 14px + 1px);
   border: 1px solid color-mix(in srgb, var(--tone, var(--border)) 35%, transparent);
   background: var(--tone-bg, var(--bg-sunken));
   color: var(--fg);

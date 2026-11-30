@@ -294,6 +294,11 @@
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
   border-bottom: 1px solid var(--border);
 }
+/* The close button sits in the sheet's corner: concentric with it, the sheet's radius less the
+   header's padding and the sheet's border. */
+.sheetHeader > .button {
+  border-radius: calc(var(--radius-l) - var(--space-2) - 1px);
+}
 .sheetHeader h2 {
   font-size: var(--text-l);
 }

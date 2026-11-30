@@ -83,9 +83,9 @@ describe('the result opening (P4)', () => {
     // The outline: the top corners travel with the top edge (from the pill's top to the panel's).
     expect(named(steps, 'tl').keyframes[0]!['transform']).toBe('translate(150px, 469px)')
     expect(named(steps, 'br').keyframes[0]!['transform']).toBe('translate(-150px, 0px)')
-    // The sides grow from the pill's straight height (90 − 2 × 24) to the card's (559 − 2 × 24).
+    // The sides grow from the pill's straight height (90 − 2 × the radius) to the card's (559 − 2 × it).
     expect(named(steps, 'l').keyframes[0]!['transform']).toBe(
-      `translateX(150px) scaleY(${Math.round((42 / 511) * 1e4) / 1e4})`,
+      `translateX(150px) scaleY(${Math.round(((90 - 2 * CARD_RADIUS) / (559 - 2 * CARD_RADIUS)) * 1e4) / 1e4})`,
     )
     // Nothing shows below the card, or in its rounded bottom corners, while the panel rises behind the row.
     expect(named(steps, 'card').keyframes[0]!['clipPath']).toBe(

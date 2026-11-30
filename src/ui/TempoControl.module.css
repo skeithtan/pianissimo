@@ -90,7 +90,9 @@
   /* Placement (TempoControl) sets left and, when space is short, a max-height. */
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: var(--radius-l);
+  /* Concentric with the presets and buttons in its corners (U174): their radius plus the panel's
+     padding and the border. */
+  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   animation: popover-in var(--dur-base) var(--ease-out) both;
