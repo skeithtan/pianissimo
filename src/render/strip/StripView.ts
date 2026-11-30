@@ -31,6 +31,7 @@ import {
   type CorrectionMark,
 } from '../shared/corrections'
 import { REMINDER_LEAVE_MS, buildReminder, layoutReminders, remindersKey, type ReminderMark } from '../shared/reminders'
+import { MemoryCover, type MemoryCoverWindow } from '../shared/memoryCover'
 import { ACTION_RADIUS, staffGap } from '../shared/cursorAction'
 import { TimingCue } from '../shared/timingCue'
 import {
@@ -417,6 +418,8 @@ export class StripView {
   private wheelRelease: ReturnType<typeof setTimeout> | 0 = 0
 
   private respace: RespaceRun | null = null
+  /** Memorize's cover (`setMemoryCover`), built the first time it is asked for. */
+  private memory: MemoryCover | null = null
 
   /**
    * The review after a completed pass (`setReview`, U97): `reviewOn` is what the owner asked for;
@@ -666,6 +669,60 @@ export class StripView {
   /** Notes already played correctly in the current group (kept until the group advances). */
   setAccepted(notes: readonly number[]): void {
     this.setFlag(ACCEPTED, notes)
+    if (this.memory) {
+      this.memory.setAccepted(notes)
+      if (this.memory.dirty) this.schedule()
+    }
+  }
+
+  /**
+   * Memorize: only notation with an onset in [shownFrom, shownTo) shows; the rest of the score is
+   * covered by empty staves in the paper's color (`shared/memoryCover.ts`), drawn in score
+   * coordinates inside the scaled content, above the notation and its marks and under the loop band
+   * and its controls. The pinned opening signatures stay. null removes the cover.
+   */
+  setMemoryCover(cover: MemoryCoverWindow | null): void {
+    if (!cover && !this.memory) return
+    if (cover) {
+      // A respacing glide's copies of the notes would show over the cover.
+      this.respace?.cancel()
+      this.memory ??= this.buildMemory()
+    }
+    const m = this.memory!
+    const was = m.on
+    m.set(cover)
+    if (!m.dirty) return
+    if (was !== m.on) {
+      this.root.classList.toggle('pn-memory', m.on)
+      // The loop band shows over the cover, its outline and tint never the notes beneath.
+      this.content.insertBefore(this.loopEl, cover ? this.startHandle : this.content.firstChild)
+    }
+    this.schedule()
+  }
+
+  private buildMemory(): MemoryCover {
+    const L = this.layout
+    const m = new MemoryCover(
+      this.root.ownerDocument,
+      L,
+      [
+        {
+          occStart: 0,
+          occEnd: L.occurrences.length,
+          y0: L.top,
+          height: L.height,
+          staves: L.staves,
+          x0: 0,
+          x1: L.width,
+          numbered: () => true,
+        },
+      ],
+      () => 0,
+      { opening: L.contextChanges[0]?.glyphEnd ?? -Infinity, reducedMotion: this.reducedMotion },
+    )
+    m.setAccepted([...(this.lists.get(ACCEPTED) ?? [])])
+    this.content.insertBefore(m.el, this.startHandle)
+    return m
   }
 
   setTimingCue(direction: TimingDirection | null, enabled = direction !== null): void {
@@ -762,7 +819,6 @@ export class StripView {
    */
   setSnapPositions(onsets: readonly Rational[]): void {
     if (onsets === this.snapSource) return
-    this.endHandleDrag()
     this.snapSource = onsets
     this.cursorKnots = buildCursorKnots(this.path, onsets)
     this.loopKnots = buildLoopKnots(this.layout.occurrences, onsets)
@@ -960,7 +1016,8 @@ export class StripView {
    */
   respaceSnapshot(next: PreparedLayout): RespaceSnapshot | null {
     if (this.destroyed || this.browsing || this.dragTx !== null || this.cursorDrag || this.wrap) return null
-    if (this.reviewOn || this.reviewP > 0 || this.back) return null
+    // Memorize: the gliding copies of the notes would show what the cover hides.
+    if (this.reviewOn || this.reviewP > 0 || this.back || this.memory?.on) return null
     if (this.reducedMotion || !(this.hostW > 0) || !(this.hostH > 0)) return null
     this.respace?.cancel()
     return {
@@ -975,7 +1032,7 @@ export class StripView {
    * so the cursor note stays put and everything else moves from there. Labels fade in after.
    */
   respaceFrom(prev: RespaceSnapshot | null): void {
-    if (!prev || this.destroyed || this.reducedMotion || !(this.hostW > 0)) return
+    if (!prev || this.destroyed || this.reducedMotion || !(this.hostW > 0) || this.memory?.on) return
     this.flushNow()
     // Everything the glide may show is cut now: mount the strip ± one viewport at once.
     const view = visibleRange(this.tx, this.scale, this.hostW)
@@ -1029,6 +1086,7 @@ export class StripView {
     for (const off of this.cleanup) off()
     this.store.destroy()
     this.timingCue.destroy()
+    this.memory?.destroy()
   }
 
   // ---------------------------------------------------------------- state helpers
@@ -1556,6 +1614,7 @@ export class StripView {
 
     this.applyNotes()
     this.applyLabels()
+    if (this.memory?.dirty) this.memory.flush()
 
     // Screen x of the cursor: constant (no style write) while the music scrolls beneath it; in the
     // review the cursor moves over the still music instead.

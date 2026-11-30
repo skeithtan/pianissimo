@@ -134,6 +134,11 @@ export class FakeStrip implements StripSink {
   setOttavaEmphasis(spans: readonly number[]): void {
     this.ottava = spans
   }
+  /** Memorize's cover as last set (null: none). */
+  cover: { readonly shownFrom: number; readonly shownTo: number } | null = null
+  setMemoryCover(cover: { readonly shownFrom: number; readonly shownTo: number } | null): void {
+    this.cover = cover
+  }
   setLabels(texts: ReadonlyMap<number, string>): void {
     this.texts = texts
   }

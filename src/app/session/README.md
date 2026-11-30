@@ -48,7 +48,7 @@ ones, independent of any attempt (U72).
 
 ### Modes
 
-`PracticeMode` = `'listen' | 'wait' | 'time' | 'follow'` (`core/model/practice.ts`): the learner's
+`PracticeMode` = `'listen' | 'wait' | 'time' | 'follow' | 'memorize'` (`core/model/practice.ts`): the learner's
 explicit choice. `setMode` is the only thing that changes it: no piano coming or going, hands,
 Repeat, speed or setting does. `ui.mode` and `ui.hands` publish it and the hands (the ones the
 learner plays; in Listen, the ones they hear).
@@ -59,6 +59,7 @@ learner plays; in Listen, the ones they hear).
 | Wait | reading, or a scored attempt over the loop in Repeat (`'reading'`, `'scored'`) | a piano | yes | as below |
 | Keep time | a count-in and a scored attempt (`'scored'`) | a piano | yes | as below |
 | Follow | follows the playing (`'play'`) | a piano or a microphone | nothing | untouched |
+| Memorize | as Wait, the notes still to play hidden | a piano | yes, apart (`memory`) | as below |
 
 `setMode(mode)` stops what the old mode does (`#leaveMode`), keeps the cursor (`#cursorOnset` →
 `#placeCursor`) and starts nothing:
@@ -368,6 +369,41 @@ Stores (subscribe from the view):
   stops playback cleanly (the next Start uses the piano); a piano disconnecting interrupts and
   the next Start continues through the device. The Web Audio metronome and count-in follow system
   audio or the audio device selected under Metronome in Settings (U114).
+
+## Memorize
+
+Wait played from memory: everywhere the session asks "is this Wait?" it asks `waitsForNotes(mode)`
+(`core/model/practice.ts`), so Memorize has Wait's engine, transport, matching, hands, accompaniment,
+Repeat, lead-ins, speed, runs and results. What differs:
+
+- **The cover** (`memoryCover.ts`, pure, unit-tested): `MemoryAnchor` keeps the anchor, reset by
+  `seekPosition`, `restart`, `setMode` and `#select` (any change but speed), and taken along by a cursor
+  that moves without an engine `'advanced'` (a loop wrap, the next pass at Ready); `memoryWindow` gives
+  `[anchor, cursor)`, up to the next onset of either hand while the engine's hint is on the current
+  group (a peek), and up to the passage end once the pass is complete. The frame gives it to
+  `StripSink.setMemoryCover` when it changes (`#syncMemoryCover`; null outside Memorize).
+- **Names**: the label opacity sent to the strip is the persistent labels of notes with an onset in the
+  played stretch only: the engine's hint (the peek) and `revealAtCursor` never name a note, not even
+  while they fade. No persistent-label exposure is recorded (only played notes can show names). From
+  the first note of the piece or loop the stretch begins at its start (`opening`: rests, a tempo mark).
+- **Help**: the hint pedal always peeks (`#pedalAction`); the automatic peek waits for
+  `MEMORIZE_AUTO_PEEK_AFTER` (3) wrong attacks at a group and stays off when automatic hints are off
+  (`#engineHints`, the engine knows no modes); the keyboard guide is closed and refused, no
+  ottava warning or accidental cue names a hidden note (the octave arrow stays).
+- **Records**: the engine (`setMemory`) marks the context `memory: true`, its own `contextKey` and
+  measure context; Memorize passes never enter the mistake memory (`#spots`) or its seed.
+- **Clean** means no wrong note and no peek: a peek (`assistance.hintGroups`, a run's `peeked`) fails a
+  Memorize pass (the engine's `passed`, `runRecord`, `meetsPassCondition`), so Repeat's streak, goal and
+  ladder and the run count only passes from memory. `AttemptSummary.memory` (`memoryTally` in
+  `memoryResult.ts`) is the bars played from memory of the bars played and the places peeked; the views
+  word it ("From memory", "5 of 8 bars from memory", "Peeked at 2 places"). A peeked group with nothing
+  else wrong is a `'peek'` correction ("Peeked", `peekedGroups` in `corrections.ts`), and weighs one in
+  the rough bars of the Loop action (`roughPassage(..., peeked)`). Stored Memorize passes keep their own
+  bars but create and resolve no suggestion (`core/history/ingest.ts`); Progress names them "Memorize".
+- **The memory map**: `memoryMap` (a `Store<MemoryMap>`, `MemoryMapBook`) holds each bar's latest
+  complete traversal from memory per hand selection, from the engine's `'measure'` events (queued in the
+  input path, published from the frame with the bars that changed) and `seedMemoryMap(records)` (the
+  piece's recent stored attempts, under the bars played live). The overview draws it in Memorize.
 
 ## Speed ladder (Repeat mode)
 

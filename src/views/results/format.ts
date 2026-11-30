@@ -88,9 +88,10 @@ function rhythmText(c: ComparisonContext): string {
   return c.scorePlayback ? msg('{0} · Playback', label) : label
 }
 
-/** "Wait", or "Keep time · ±150 ms · Playback". */
+/** "Wait", "Memorize" (a pass from memory, never mistaken for Wait), or "Keep time · ±150 ms · Playback". */
 export function modeText(c: ComparisonContext): string {
-  return c.transport === 'strict' ? rhythmText(c) : msg('Wait')
+  if (c.transport === 'strict') return rhythmText(c)
+  return c.memory ? msg('Memorize') : msg('Wait')
 }
 
 /** "Right hand at 0.75×" */

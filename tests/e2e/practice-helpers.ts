@@ -178,11 +178,11 @@ async function seedOnce(page: Page, settingsPatch: Partial<AppSettings>): Promis
   return settings
 }
 
-export type ModeName = 'Listen' | 'Wait' | 'Keep time' | 'Follow'
+export type ModeName = 'Listen' | 'Wait' | 'Keep time' | 'Follow' | 'Memorize'
 
 /** The Practice screen in this mode (`data-mode` of its root). */
 export async function expectMode(page: Page, name: ModeName): Promise<void> {
-  const mode = { Listen: 'listen', Wait: 'wait', 'Keep time': 'time', Follow: 'follow' }[name]
+  const mode = { Listen: 'listen', Wait: 'wait', 'Keep time': 'time', Follow: 'follow', Memorize: 'memorize' }[name]
   await expect(page.locator('[data-activity]')).toHaveAttribute('data-mode', mode)
 }
 

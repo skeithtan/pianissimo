@@ -5,8 +5,7 @@ import { act } from 'preact/test-utils'
 import { connectionOpen, currentView, practiceRequest, settingsOpen, settingsTab } from '../../app/navigation'
 import { connectionStatus, notices, resetAppStateForTests, settings, updateSettings } from '../../app/state'
 import { comparisonContext } from '../../core/history/testkit'
-import { handAssignmentId, type PracticeMode } from '../../core/model/practice'
-import { tempoMapId } from '../../core/music/tempo'
+import type { PracticeMode } from '../../core/model/practice'
 import type { BrowserAudioModule } from '../../core/playback'
 import { RecordingBackend } from '../../core/playback/testkit'
 import { attemptFor } from '../../core/storage/testkit'
@@ -69,7 +68,7 @@ async function setMode(r: Rig, name: string): Promise<void> {
 }
 
 describe('the header control', () => {
-  it('names the four modes, each titled by its description', async () => {
+  it('names the five modes, each titled by its description', async () => {
     await opened()
     expect(choice().getAttribute('aria-label')).toBe('Mode')
     expect($$(choice(), '[role="radio"]').map((el) => [el.textContent, el.title])).toEqual([
@@ -77,6 +76,7 @@ describe('the header control', () => {
       ['Wait', 'The score waits until you play the right notes.'],
       ['Keep time', 'The score keeps going, whatever you play.'],
       ['Follow', 'The score follows your playing. Nothing is graded.'],
+      ['Memorize', 'The notes stay hidden. Play them from memory.'],
     ])
     expect(option('Wait').getAttribute('aria-checked')).toBe('true')
     // It is in the header, with Back and the title before it and the connection and Settings after.
@@ -440,17 +440,10 @@ describe('the footer menu', () => {
   it('Progress pauses what plays, and Practice these bars opens Repeat over them in Wait, paused (U148)', async () => {
     const r = await opened({}, { mode: 'listen' })
     const piece = (await r.storage.getPiece(r.pieceId))!
-    const pkg = (await r.storage.getPackage(piece.scoreVersionId))!
     for (let k = 0; k < 3; k++)
       r.storage.history.queueAttempt(
         attemptFor(piece.id, [[1, 'error']], {
-          context: comparisonContext({
-            scoreVersionId: piece.scoreVersionId,
-            handsId: handAssignmentId(pkg.model.hands),
-            tempoMapId: tempoMapId(pkg.model.tempo),
-            hands: 'right',
-            multiplier: 0.5,
-          }),
+          context: comparisonContext({ scoreVersionId: piece.scoreVersionId, hands: 'right', multiplier: 0.5 }),
         }),
       )
     currentView.value = 'practice'
@@ -528,8 +521,9 @@ describe('on a phone', () => {
       'WaitThe score waits until you play the right notes.',
       'Keep timeThe score keeps going, whatever you play.',
       'FollowThe score follows your playing. Nothing is graded.',
+      'MemorizeThe notes stay hidden. Play them from memory.',
     ])
-    expect(radios.map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false'])
+    expect(radios.map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'false'])
     // Arrow keys move the focus only. A choice closes the sheet.
     radios[1]!.focus()
     press(radios[1], 'ArrowDown')

@@ -233,3 +233,31 @@
   font-weight: 600;
   line-height: 1.2;
 }
+
+/* Memorize's map (`map`): a bar from memory is a calm filled bar, one that needed a peek or had a
+   wrong note an open outline of the same size: shape tells them apart, not only tone. Soft, in the
+   lid's own ink. */
+.map {
+  position: absolute;
+  inset: 0 0 var(--overview-floor, 8px);
+  pointer-events: none;
+}
+.mapBar {
+  position: absolute;
+  top: 50%;
+  height: 10px;
+  margin-top: -5px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+  /* A gap between neighboring bars. */
+  transform: scaleX(0.86);
+}
+.mapBar[data-state='memory'] {
+  background: color-mix(in srgb, var(--lid-note) 55%, transparent);
+}
+.mapBar[data-state='help'] {
+  border-color: color-mix(in srgb, var(--lid-note) 75%, transparent);
+  background: transparent;
+}

@@ -1624,5 +1624,17 @@
   "6135": "Encore une fois",
   "6136": "Sans faute, avec des pauses : maintien à {0}",
   "6137": "Des pauses ici sur {0} des {1} derniers passages",
-  "6138": "Retour à {0}"
+  "6138": "Retour à {0}",
+  "6139": "Mémoriser",
+  "6140": "Les notes restent cachées. Jouez-les de mémoire.",
+  "6141": "Le mode Mémoriser nécessite un piano connecté.",
+  "6142": "Coup d’œil",
+  "6143": "Afficher les notes suivantes",
+  "6144": "Coup d’œil",
+  "6145": "Coup d’œil à 1 endroit",
+  "6146": "Coups d’œil à {0} endroits",
+  "6147": "De mémoire",
+  "6148": "{0} mesures sur {1} de mémoire",
+  "6149": "Sans faute : chaque mesure de mémoire.",
+  "6150": "Essai non réussi : {0} mesures sur {1} de mémoire."
 }

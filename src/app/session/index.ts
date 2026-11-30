@@ -11,6 +11,7 @@ export { practiceModel, practiceTempoMissing } from './model'
 export { isPractice, learnerHands, openingMode, type OpeningEnv } from './openingMode'
 export { REPEATED_MISTAKE_PASSES, repeatedMistakeLine, repeatedMistakes, type RepeatedMistake } from './mistakes'
 export type { PassRecord, RunRecord } from './run'
+export { MAP_HELP, MAP_MEMORY, MAP_UNTRIED, type MemoryMap } from './memoryResult'
 export type { GroupMark, MistakeLevel, PressKind, RankedMistake, WrongPress } from './ranking'
 export {
   HAND_TEXT,

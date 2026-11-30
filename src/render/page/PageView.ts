@@ -44,6 +44,7 @@ import {
   type CorrectionMark,
 } from '../shared/corrections'
 import { REMINDER_LEAVE_MS, buildReminder, layoutReminders, remindersKey, type ReminderMark } from '../shared/reminders'
+import { MemoryCover, type MemoryCoverWindow } from '../shared/memoryCover'
 import { clampRange, sameRange, tapSelect, type LoopRange } from '../strip/loop'
 import { occAtPosition } from '../strip/scroll'
 import {
@@ -335,6 +336,8 @@ export class PageView {
   private zoomTimer: ReturnType<typeof setTimeout> | null = null
 
   private respace: RespaceRun | null = null
+  /** Memorize's cover (`setMemoryCover`), built the first time it is asked for. */
+  private memory: MemoryCover | null = null
   private cursorRespace: {
     readonly geo: PageGeometry
     readonly prev: ScreenFrame
@@ -523,6 +526,65 @@ export class PageView {
 
   setAccepted(notes: readonly number[]): void {
     this.setFlag(ACCEPTED, notes)
+    if (this.memory) {
+      this.memory.setAccepted(notes)
+      if (this.memory.dirty) this.schedule()
+    }
+  }
+
+  /**
+   * Memorize (see `StripView.setMemoryCover`): on the page the cover lies over each system's staves,
+   * from after its clef and key: the systems before the shown stretch and after it whole, the
+   * stretch's first and last systems up to its edges. null removes the cover.
+   */
+  setMemoryCover(cover: MemoryCoverWindow | null): void {
+    if (!cover && !this.memory) return
+    if (cover) {
+      this.respace?.cancel()
+      this.memory ??= this.buildMemory()
+    }
+    const m = this.memory!
+    const was = m.on
+    m.set(cover)
+    if (!m.dirty) return
+    if (was !== m.on) {
+      this.root.classList.toggle('pn-memory', m.on)
+      // The loop band shows over the cover, its outline and tint never the notes beneath.
+      if (cover) this.content.append(this.loopLayer)
+      else this.content.insertBefore(this.loopLayer, this.content.firstChild)
+    }
+    this.schedule()
+  }
+
+  private buildMemory(): MemoryCover {
+    const L = this.layout
+    const occs = L.occurrences
+    const m = new MemoryCover(
+      this.root.ownerDocument,
+      L,
+      // Each system's band reaches half way into the gaps beside it: a correction's label placed
+      // beyond the system's content (after a pass) is covered with its notes.
+      this.geo.systems.map((sys, i, all) => {
+        const y0 = i > 0 ? (all[i - 1]!.y1 + sys.y0) / 2 : sys.y0
+        const y1 = i < all.length - 1 ? (sys.y1 + all[i + 1]!.y0) / 2 : Math.max(sys.y1, L.top + L.height)
+        return {
+          occStart: sys.occStart,
+          occEnd: sys.occEnd,
+          y0,
+          height: y1 - y0,
+          staves: sys.staves,
+          x0: occs[sys.occStart]?.x0 ?? 0,
+          x1: occs[sys.occEnd - 1]?.x1 ?? L.width,
+          // The page numbers the bar opening each system only.
+          numbered: (occ: number) => occ === sys.occStart,
+        }
+      }),
+      (occ) => occs[occ]?.system ?? 0,
+      { reducedMotion: this.reducedMotion },
+    )
+    m.setAccepted([...(this.lists.get(ACCEPTED) ?? [])])
+    this.content.insertBefore(m.el, this.corrLayer.nextSibling)
+    return m
   }
 
   setTimingCue(direction: TimingDirection | null, enabled = direction !== null): void {
@@ -769,7 +831,8 @@ export class PageView {
   /** See `StripView.respaceSnapshot`. A follow glide is captured at its visible frame. */
   respaceSnapshot(next: PreparedLayout): RespaceSnapshot | null {
     if (this.destroyed || this.browsing || this.handleDrag || this.cursorDrag?.moved) return null
-    if (this.reducedMotion || !(this.hostW > 0) || !(this.hostH > 0)) return null
+    // Memorize: the gliding copies of the notes would show what the cover hides.
+    if (this.reducedMotion || !(this.hostW > 0) || !(this.hostH > 0) || this.memory?.on) return null
     this.respace?.cancel()
     return {
       layout: this.layout,
@@ -783,7 +846,7 @@ export class PageView {
    * places (other lines included) to their places here. Labels fade in after.
    */
   respaceFrom(prev: RespaceSnapshot | null): void {
-    if (!prev || this.destroyed || this.reducedMotion || !(this.hostH > 0)) return
+    if (!prev || this.destroyed || this.reducedMotion || !(this.hostH > 0) || this.memory?.on) return
     this.flushNow()
     const L = this.layout
     const s = this.scale
@@ -879,6 +942,7 @@ export class PageView {
     for (const off of this.cleanup) off()
     this.store.destroy()
     this.timingCue.destroy()
+    this.memory?.destroy()
   }
 
   // ---------------------------------------------------------------- state helpers
@@ -1133,6 +1197,7 @@ export class PageView {
 
     this.applyNotes()
     this.applyLabels()
+    if (this.memory?.dirty) this.memory.flush()
     this.applyCursor(gx)
     this.applyLoop(gx)
     if (this.pendingReminders) this.applyReminders()

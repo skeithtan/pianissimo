@@ -111,10 +111,16 @@ describe('<ProgressPanel>', () => {
       completion: 'interrupted',
       interruptReason: 'pause',
     })
-    await storage.addAttempts([clean, wrong, elsewhere])
+    // A pass from memory is a context of its own, never read as a Wait pass.
+    const memorized = attemptFor(piece.id, [[1, 'clean']], {
+      createdAt: 500,
+      context: { ...comparisonContext(), memory: true },
+    })
+    await storage.addAttempts([clean, wrong, elsewhere, memorized])
     const root = await open(piece.id)
     const rows = $$(root, '[data-context]')
-    expect(rows).toHaveLength(2)
+    expect(rows).toHaveLength(3)
+    expect(rows[2]!.textContent).toContain('Memorize · Both hands at 1×')
     expect(rows[0]!.textContent).toContain('Keep time · ±150 ms · Right hand at 0.75×')
     expect(rows[0]!.textContent).toContain('1 pass · No clean pass yet')
     expect(rows[0]!.textContent).toContain('Paused') // never timed (RV2)

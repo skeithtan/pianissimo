@@ -42,10 +42,19 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   while hidden; no pressed state; it sits dead center in the gap between the staves,
   `shared/cursorAction.ts`), `setCorrections(marks: CorrectionMark[])` (teacher's red-pen
   marks after an attempt, `{ notes, kind, text, repeat? }` with kind `'wrong'|'early'|'late'|
-  'accidental'|'octave'|'spread'|'tie'|'pedal'|'missed'`; `repeat >= 2` draws a double ring and
+  'accidental'|'octave'|'spread'|'tie'|'pedal'|'missed'|'peek'`, a `'peek'` (Memorize's "Peeked") drawn
+  as a dashed rounded box in a quiet ink, not a red ring; `repeat >= 2` draws a double ring and
   ` ×N` label; `[]` clears them), `setReminders(marks: ReminderMark[])` (a highlighter swipe behind
   each place's noteheads, `{ notes, level: 'faint' | 'firm' }`, `shared/reminders.ts`, under the
   engraving, non-interactive; `[]` clears them),
+  `setMemoryCover({shownFrom, shownTo} | null)` (Memorize, `shared/memoryCover.ts`: only notation with
+  an onset in the window shows; the rest is empty manuscript in the paper's color, staff lines, barlines
+  and bar numbers drawn from the layout, in score coordinates above the notation, its marks and the
+  corrections and under the loop band; edges by onset column, clear of the previous noteheads and
+  wide of the next column's accidentals, a short feather at the far edge; moving an edge writes
+  transforms and a clip width in the view's frame; a stretch covered again fades in over 300 ms;
+  accepted notes it hides get a filled notehead mark; no respacing glide while it is on; the page
+  covers per system, from after each system's clef and key),
   `setBrowseEnabled(bool)`, `returnToCurrent()`, `isBrowsing()`, `browsedPosition()`, `setZoom(s)`, `zoom()`,
   `occAt(clientX)`, `visibleLabels()`, `stats()`, `flushNow()` (tests), `destroy()`,
   `respaceSnapshot(nextLayout)` / `respaceFrom(snapshot)` / `whenRespaced()` / `holdLabels(on)`

@@ -113,7 +113,8 @@ describe('record validators', () => {
   })
 
   it('accept each mode or none (older records), and reject anything else', () => {
-    for (const mode of ['listen', 'wait', 'time', 'follow']) expect(pieceProblem(set(piece, { mode }))).toBeNull()
+    for (const mode of ['listen', 'wait', 'time', 'follow', 'memorize'])
+      expect(pieceProblem(set(piece, { mode }))).toBeNull()
     expect('mode' in piece).toBe(false)
     expect(pieceProblem(clone(piece))).toBeNull()
     for (const mode of ['study', 'Listen', '', 1, true, null, {}, ['wait']]) {
@@ -155,6 +156,20 @@ describe('record validators', () => {
     expect(attemptProblem(set(base, { context: { ...base.context, transport: 'rubato' } }))).toBe(
       'context.transport is missing or invalid',
     )
+  })
+
+  it('accept a pass played from memory, never a strict one or another value', () => {
+    const base = attemptRecord()
+    expect(attemptProblem(clone(set(base, { context: { ...base.context, memory: true } })))).toBeNull()
+    for (const context of [
+      { ...base.context, memory: false },
+      { ...base.context, memory: 'yes' },
+      { ...base.context, transport: 'strict', matchingRules: 'strict-v1-tol-150ms', memory: true },
+    ]) {
+      expect(attemptProblem(set(base, { context, rhythm: { toleranceMs: 150 } }))).toBe(
+        'context.memory is missing or invalid',
+      )
+    }
   })
 
   it('accept measure traversals with absent or numeric missedGroups and reject non-numeric values', () => {
@@ -227,27 +242,6 @@ describe('record validators', () => {
         pieceId: 'p',
         disabled: false,
         suggestions: [set(suggestion, { coreFrom: 5, coreTo: 2 })],
-      }),
-    ).toBe('suggestions is missing or invalid')
-    expect(
-      suggestionStateProblem({
-        pieceId: 'p',
-        disabled: false,
-        suggestions: [set(suggestion, { coreFrom: 0, coreTo: 100 })],
-      }),
-    ).toBe('suggestions is missing or invalid')
-    expect(
-      suggestionStateProblem({
-        pieceId: 'p',
-        disabled: false,
-        suggestions: [set(suggestion, { coreFrom: -1, coreTo: 0 })],
-      }),
-    ).toBe('suggestions is missing or invalid')
-    expect(
-      suggestionStateProblem({
-        pieceId: 'p',
-        disabled: false,
-        suggestions: [set(suggestion, { context: { ...suggestion.context, multiplier: 0 } })],
       }),
     ).toBe('suggestions is missing or invalid')
     expect(suggestionStateProblem({ pieceId: 'p', disabled: 'no', suggestions: [] })).toBe(

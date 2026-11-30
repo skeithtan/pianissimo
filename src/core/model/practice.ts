@@ -9,13 +9,22 @@ import type { PersistentLabelMode } from './settings'
 
 /**
  * What the main button does on the score screen, chosen by the learner per piece: the app plays
- * ('listen'), the score waits for the right notes ('wait'), it keeps going at tempo ('time'), or it
- * follows the learner's playing ungraded ('follow').
+ * ('listen'), the score waits for the right notes ('wait'), it keeps going at tempo ('time'), it
+ * follows the learner's playing ungraded ('follow'), or it waits for the right notes while the notes
+ * still to play stay hidden ('memorize': Wait played from memory).
  */
 export type PracticeMode = (typeof PRACTICE_MODES)[number]
 
 /** Every `PracticeMode`, for code that checks a stored value at run time. */
-export const PRACTICE_MODES = ['listen', 'wait', 'time', 'follow'] as const
+export const PRACTICE_MODES = ['listen', 'wait', 'time', 'follow', 'memorize'] as const
+
+/**
+ * The score waits for the right notes: Wait, and Memorize, which is Wait with the notes still to
+ * play hidden. Everything that asks "is this Wait?" asks this, unless Memorize differs there.
+ */
+export function waitsForNotes(mode: PracticeMode): boolean {
+  return mode === 'wait' || mode === 'memorize'
+}
 
 /**
  * Inclusive range of measure occurrences (performance order), optionally narrowed to notes
@@ -95,6 +104,11 @@ export interface ComparisonContext {
   readonly matchingRules: string
   /** Present when the Keep time attempt heard the full score. */
   readonly scorePlayback?: true
+  /**
+   * Present when the pass was played from memory (Memorize): its own context, so it never feeds
+   * the histories, suggestions and comparisons of passes read from the score.
+   */
+  readonly memory?: true
 }
 
 export function contextKey(c: ComparisonContext): string {
@@ -110,6 +124,7 @@ export function contextKey(c: ComparisonContext): string {
     c.transport,
     c.matchingRules,
     ...(c.scorePlayback ? ['score-playback'] : []),
+    ...(c.memory ? ['memory'] : []),
   ].join('|')
 }
 
@@ -142,6 +157,7 @@ export function measureContextKey(c: Omit<ComparisonContext, 'passage'>): string
     c.transport,
     c.matchingRules,
     ...(c.scorePlayback ? ['score-playback'] : []),
+    ...(c.memory ? ['memory'] : []),
   ].join('|')
 }
 
@@ -310,8 +326,9 @@ export interface AttemptRecord {
   /**
    * Passed the selected pass condition: zero wrong attacks and the optional total time tolerance;
    * in strict transport (rhythm mode) no missed group and every group within `rhythm.toleranceMs`
-   * of its scheduled time instead of the time tolerance. Assistance does not affect it (U144); a
-   * record stored before U144 is false when assisted, so read it with `meetsPassCondition`.
+   * of its scheduled time instead of the time tolerance. Assistance does not affect it (U144), except
+   * that a pass from memory (`context.memory`) fails with a peek (a temporary hint); a record stored
+   * before U144 is false when assisted, so read it with `meetsPassCondition`.
    */
   readonly passed: boolean
   readonly onsets: readonly OnsetTimestamp[]

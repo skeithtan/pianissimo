@@ -21,6 +21,17 @@ export function wrongText(n: number): string {
   return n === 0 ? msg('No wrong notes') : n === 1 ? msg('1 wrong note') : msg('{0} wrong notes', n)
 }
 
+/** "Peeked at 1 place" / "Peeked at 3 places" (Memorize): a separate singular, as the counts above. */
+export function peekText(n: number): string {
+  return n === 1 ? msg('Peeked at 1 place') : msg('Peeked at {0} places', n)
+}
+
+/** Memorize's headline: "From memory" for a clean pass, else "5 of 8 bars from memory". */
+export function memoryText(r: AttemptSummary): string | null {
+  if (!r.memory) return null
+  return r.passed ? msg('From memory') : msg('{0} of {1} bars from memory', r.memory.bars, r.memory.ofBars)
+}
+
 /** What a pass without anything to correct says first, or null. */
 export function cleanText(r: AttemptSummary): string | null {
   const clean =
@@ -32,6 +43,11 @@ export function cleanText(r: AttemptSummary): string | null {
 /** The "This pass" lines in display order. The pill of a pass without mistakes peeks at them. */
 export function passFacts(result: AttemptSummary, goal: number | null): string[] {
   const facts: string[] = []
+  // Memorize's headline counts bars from memory: the wrong notes and the peeks behind it come first.
+  if (result.memory && !result.passed) {
+    facts.push(wrongText(result.wrongAttacks))
+    if (result.memory.peeks > 0) facts.push(peekText(result.memory.peeks))
+  }
   if (result.groupsTotal > 0)
     facts.push(msg('Right the first time at {0} of {1} places', result.groupsFirstPass, result.groupsTotal))
 
@@ -66,6 +82,11 @@ export function passFacts(result: AttemptSummary, goal: number | null): string[]
 
 /** "Clean pass: no wrong notes." or why not, in one plain sentence. */
 export function verdict(r: AttemptSummary): string {
+  if (r.memory) {
+    return r.passed
+      ? msg('Clean: every bar from memory.')
+      : msg('Not clean: {0} of {1} bars from memory.', r.memory.bars, r.memory.ofBars)
+  }
   if (r.passed) return msg('Clean pass: no wrong notes.')
   if (r.wrongAttacks === 1) return msg('Not clean: 1 wrong note.')
   if (r.wrongAttacks > 0) return msg('Not clean: {0} wrong notes.', r.wrongAttacks)

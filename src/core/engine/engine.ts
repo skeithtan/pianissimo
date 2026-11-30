@@ -147,6 +147,8 @@ export class PracticeEngine {
   #rhythm: RhythmParams | null
   /** Stays true once Playback was enabled during the running pass. */
   #passPlayback = false
+  /** Gated passes are played from memory (Memorize): their records say so (`EngineConfig.memory`). */
+  #memory: boolean
   readonly #pieceId: string
   #hintSettings: EngineHintSettings
   #labelSettings: LabelSettingsSnapshot
@@ -272,6 +274,7 @@ export class PracticeEngine {
       this.#rhythm = checkRhythm(config.rhythm)
     }
     this.#pieceId = config.pieceId
+    this.#memory = config.memory === true
     this.#hintSettings = config.hints ?? DEFAULT_SETTINGS.hints
     this.#labelSettings = config.labelSettings ?? LABELS_OFF
     this.#hintPedal = config.hintPedal ?? null
@@ -1207,7 +1210,6 @@ export class PracticeEngine {
   /** Reading: pause keeps progress and freezes hint timers and fades. Scored: interrupts the attempt. */
   pause(now: number): void {
     this.#now(now)
-    this.#confirmPlayedGroup(this.#lastNow, true)
     this.#finishHeld()
     if (this.#mode === 'scored') {
       this.interrupt('pause', now)
@@ -1237,7 +1239,6 @@ export class PracticeEngine {
    */
   interrupt(reason: InterruptReason, now: number): void {
     this.#now(now)
-    this.#confirmPlayedGroup(this.#lastNow, true)
     this.#finishHeld()
     if (reason === 'pause' && this.#mode === 'reading') {
       this.pause(now)
@@ -1264,7 +1265,6 @@ export class PracticeEngine {
    */
   restart(now: number, options: EngineRestart = {}): void {
     this.#now(now)
-    this.#confirmPlayedGroup(this.#lastNow, true)
     this.#finishHeld()
     this.#pending = []
     if (this.#attemptActive()) this.#end('abandoned', 'user-restart', now)
@@ -1290,7 +1290,6 @@ export class PracticeEngine {
    */
   seek(group: number, now: number): void {
     this.#now(now)
-    this.#confirmPlayedGroup(this.#lastNow, true)
     this.#finishHeld()
     if (this.#mode === 'scored') {
       if (this.#attemptActive()) this.interrupt('seek', now)
@@ -1312,7 +1311,6 @@ export class PracticeEngine {
    */
   reconfigure(change: EngineReconfigure, now: number): void {
     this.#now(now)
-    this.#confirmPlayedGroup(this.#lastNow, true)
     this.#finishHeld()
     const timeline = change.timeline ?? this.#timeline
     const mode = change.mode ?? this.#mode
@@ -1373,6 +1371,14 @@ export class PracticeEngine {
   setGuard(guard: ReadonlyMap<number, ReadonlySet<number>> | null, timeline: Timeline): void {
     if (timeline !== this.#timeline) return
     this.#guard = guard
+  }
+
+  /**
+   * Whether the passes that end from now on were played from memory (Memorize): a comparison
+   * context of their own. The caller ends the attempt in progress first (a mode change does).
+   */
+  setMemory(memory: boolean): void {
+    this.#memory = memory
   }
 
   /** Settings that do not change the comparison context. A changed label setting interrupts a scored attempt. */
@@ -1758,6 +1764,7 @@ export class PracticeEngine {
       this.#transport,
       this.matchingRules,
       this.#strict && this.#passPlayback,
+      this.#memory && !this.#strict,
     )
     if (completion === 'abandoned' && reason !== null && log.started && g && log.measureWrong(g.occ) > 0) {
       this.#emit({
@@ -1787,6 +1794,7 @@ export class PracticeEngine {
         rhythm: this.#strict
           ? { toleranceMs: this.#rhythm!.toleranceMs, ...(this.#passPlayback ? { scorePlayback: true } : {}) }
           : null,
+        memory: this.#memory,
       }),
     })
   }

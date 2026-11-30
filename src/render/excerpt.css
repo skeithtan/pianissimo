@@ -73,6 +73,17 @@
   fill: var(--pn-correction);
 }
 
+/* Memorize's "Peeked": the strip's dashed box in a quiet ink (strip.css). */
+.pn-excerpt .pn-corr-peek .pn-corr-ring,
+.pn-excerpt .pn-corr-peek .pn-corr-leader {
+  stroke: color-mix(in srgb, var(--pn-ink) 62%, var(--pn-paper));
+  stroke-dasharray: 5 4;
+}
+
+.pn-excerpt .pn-corr-peek .pn-corr-label {
+  fill: color-mix(in srgb, var(--pn-ink) 62%, var(--pn-paper));
+}
+
 .pn-excerpt .pn-corr-halo {
   paint-order: stroke;
   stroke: var(--pn-paper);

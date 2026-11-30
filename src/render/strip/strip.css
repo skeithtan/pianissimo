@@ -42,9 +42,11 @@
   --pn-reminder-firm: var(--score-reminder-firm, #ffb0cd);
   --pn-label: var(--score-label, var(--pn-ink));
   --pn-staff-opacity: var(--score-staff-opacity, 1);
-  /* --color-loop is the solid loop hue; the band over the notes is a light tint of it so the
-     notation stays readable. */
-  --pn-loop: color-mix(in srgb, var(--color-loop, var(--pn-ink)) 15%, transparent);
+  /* The loop band is outline-led: a strong edge in the loop hue around an almost clear fill, so the
+     notation stays readable and the band never reads as one more filled control over the score (the
+     Repeat panel, the footer), which are never outlined. */
+  --pn-loop: color-mix(in srgb, var(--color-loop, var(--pn-ink)) 5%, transparent);
+  --pn-loop-edge: color-mix(in srgb, var(--color-loop, var(--pn-ink)) 85%, transparent);
   /* The loop's grips and ✕ (U156): solid, ringed in the paper's color. */
   --pn-grip-bg: var(--accent-fill, #59643b);
   --pn-grip-fg: var(--accent-fg, #ffffff);
@@ -767,6 +769,22 @@
   opacity: 0.88;
 }
 
+/* Memorize's "Peeked" (setCorrections kind 'peek'): a dashed rounded box in a quiet ink, its text in
+   the same ink, told apart from the red rings by its shape too. */
+.pn-strip {
+  --pn-peek: color-mix(in srgb, var(--pn-ink) 62%, var(--pn-paper));
+}
+
+.pn-corr-peek .pn-corr-ring,
+.pn-corr-peek .pn-corr-leader {
+  stroke: var(--pn-peek);
+  stroke-dasharray: 5 4;
+}
+
+.pn-corr-peek .pn-corr-label {
+  fill: var(--pn-peek);
+}
+
 /* The leader from a label to its ring, and a spread chord's connector between its rings across
    the staves; both drawn under the rings. */
 .pn-corr-leader,
@@ -824,7 +842,8 @@
   position: absolute;
   top: 0;
   height: 100%;
-  border-radius: calc(26px * var(--pn-inv-zoom));
+  border: calc(1.5px * var(--pn-inv-zoom)) solid var(--pn-loop-edge);
+  border-radius: calc(8px * var(--pn-inv-zoom));
   background: var(--pn-loop);
   pointer-events: none;
   opacity: 0;
@@ -838,12 +857,15 @@
   opacity: 1;
 }
 
-/* A loop over several systems of the page is one band: round only where it begins and ends. */
+/* A loop over several systems of the page is one band: round and outlined only where it begins and
+   ends. */
 .pn-loop:is([data-part='first'], [data-part='middle']) {
+  border-inline-end-width: 0;
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
 .pn-loop:is([data-part='last'], [data-part='middle']) {
+  border-inline-start-width: 0;
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
@@ -1083,6 +1105,79 @@
   stroke: currentColor;
   stroke-width: 1;
   stroke-opacity: var(--pn-staff-opacity);
+}
+
+/* Memorize's cover (setMemoryCover, shared/memoryCover.ts): empty manuscript in the paper's color
+   (staff lines, barlines, bar numbers) over the notation, its marks and the corrections, in score
+   coordinates. Its clips move by transform only; each sheet stays put under its clip. The loop band
+   and its controls show over it. */
+.pn-mem {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  color: var(--pn-ink);
+}
+
+.pn-mem-off {
+  visibility: hidden;
+}
+
+.pn-mem-clip,
+.pn-mem-full,
+.pn-mem-feather {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+}
+
+.pn-mem-clip,
+.pn-mem-clip > .pn-mem-sheet,
+.pn-mem-feather {
+  will-change: transform;
+}
+
+.pn-mem-sheet,
+.pn-mem-lead {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: var(--pn-paper);
+}
+
+.pn-mem-sheet > svg,
+.pn-mem-feather > svg {
+  display: block;
+  overflow: visible;
+}
+
+/* A short soft edge in front of the covered stretch: the paper and its staff lines fade in. */
+.pn-mem-feather {
+  transform-origin: 0 0;
+  background: var(--pn-paper);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000);
+  mask-image: linear-gradient(to right, transparent, #000);
+}
+
+.pn-mem-staff {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-opacity: var(--pn-staff-opacity);
+}
+
+.pn-mem-bar {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+/* An accepted note of a chord still being played, where the cover hides it. */
+.pn-mem-mark {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--pn-accepted);
 }
 
 /* Floating score actions share the same pill in either score layout. */

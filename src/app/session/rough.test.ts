@@ -45,6 +45,10 @@ describe('roughPassage (U142)', () => {
     expect(rough(outcomes, true)).toEqual({ fromOcc: 11, toOcc: 13 })
   })
 
+  it('in Memorize a peeked group weighs like a wrong attack', () => {
+    expect(roughPassage(run({ 4: 1 }), timeline, PIECE, false, new Set([24, 25]))).toEqual({ fromOcc: 11, toOcc: 13 })
+  })
+
   it('timing alone makes none: late or early completions, and in Keep time a right key too early', () => {
     const late = run({}, 0, PIECE - 1, { 8: { lateMs: 900, offsetMs: 400 }, 9: { offsetMs: -300, spreadMs: 400 } })
     expect(rough(late, true)).toBeNull()

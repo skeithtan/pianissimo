@@ -21,6 +21,7 @@ import type { SpotVisit } from '../../core/history'
 import type { RepeatedMistake } from './mistakes'
 import type { GroupMark } from './ranking'
 import type { PassRecord } from './run'
+import type { MemoryTally } from './memoryResult'
 import type { BrowserAudioModule, MetronomeModule, OutputBackend, TimerApi } from '../../core/playback'
 import type { LadderSettings, ResumePosition } from '../../core/storage/records'
 import type { GuideKey } from '../../render/keyboard/types'
@@ -75,6 +76,11 @@ export interface StripSink {
    * optional deadline on the performance clock for the zoom back in.
    */
   setReview?(on: boolean, returnBy?: number): void
+  /**
+   * Memorize: only notation with an onset in [shownFrom, shownTo) is visible; the rest of the
+   * score is covered by empty staves. Float whole-note performance positions. null removes the cover.
+   */
+  setMemoryCover?(cover: { readonly shownFrom: number; readonly shownTo: number } | null): void
   visibleLabels(): number[]
   isBrowsing(): boolean
   /** Onset under a browsed fixed cursor, or null when browsing does not move the cursor. */
@@ -272,6 +278,11 @@ export interface AttemptSummary {
    * whole run.
    */
   readonly rough?: PassageRange
+  /**
+   * A pass from memory (Memorize): bars played from memory (no wrong attack, no peek at any group
+   * of the bar) of the bars played, and the places a peek showed. Absent for any other pass.
+   */
+  readonly memory?: MemoryTally
 }
 
 /**

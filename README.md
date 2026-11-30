@@ -19,9 +19,9 @@ Live: <https://skeithtan.github.io/pianissimo/>
   88-key keyboard guide, octave and accidental cues at the cursor.
 - Repeat mode: whole-bar loops from the overview or note-level loops on the staff, consecutive
   clean-pass targets, lead-ins from anywhere in the piece.
-- Four modes on one score: Listen (the app plays, on any device, a phone included), Wait (the score
-  waits for the right notes), Keep time and Follow (the score follows a connected piano, or an
-  acoustic one through the microphone, ungraded).
+- Five modes on one score: Listen (the app plays, on any device, a phone included), Wait (the score
+  waits for the right notes), Keep time, Follow (the score follows a connected piano, or an
+  acoustic one through the microphone, ungraded) and Memorize (Wait with the notes hidden).
 - Keep time: a count-in, then the music runs at tempo × Speed and never waits; every note is
   judged against its beat, late notes are missed, and the scorecard reports timing accuracy.
 - Speed ladder: in Repeat mode the app raises Speed one step each time the clean-pass target is

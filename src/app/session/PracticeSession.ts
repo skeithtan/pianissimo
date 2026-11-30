@@ -79,8 +79,10 @@ import {
 import {
   contextKey,
   handAssignmentId,
+  waitsForNotes,
   type AttemptRecord,
   type InterruptReason,
+  type MeasureTraversal,
   type PassageRange,
   type PracticeMode,
 } from '../../core/model/practice'
@@ -128,7 +130,7 @@ import {
   type StartPlan,
 } from './selection'
 import { buildGuideKeys, sameGuideKeys } from './guide'
-import { correctionMarks, correctionMarksByGroup, type CorrectionMark } from './corrections'
+import { correctionMarks, correctionMarksByGroup, peekedGroups, type CorrectionMark } from './corrections'
 import type { ReminderMark } from '../../render/strip/StripView'
 import { REPEATED_MISTAKE_HISTORY, repeatedMistakes } from './mistakes'
 import { pausedGroups } from './pauses'
@@ -147,6 +149,8 @@ import { countInPlan } from './countIn'
 import { CursorCatchUp } from './cursorCatchUp'
 import { metronomeOn, metronomeScope } from './metronome'
 import { isPractice } from './openingMode'
+import { MemoryAnchor, memoryWindow, sameWindow, type MemoryWindow } from './memoryCover'
+import { MemoryMapBook, memoryTally, type MemoryMap } from './memoryResult'
 import { PerformanceTiming, TimingDrift } from './timingDrift'
 import {
   fullSpeedLadderStart,
@@ -316,7 +320,6 @@ const DRILL_REPEAT_TARGET = 3
 /** What a spot drill replaced, restored by `endDrill` (U168). */
 interface DrillReturn {
   readonly loop: PassageRange | null
-  readonly loopFromDrill: boolean
   readonly repeat: boolean
   readonly repeatTarget: number | null
   readonly ladderSettings: LadderSettings | null
@@ -331,6 +334,9 @@ const MIC_FAILED_TEXT = 'The microphone could not be started.'
 const ACTIVE: readonly Phase[] = ['preparing', 'ready', 'running']
 const RETRY_CUE: StageCue = { kind: 'retry' }
 const ONCE_MORE_CUE: StageCue = { kind: 'once-more' }
+/** Memorize peeks by itself only after this many wrong attacks at the current group (not a setting). */
+export const MEMORIZE_AUTO_PEEK_AFTER = 3
+
 /** How long `revealAtCursor` names stay when hints are set to last until the correct note (no attempt here). */
 export const REVEAL_FALLBACK_S = 4
 
@@ -361,6 +367,11 @@ export class PracticeSession {
   readonly progress: Store<SessionProgress>
   readonly feedback: Store<FeedbackState>
   readonly guide: Store<GuideState>
+  /**
+   * Memorize's map of the piece for the hands played (`memoryResult.ts`): per bar, its latest complete
+   * traversal from memory. Published from the frame when bars close, never from the input path.
+   */
+  readonly memoryMap: Store<MemoryMap>
 
   readonly #deps: SessionDeps
   readonly #model: ScoreModel
@@ -426,8 +437,6 @@ export class PracticeSession {
   #missedPending = 0
   /** The text of an interruption the session caused (the Keep time tolerance changed). */
   #interruptText: string | null = null
-  /** Memoized interruption banner object so `ui` stays reference-equal across frames. */
-  #cachedInterruption: Interruption | null = null
 
   // Lifecycle
   #readingStarted = false
@@ -455,8 +464,6 @@ export class PracticeSession {
   #ladderNext: number | null = null
   /** Active spot drill's return state, or null when not drilling. */
   #drill: DrillReturn | null = null
-  /** True while `#loop` holds a temporary drill range, so it is never saved as `lastPassage`. */
-  #loopFromDrill = false
   /** A lead-in before the loop (Repeat mode), until the attempt it leads into is replaced. */
   #leadIn: LeadIn | null = null
   /** Passage keys of lead-ins: their reading traversals are not recorded. */
@@ -599,6 +606,24 @@ export class PracticeSession {
   /** The timeline and group the preview was judged against; another one clears it. */
   #previewTimeline: Timeline | null = null
   #previewGroup: number | null = null
+  /** The keyboard guide was shown when Memorize put it away: leaving Memorize shows it again. */
+  #keysBeforeMemorize = false
+  /** Memorize: where the shown stretch begins (`memoryCover.ts`). */
+  readonly #memoryAnchor = new MemoryAnchor()
+  /** The cover last given to the strip; undefined: nothing given yet (a new strip gets it). */
+  #memorySent: MemoryWindow | null | undefined = undefined
+  /** Memorize: the notes whose names may show (the played stretch, never a peek); null otherwise. */
+  #memoryNames: MemoryWindow | null = null
+  /** `#memoryNames` when the label opacity was last given to the strip. */
+  #memoryNamesSent: MemoryWindow | null = null
+  /** Note onsets (float whole notes, by note index) and every distinct onset of both hands, sorted. */
+  #noteOnsets: Float64Array | null = null
+  #allOnsets: Float64Array | null = null
+  readonly #maps: MemoryMapBook
+  /** Bars closed (complete) since the last frame in Memorize, for `#publishMemoryMap`. */
+  #mapPending: MeasureTraversal[] = []
+  /** The hand selection the map was last published for. */
+  #mapHands: LearnerHands | null = null
   readonly #unsubs: (() => void)[] = []
 
   constructor(options: SessionOptions, deps: SessionDeps) {
@@ -632,10 +657,11 @@ export class PracticeSession {
         mode: 'reading',
         transport: 'accompaniment',
         pieceId: options.pieceId,
-        hints: options.settings.hints,
+        hints: this.#engineHints(options.settings),
         labelSettings: labelSnapshot(options.settings.labels),
         hintPedal: this.#hintPedal(options.settings),
-        hintPedalAction: options.settings.pedal.hintPedalAction,
+        hintPedalAction: this.#pedalAction(options.settings),
+        memory: this.#mode === 'memorize',
         timeOrigin: deps.timeOrigin ?? 0,
         startGroup,
         startPaused: true,
@@ -651,6 +677,12 @@ export class PracticeSession {
       { keys: [], rollDirection: undefined },
       (a, b) => a.rollDirection === b.rollDirection && sameGuideKeys(a.keys, b.keys),
     )
+    this.#maps = new MemoryMapBook(this.#model.occurrences.length)
+    this.memoryMap = new Store<MemoryMap>(
+      { states: this.#maps.states(this.#sel.hands), changed: null },
+      (a, b) => a === b,
+    )
+    this.#mapHands = this.#sel.hands
 
     this.#unsubs.push(deps.midi.subscribe((ev) => this.#onMidi(ev)))
     this.#unsubs.push(deps.midi.onRoute((ev) => this.#onRoute(ev)))
@@ -705,6 +737,7 @@ export class PracticeSession {
     this.#remindersState = null
     this.#lastPersistent = null
     this.#labelsDirty = true
+    this.#memorySent = undefined
     strip.setLabels(this.#labels.texts)
     if (this.#correctionsVisible && this.#corrections.length) strip.setCorrections?.(this.#corrections)
     this.#applySelectionVisuals()
@@ -730,8 +763,12 @@ export class PracticeSession {
     this.#flash = flash
   }
 
-  /** `StripView.onVisibleLabels`: persistent labels that came into view are assistance (E1). */
+  /**
+   * `StripView.onVisibleLabels`: persistent labels that came into view are assistance (E1). Not in
+   * Memorize, where names show only for notes already played.
+   */
   onVisibleLabels(added: readonly number[]): void {
+    if (this.#mode === 'memorize') return
     const now = this.#deps.clock()
     const persistent = added.filter((n) => this.#labels.isEligible(n))
     if (persistent.length === 0) return
@@ -908,6 +945,8 @@ export class PracticeSession {
     // from it as from any finished pass (its ladder step included).
     this.#releaseKeepTime()
     this.#clearCorrections()
+    // Memorize: the restarted pass is covered again from where it starts.
+    this.#memoryAnchor.reset()
     if (this.#mode === 'follow') {
       // Follow has no passage: back to the start of the piece, playing on if it played.
       this.seekPosition(ZERO)
@@ -1087,6 +1126,8 @@ export class PracticeSession {
   seekPosition(position: Rational): boolean {
     const now = this.#deps.clock()
     this.#clearCorrections()
+    // Memorize: every seek covers the score again from the new cursor.
+    this.#memoryAnchor.reset()
     if (this.#play) return this.#seekPlay(position, now)
     if (this.#listen) {
       this.#listen.transport.seek(position)
@@ -1096,7 +1137,7 @@ export class PracticeSession {
       return true
     }
     // Gated Repeat can read into the loop from the chosen position.
-    if (this.#sel.range && this.#mode === 'wait') {
+    if (this.#sel.range && waitsForNotes(this.#mode)) {
       const p = lt(position, ZERO) ? ZERO : position
       if (!eq(p, passageRange(this.#model, this.#sel.range).start)) {
         const moved = this.#seekLeadIn(p, now)
@@ -1943,10 +1984,28 @@ export class PracticeSession {
     return out
   }
 
+  /** The keyboard guide; never in Memorize, where it would show the notes still to play. */
   setKeyboardVisible(visible: boolean): void {
+    if (visible && this.#mode === 'memorize') return
     const now = this.#deps.clock()
     this.#engine.setKeyboardVisible(visible, now)
     this.#process(now)
+  }
+
+  /**
+   * The hint settings the engine works with: in Memorize the automatic peek waits for
+   * `MEMORIZE_AUTO_PEEK_AFTER` wrong attacks at a group (recalling needs room to try again), and stays
+   * off when the learner turned automatic hints off. Every other mode uses the settings as they are.
+   */
+  #engineHints(settings: SessionSettings): SessionSettings['hints'] {
+    const hints = settings.hints
+    if (this.#mode !== 'memorize' || hints.autoThreshold === null) return hints
+    return { ...hints, autoThreshold: MEMORIZE_AUTO_PEEK_AFTER }
+  }
+
+  /** What the hint pedal does: in Memorize always the peek (the engine's hint), never the keys. */
+  #pedalAction(settings: SessionSettings): 'names' | 'keys' {
+    return this.#mode === 'memorize' ? 'names' : settings.pedal.hintPedalAction
   }
 
   /**
@@ -1967,8 +2026,26 @@ export class PracticeSession {
       this.#repeat = this.#repeatAfterFollow
       this.#repeatAfterFollow = false
     }
+    const left = this.#mode
     this.#mode = mode
     this.#playPedal = mode === 'follow' ? this.#hintPedal(this.#settings) : null
+    // Memorize records its passes apart, peeks with the hint pedal and has no keyboard guide; the
+    // score is covered again from the cursor.
+    this.#engine.setMemory(mode === 'memorize')
+    this.#engine.updateSettings(
+      { hintPedalAction: this.#pedalAction(this.#settings), hints: this.#engineHints(this.#settings) },
+      now,
+    )
+    // The keyboard guide is put away in Memorize and comes back as it was when Memorize is left.
+    if (mode === 'memorize') {
+      this.#keysBeforeMemorize = this.#engine.state.keyboardVisible
+      this.#engine.setKeyboardVisible(false, now)
+    } else if (left === 'memorize' && this.#keysBeforeMemorize) {
+      this.#keysBeforeMemorize = false
+      this.#engine.setKeyboardVisible(true, now)
+    }
+    this.#memoryAnchor.reset()
+    this.#labelsDirty = true
     const range = this.#repeat ? this.#loop : null
     if (!samePassage(range, this.#sel.range)) {
       this.#sel = { ...this.#sel, range }
@@ -2053,7 +2130,7 @@ export class PracticeSession {
     const outside =
       loop !== null && position !== null && (lt(position, loop.start) || groupAtOrAfter(this.#timeline, position) > 0)
     let group = 0
-    if (!outside || this.#mode !== 'wait' || !this.#setUpLeadIn(position, now, 'mode-change')) {
+    if (!outside || !waitsForNotes(this.#mode) || !this.#setUpLeadIn(position, now, 'mode-change')) {
       const timeline =
         outside && this.#mode === 'time'
           ? selectionTimeline(this.#model, this.#tempo, { ...this.#sel, range: null })
@@ -2641,6 +2718,7 @@ export class PracticeSession {
       (r) =>
         r.kind === 'scored' &&
         r.groups !== undefined &&
+        !r.context.memory &&
         r.context.scoreVersionId === scoreVersionId &&
         r.context.handsId === handsId &&
         r.context.hands !== 'none',
@@ -2828,7 +2906,6 @@ export class PracticeSession {
     this.#stopSnippet()
     this.#drill ??= {
       loop: this.#loop,
-      loopFromDrill: this.#loopFromDrill,
       repeat: this.#repeat,
       repeatTarget: this.#repeatTarget,
       ladderSettings: this.#ladderSettings,
@@ -2838,7 +2915,6 @@ export class PracticeSession {
     this.#ladderSettings = null
     this.#ladder = null
     this.#ladderNext = null
-    this.#loopFromDrill = true
     this.#select({ hands: this.#sel.hands, multiplier: this.#sel.multiplier }, range, true, false, true)
     this.#publishUi()
     return true
@@ -2850,7 +2926,6 @@ export class PracticeSession {
     if (!saved || this.#disposed) return
     this.#stopSnippet()
     this.#forgetDrill(this.#sel.multiplier)
-    this.#loopFromDrill = saved.loopFromDrill
     this.#select({ hands: this.#sel.hands, multiplier: this.#sel.multiplier }, saved.loop, saved.repeat, false, true)
     this.#publishUi()
   }
@@ -2929,8 +3004,6 @@ export class PracticeSession {
     const loopChanged = !samePassage(loop, this.#loop)
     // A loop, Repeat or hand change of the learner's own during a drill forgets the return; speed changes keep it.
     if (!drill && (base.hands !== prev.hands || loopChanged || repeatChanged)) this.#forgetDrill(base.multiplier)
-    // Once the learner chooses or clears a loop, `#loop` is no longer the temporary drill range.
-    if (!drill && loopChanged) this.#loopFromDrill = false
     if (!loop) this.#repeatAfterFollow = false
     // Repeat opened or closed, or the loop cleared, is saved on the piece (U98).
     const saveRepeat = repeatChanged || (loopChanged && !loop)
@@ -2939,9 +3012,8 @@ export class PracticeSession {
       // right after must find it: written at once (the saver coalesces). Only the speed ladder's
       // step stays debounced: it runs from the MIDI path, which never starts a write. A drill's
       // loop is never saved as the piece's loop.
-      const keepSavedLoop = this.#drill !== null || this.#loopFromDrill
-      const patch: PiecePatch = keepSavedLoop
-        ? { lastHands: base.hands, lastMultiplier: base.multiplier, ...(saveRepeat ? { repeatOpen: repeat } : {}) }
+      const patch: PiecePatch = this.#drill
+        ? { lastHands: base.hands, lastMultiplier: base.multiplier }
         : {
             lastHands: base.hands,
             lastPassage: loop,
@@ -2980,6 +3052,8 @@ export class PracticeSession {
           : drill || !samePassage(next.range, prev.range)
             ? 'range-change'
             : 'tempo-change'
+    // Memorize: other hands, a loop change and Repeat opening or closing cover the score again.
+    if (reason !== 'tempo-change') this.#memoryAnchor.reset()
     // The loop changed while Repeat played (U94): it plays on over the new loop, from where it
     // played when that lies inside the new loop, else from the loop start.
     const keepLoop = playing && reason === 'range-change' && next.range !== null
@@ -3080,7 +3154,7 @@ export class PracticeSession {
           ? groupAtOrAfter(this.#timeline, cursorOnset)
           : 0
 
-    if (!drill && keepScored && from && plan.action === 'scored' && plan.enabled && this.#mode === 'wait') {
+    if (!drill && keepScored && from && plan.action === 'scored' && plan.enabled && waitsForNotes(this.#mode)) {
       // Inside the new loop but not at its start, or before it while a lead-in read toward the
       // loop: a lead-in from there that plays at once, as a seek while Repeat plays (U70). Past the
       // loop, or at its start: the attempt at the loop start below. Keep time has no lead-ins.
@@ -3149,7 +3223,7 @@ export class PracticeSession {
     }
     if (prev.hints !== next.hints) {
       this.#labels.setFadeMs(next.hints.fadeMs)
-      this.#engine.updateSettings({ hints: next.hints }, now)
+      this.#engine.updateSettings({ hints: this.#engineHints(next) }, now)
       if (!next.hints.damageFlash) this.#flash?.clear()
       if (prev.hints.reminders !== next.hints.reminders) this.#scheduleFrame()
     }
@@ -3188,10 +3262,7 @@ export class PracticeSession {
     }
     if (prev.pedal !== next.pedal) {
       if (this.#mode === 'follow') this.#playPedal = this.#hintPedal(next)
-      this.#engine.updateSettings(
-        { hintPedal: this.#hintPedal(next), hintPedalAction: next.pedal.hintPedalAction },
-        now,
-      )
+      this.#engine.updateSettings({ hintPedal: this.#hintPedal(next), hintPedalAction: this.#pedalAction(next) }, now)
     }
     if (this.#output && outputKey(next, this.#destination()) !== this.#outputKey) {
       this.#destinationChanged()
@@ -3654,11 +3725,13 @@ export class PracticeSession {
         if (ev.reason === 'early' && this.#engine.transport !== 'strict') this.#practiceTiming.earlyPress(ev.time)
         this.#wrongPending++
         this.#wrongReason = ev.reason === 'early' ? 'early' : 'wrong'
-        // A chord slip (P24) belongs to the group just completed: no cue toward the current one.
+        // A chord slip (P24) belongs to the group just completed: no cue toward the current one. In
+        // Memorize no cue names the hidden note (the octave arrow names none).
         this.#cue =
           ev.reason === 'early' || ev.group !== this.#engine.state.groupIndex
             ? null
-            : (this.#octaveCorrection(ev.group, ev.pitch) ?? this.#accidentalCorrection(ev.group, ev.pitch))
+            : (this.#octaveCorrection(ev.group, ev.pitch) ??
+              (this.#mode === 'memorize' ? null : this.#accidentalCorrection(ev.group, ev.pitch)))
         break
       case 'phase':
         this.#cue = null
@@ -3689,6 +3762,10 @@ export class PracticeSession {
         if (this.#leadIn && !this.#leadIn.handedOver && this.#engine.mode === 'reading') break
         this.#deps.history.queueAbandon(ev.event)
         break
+      case 'measure':
+        // Memorize's map: the bar is drawn in the next frame (O(1) here, in the input path).
+        if (this.#mode === 'memorize' && ev.traversal.complete) this.#mapPending.push(ev.traversal)
+        break
       case 'exposure-reset':
         // A seek or a speed change can begin another traversal while the phase stays running.
         this.#practiceTiming.reset()
@@ -3697,6 +3774,7 @@ export class PracticeSession {
       case 'advanced':
         this.#cue = null
         this.#lastVersion = -1
+        this.#memoryAnchor.advanced()
         this.#resultAdvanced(ev.to)
         break
       default:
@@ -3827,11 +3905,18 @@ export class PracticeSession {
     const timeline = [this.#engine.timeline, this.#timeline].find(
       (t) =>
         contextKey(
-          comparisonContextOf(t, record.context.transport, record.context.matchingRules, record.context.scorePlayback),
+          comparisonContextOf(
+            t,
+            record.context.transport,
+            record.context.matchingRules,
+            record.context.scorePlayback,
+            record.context.memory,
+          ),
         ) === record.contextKey,
     )
-    // Folded into the mistake memory in the next frame, outside the input path.
-    if (timeline) this.#spotQueue.push({ record, timeline })
+    // Folded into the mistake memory in the next frame, outside the input path. A pass played from
+    // memory stays out of it: it never feeds what passes read from the score are compared with.
+    if (timeline && !record.context.memory) this.#spotQueue.push({ record, timeline })
     if (record.completion !== 'completed') return
     this.#capture.finish(record.id)
     const fluent = !timeline || pausedGroups(record, timeline).length === 0
@@ -3870,6 +3955,7 @@ export class PracticeSession {
       targetReached,
       ...(ladder ? { ladder } : {}),
       ...timingSummary(record),
+      ...(record.context.memory && timeline ? { memory: memoryTally(record, timeline) } : {}),
     }
     this.#showResult(summary, record, timeline ?? null)
   }
@@ -4052,6 +4138,7 @@ export class PracticeSession {
             pending.timeline,
             this.#model.occurrences.length,
             record.context.transport === 'strict',
+            peekedGroups(record),
           )
       if (found.length > 0 || rough) {
         this.#lastResult = {
@@ -4066,9 +4153,9 @@ export class PracticeSession {
 
   // ── Wait run (U142) ───────────────────────────────────────────────────────────────────
 
-  /** Wait outside Repeat: what is read belongs to a run. */
+  /** Wait (or Memorize) outside Repeat: what is read belongs to a run. */
   #reading(): boolean {
-    return this.#mode === 'wait' && !this.#repeat && this.#engine.mode === 'reading'
+    return waitsForNotes(this.#mode) && !this.#repeat && this.#engine.mode === 'reading'
   }
 
   /**
@@ -4107,6 +4194,7 @@ export class PracticeSession {
         expectedTimeSec: null,
         streak: 0,
         targetReached: false,
+        ...(record.context.memory ? { memory: memoryTally(record, this.#engine.timeline) } : {}),
       },
       record,
       this.#engine.timeline,
@@ -4273,7 +4361,7 @@ export class PracticeSession {
 
   #reportVisibleLabels(now: number): void {
     const strip = this.#strip
-    if (!strip) return
+    if (!strip || this.#mode === 'memorize') return
     const visible = strip.visibleLabels().filter((n) => this.#labels.isEligible(n))
     if (visible.length) this.#engine.recordPersistentLabelExposure(visible, now)
   }
@@ -4323,11 +4411,6 @@ export class PracticeSession {
     this.#outputLoading = load()
       .then((m) => {
         if (this.#disposed) return null
-        if (this.#destination() !== 'browser' || outputKey(this.#settings, 'browser') !== key) {
-          this.#soundStatus = null
-          return this.#ensureOutputSync()
-        }
-        if (this.#output) this.#disposeOutput()
         const backend = m.createBrowserAudio({ clock: this.#deps.clock, volume: this.#settings.sound.browserVolume })
         this.#output = backend
         this.#browser = backend
@@ -4627,10 +4710,13 @@ export class PracticeSession {
       if (strip) {
         strip.setTargets(quiet ? [] : s.targetNotes)
         strip.setAccepted(quiet ? [] : this.#acceptedNotes(s))
-        strip.setOttavaEmphasis(quiet ? [] : s.ottavaWarning)
+        // Memorize: an ottava warning (and its reminder by the cursor) would tell of the hidden notes.
+        strip.setOttavaEmphasis(quiet || this.#mode === 'memorize' ? [] : s.ottavaWarning)
         if (!this.#listen && !this.#accomp) strip.setCursor(this.#cursorPosition())
       }
     }
+    this.#syncMemoryCover(strip, s)
+    this.#publishMemoryMap()
     if (this.#wrongPending > 0) {
       this.#wrongPending = 0
       this.#pulse++
@@ -4699,20 +4785,124 @@ export class PracticeSession {
     // Names revealed at the cursor on request are a third source, merged the same way.
     const reveal = this.#revealOpacity(now)
     const revealFading = this.#reveal !== null && now >= this.#reveal.until - this.#settings.hints.fadeMs
+    const names = this.#memoryNames
     if (
       strip &&
       (this.#labelsDirty ||
         persistent !== this.#lastPersistent ||
         !sameOpacity(temp, this.#lastTemp) ||
-        !sameOpacity(reveal, this.#lastReveal))
+        !sameOpacity(reveal, this.#lastReveal) ||
+        !sameWindow(names, this.#memoryNamesSent))
     ) {
-      strip.setLabelOpacity(mergeOpacity(mergeOpacity(persistent, temp), reveal))
+      // Memorize: the peek (the engine's hint) never names a note, also while it fades after the group.
+      strip.setLabelOpacity(
+        names ? this.#namesWithin(persistent, names) : mergeOpacity(mergeOpacity(persistent, temp), reveal),
+      )
       this.#labelsDirty = false
       this.#lastPersistent = persistent
       this.#lastTemp = temp
       this.#lastReveal = reveal
+      this.#memoryNamesSent = names
     }
     return tempChanging || revealFading
+  }
+
+  /** Memorize: only the persistent names of notes in the played stretch. O(labels). */
+  #namesWithin(opacity: ReadonlyMap<number, number>, names: MemoryWindow): ReadonlyMap<number, number> {
+    if (opacity.size === 0) return opacity
+    const onsets = this.#onsetsByNote()
+    const out = new Map<number, number>()
+    for (const [n, v] of opacity) {
+      const at = onsets[n]
+      if (at !== undefined && at >= names.shownFrom - 1e-9 && at < names.shownTo - 1e-9) out.set(n, v)
+    }
+    return out
+  }
+
+  #onsetsByNote(): Float64Array {
+    if (!this.#noteOnsets) {
+      const notes = this.#model.notes
+      this.#noteOnsets = new Float64Array(notes.length)
+      for (let i = 0; i < notes.length; i++) this.#noteOnsets[i] = toNumber(notes[i]!.onset)
+    }
+    return this.#noteOnsets
+  }
+
+  /**
+   * Memorize (`memoryCover.ts`): the stretch the score shows, given to the strip when it changes
+   * (O(1) per frame plus a binary search for a peek), and the notes whose names may show. Outside
+   * Memorize the cover goes once.
+   */
+  #syncMemoryCover(strip: StripSink | null, s: EngineState): void {
+    let cover: MemoryWindow | null = null
+    let names: MemoryWindow | null = null
+    if (this.#mode === 'memorize') {
+      const end = toNumber(this.#engine.timeline.end)
+      const cursor = s.position
+        ? toNumber(s.position)
+        : s.phase === 'completed'
+          ? null
+          : toNumber(this.#engine.timeline.start)
+      const anchor = this.#memoryAnchor.follow(cursor ?? end)
+      const peeking = cursor !== null && s.hint !== null && s.hint.group === s.groupIndex
+      // From the first note of the piece or the loop, its opening rests and marks show too.
+      const first = this.#timeline.groups[0]?.position
+      const opening = first ? { first: toNumber(first), start: toNumber(this.#timeline.start) } : undefined
+      const window = { anchor, cursor, end, ...(opening ? { opening } : {}) }
+      cover = memoryWindow({ ...window, peekTo: peeking ? this.#onsetAfter(cursor) : null })
+      names = memoryWindow({ ...window, peekTo: null })
+    }
+    this.#memoryNames = names
+    if (!strip?.setMemoryCover || (this.#memorySent !== undefined && sameWindow(cover, this.#memorySent))) return
+    this.#memorySent = cover
+    strip.setMemoryCover(cover)
+  }
+
+  /** Memorize's map: the bars closed since the last frame, or the whole map for other hands. O(changed bars). */
+  #publishMemoryMap(): void {
+    const hands = this.#sel.hands
+    const changed: number[] = []
+    for (const t of this.#mapPending.splice(0)) if (this.#maps.traversed(hands, t)) changed.push(t.occ)
+    if (hands !== this.#mapHands) {
+      this.#mapHands = hands
+      this.memoryMap.set({ states: this.#maps.states(hands), changed: null })
+    } else if (changed.length > 0) this.memoryMap.set({ states: this.#maps.states(hands), changed })
+  }
+
+  /**
+   * Seeds Memorize's map from stored passes (the piece's recent attempts, any order): the complete bar
+   * traversals of passes from memory of this score, oldest first, under bars this session played.
+   */
+  seedMemoryMap(records: readonly AttemptRecord[]): void {
+    if (this.#disposed) return
+    const scoreVersionId = this.#model.scoreVersionId
+    const handsId = handAssignmentId(this.#model.hands)
+    const mine = records
+      .filter(
+        (r) =>
+          r.context.memory === true &&
+          r.context.scoreVersionId === scoreVersionId &&
+          r.context.handsId === handsId &&
+          r.context.hands !== 'none',
+      )
+      .sort((a, b) => a.createdAt - b.createdAt)
+    let changed = false
+    for (const r of mine) for (const t of r.measures) if (this.#maps.seed(r.context.hands, t)) changed = true
+    if (changed) this.memoryMap.set({ states: this.#maps.states(this.#sel.hands), changed: null })
+  }
+
+  /** The first onset of either hand after `position` (the next column: a peek's end). */
+  #onsetAfter(position: number): number {
+    if (!this.#allOnsets) this.#allOnsets = Float64Array.from(onsetPositions(this.#model, 'both'), toNumber)
+    const onsets = this.#allOnsets
+    let lo = 0
+    let hi = onsets.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (onsets[mid]! <= position + 1e-9) lo = mid + 1
+      else hi = mid
+    }
+    return onsets[lo] ?? toNumber(this.#model.totalDuration)
   }
 
   /** Playback events due by now update the keyboard guide. */
@@ -4780,7 +4970,10 @@ export class PracticeSession {
    * pass; the cue itself shows only while the music runs.
    */
   #timingRowEnabled(): boolean {
-    return this.#settings.hints.showTimingCues && this.#mode !== 'listen' && !this.#micActive()
+    // Memorize: recalling from memory is not paced, so no cue, row or cursor tint (timing is still measured).
+    return (
+      this.#settings.hints.showTimingCues && this.#mode !== 'listen' && this.#mode !== 'memorize' && !this.#micActive()
+    )
   }
 
   /** Wake for engine deadlines (pending presses, hint expiry and fades), label fades before Ready. */
@@ -4962,17 +5155,15 @@ export class PracticeSession {
 
   #interruption(): Interruption | null {
     const s = this.#engine.state
-    if (s.phase !== 'interrupted') return (this.#cachedInterruption = null)
+    if (s.phase !== 'interrupted') return null
     const reason = s.interruptReason ?? 'pause'
     // No "Paused" banner: the main button reads Resume / Start (user, 2026-10-31).
-    if (reason === 'mode-change' || reason === 'user-stop' || reason === 'pause') {
-      return (this.#cachedInterruption = null)
+    if (reason === 'mode-change' || reason === 'user-stop' || reason === 'pause') return null
+    return {
+      reason,
+      text: this.#interruptText ?? msg(INTERRUPT_TEXT[reason]),
+      canResume: this.#engine.mode === 'reading',
     }
-    const text = this.#interruptText ?? msg(INTERRUPT_TEXT[reason])
-    const canResume = this.#engine.mode === 'reading'
-    const prev = this.#cachedInterruption
-    if (prev && prev.reason === reason && prev.text === text && prev.canResume === canResume) return prev
-    return (this.#cachedInterruption = { reason, text, canResume })
   }
 
   /** Follow's UI (DECISIONS P12): no attempt states, results, interruptions or hints. */

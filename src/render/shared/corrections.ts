@@ -15,11 +15,12 @@ import type { Box, PreparedLayout, StaffGeometry } from '../types'
  * the view's note ids) with a short text in a band beyond the staves ("Wrong note", "F♯, not F",
  * "Wrong octave ↑", "Together", "Tied, hold it", "Too soon", "Too late", "Missed"). Every kind is drawn in
  * the same red pen and named by a class (`pn-corr-<kind>`); a `'spread'` mark across staves also
- * joins its rings.
+ * joins its rings. A `'peek'` (Memorize: the notes were shown, "Peeked") is no mistake ring but a
+ * dashed rounded box in a quiet ink: told apart by shape, not by color alone.
  */
 export interface CorrectionMark {
   readonly notes: readonly number[]
-  readonly kind: 'wrong' | 'early' | 'late' | 'accidental' | 'octave' | 'spread' | 'tie' | 'missed'
+  readonly kind: 'wrong' | 'early' | 'late' | 'accidental' | 'octave' | 'spread' | 'tie' | 'missed' | 'peek'
   readonly text: string
   /**
    * Passes running, the latest included, with the same mistake at this place (2 or more). Drawn
@@ -132,6 +133,7 @@ export function correctionGroupClass(base: string, mark: CorrectionMark): string
 export function ringStrokes(ring: CorrectionRing, mark: CorrectionMark): CorrectionRingStroke[] {
   const cx = r2(ring.cx)
   const cy = r2(ring.cy)
+  if (mark.kind === 'peek') return [{ d: roundedBox(ring.cx, ring.cy, ring.rx, ring.ry), transform: '' }]
   const strokes: CorrectionRingStroke[] = [
     {
       d: penRing(ring.cx, ring.cy, ring.rx, ring.ry),
@@ -371,7 +373,7 @@ export function buildCorrection(doc: Document, shape: CorrectionShape, top: numb
       const path = doc.createElementNS(SVG_NS, 'path')
       path.setAttribute('class', 'pn-corr-ring')
       path.setAttribute('d', stroke.d)
-      path.setAttribute('transform', stroke.transform)
+      if (stroke.transform) path.setAttribute('transform', stroke.transform)
       svg.append(path)
     }
   }
@@ -410,6 +412,16 @@ function ringLink(a: CorrectionRing, b: CorrectionRing): CorrectionLink | null {
  * A ring as a red pen draws it: one stroke a little more than once around, its radius growing
  * slightly so the ends overlap without meeting. Six elliptical arcs; nothing per frame.
  */
+/** A box with rounded corners inside a ring's ellipse bounds: the peek's mark (straight, not a pen ring). */
+function roundedBox(cx: number, cy: number, rx: number, ry: number): string {
+  const x0 = r2(cx - rx)
+  const x1 = r2(cx + rx)
+  const y0 = r2(cy - ry)
+  const y1 = r2(cy + ry)
+  const r = r2(Math.min(6, rx, ry))
+  return `M${r2(x0 + r)} ${y0}H${r2(x1 - r)}A${r} ${r} 0 0 1 ${x1} ${r2(y0 + r)}V${r2(y1 - r)}A${r} ${r} 0 0 1 ${r2(x1 - r)} ${y1}H${r2(x0 + r)}A${r} ${r} 0 0 1 ${x0} ${r2(y1 - r)}V${r2(y0 + r)}A${r} ${r} 0 0 1 ${r2(x0 + r)} ${y0}Z`
+}
+
 export function penRing(cx: number, cy: number, rx: number, ry: number): string {
   const steps = 6
   const start = (-150 * Math.PI) / 180

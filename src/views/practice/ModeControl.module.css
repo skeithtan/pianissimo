@@ -134,6 +134,16 @@
 .row[aria-checked='true'] {
   background: var(--bg-sunken);
 }
+/* A phone on its side: the five rows fit its height, each still a comfortable target. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .rows {
+    gap: 2px;
+  }
+  .row {
+    min-height: 52px;
+    padding-block: var(--space-1);
+  }
+}
 .row:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;

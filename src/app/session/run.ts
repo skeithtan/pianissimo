@@ -10,6 +10,8 @@ import type { AttemptRecord, ComparisonContext, GroupOutcome } from '../../core/
 interface KeptGroup {
   readonly outcome: GroupOutcome
   readonly completed: boolean
+  /** A peek (a temporary hint) showed it in this visit. */
+  readonly peeked: boolean
   /** The visit it was played in (`addTraversal`). */
   readonly visit: number
 }
@@ -36,8 +38,13 @@ export interface RunRecord {
   readonly wrongAttacks: number
   readonly groupsTotal: number
   readonly groupsFirstPass: number
-  /** No wrong note, whatever help was used, as for a loop (U144); reading has no time to keep. */
+  /**
+   * No wrong note, whatever help was used, as for a loop (U144); reading has no time to keep. From
+   * memory (`context.memory`), no peek either.
+   */
   readonly passed: boolean
+  /** Groups a peek (a temporary hint) showed, ascending (as `assistance.hintGroups` of a loop's record). */
+  readonly peeked: readonly number[]
   /** The visit each group's outcome is of: the captured presses of its other visits are not the run's. */
   readonly visits: ReadonlyMap<number, number>
 }
@@ -55,10 +62,12 @@ export type PassRecord = AttemptRecord | RunRecord
 export function addTraversal(run: ReadingRun | null, record: AttemptRecord, visit: number): ReadingRun {
   const groups = new Map(run?.groups ?? [])
   const completed = new Set(record.onsets.map((o) => o.group))
+  const hinted = new Set(record.assistance.hintGroups)
   for (const outcome of record.groups ?? []) {
     const played: KeptGroup = {
       outcome,
       completed: completed.has(outcome.group),
+      peeked: hinted.has(outcome.group),
       visit,
     }
     const before = groups.get(outcome.group)
@@ -90,6 +99,7 @@ function continued(a: KeptGroup, b: KeptGroup): KeptGroup {
         : {}),
     },
     completed: a.completed || b.completed,
+    peeked: a.peeked || b.peeked,
     visit: b.visit,
   }
 }
@@ -100,8 +110,10 @@ export function runRecord(run: ReadingRun): RunRecord {
   let wrongAttacks = 0
   let groupsFirstPass = 0
   const visits = new Map<number, number>()
+  const peeked: number[] = []
   for (const k of kept) {
     wrongAttacks += k.outcome.wrongAttacks
+    if (k.peeked) peeked.push(k.outcome.group)
     if (k.completed && k.outcome.wrongAttacks === 0) groupsFirstPass++
     visits.set(k.outcome.group, k.visit)
   }
@@ -115,7 +127,8 @@ export function runRecord(run: ReadingRun): RunRecord {
     wrongAttacks,
     groupsTotal: kept.length,
     groupsFirstPass,
-    passed: kept.length > 0 && wrongAttacks === 0,
+    passed: kept.length > 0 && wrongAttacks === 0 && !(run.context.memory && peeked.length > 0),
+    peeked,
     visits,
   }
 }

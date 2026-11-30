@@ -1624,5 +1624,17 @@
   "6135": "Once more",
   "6136": "Clean, with pauses: staying at {0}",
   "6137": "Paused here in {0} of the last {1} passes",
-  "6138": "Back to {0}"
+  "6138": "Back to {0}",
+  "6139": "Memorize",
+  "6140": "The notes stay hidden. Play them from memory.",
+  "6141": "Memorize needs a connected piano.",
+  "6142": "Peek",
+  "6143": "Show the next notes",
+  "6144": "Peeked",
+  "6145": "Peeked at 1 place",
+  "6146": "Peeked at {0} places",
+  "6147": "From memory",
+  "6148": "{0} of {1} bars from memory",
+  "6149": "Clean: every bar from memory.",
+  "6150": "Not clean: {0} of {1} bars from memory."
 }

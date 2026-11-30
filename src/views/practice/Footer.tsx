@@ -14,6 +14,7 @@ import { pushNotice } from '../../app/state'
 import type { PersistentLabelMode } from '../../core/model/settings'
 import { rat, type Rational } from '../../core/music/rational'
 import { HandToggles, type HandTogglesProps } from '../../ui/HandToggles'
+import { Icon } from '../../ui/icons'
 import { TempoControl } from '../../ui/TempoControl'
 import { FooterMenu, type FooterMenuProps, type MetronomeRow } from './FooterMenu'
 import type { RecedeZone } from './recede'
@@ -63,6 +64,39 @@ export function StartReason({
         </button>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * Memorize's Peek, its only help: the cover lifts from the current notes for as long as a hint lasts
+ * (the engine's hint, as the hint pedal does). Only in Memorize, with a piano to play on.
+ */
+export function PeekButton({
+  ui,
+  session,
+  class: cls,
+  raised = false,
+}: {
+  readonly ui: SessionUi
+  readonly session: PracticeSession
+  readonly class: string
+  /** Floating over the score: a result pill takes the bottom, so it sits above it. */
+  readonly raised?: boolean
+}) {
+  if (ui.mode !== 'memorize' || !ui.pianoConnected) return null
+  return (
+    <button
+      type="button"
+      class={cls}
+      title={msg('Show the next notes')}
+      disabled={!ui.canHint}
+      data-testid="peek"
+      data-raised={raised || undefined}
+      onClick={() => session.requestHint()}
+    >
+      <Icon name="peek" size={22} />
+      <span>{msg('Peek')}</span>
+    </button>
   )
 }
 
@@ -122,12 +156,14 @@ export function Footer({
   metronome,
   onMetronome,
 }: FooterProps) {
+  const memorize = ui.mode === 'memorize'
   return (
     <footer class={styles.footer} {...zone}>
-      <div class={styles.footerToolsSlot} data-testid="footer-tools-slot" inert={receded}>
+      {/* Memorize's Peek stays live in focus mode (as a take's controls do): only the other tools recede. */}
+      <div class={styles.footerToolsSlot} data-testid="footer-tools-slot" inert={receded && !memorize}>
         <div class={styles.footerToolsClip}>
           <div class={styles.footerTools}>
-            <div class={styles.footerSide}>
+            <div class={styles.footerSide} inert={receded && memorize}>
               <TempoControl
                 multiplier={ui.multiplier}
                 sourceBeatBpm={tempo?.beatBpm ?? 0}
@@ -139,26 +175,29 @@ export function Footer({
                 filled
               />
             </div>
-            <div class={`${styles.footerSide} ${styles.footerEnd}`}>
-              <FooterMenu
-                onProgress={onProgress}
-                onRecord={onRecord}
-                onRecordings={onRecordings}
-                recordingOpen={recordingOpen}
-                recordDisabled={recordDisabled}
-                onStopRecording={onStopRecording}
-                onDiscardRecording={onDiscardRecording}
-                ui={ui}
-                session={session}
-                receded={receded}
-                labels={labels}
-                onLabels={onLabels}
-                onNoteRules={onNoteRules}
-                hasTempo={tempo !== null}
-                scorePlayback={scorePlayback}
-                metronome={metronome}
-                onMetronome={onMetronome}
-              />
+            <div class={`${styles.footerSide} ${styles.footerEnd}`} data-peek={memorize || undefined}>
+              <PeekButton ui={ui} session={session} class={`${styles.tool} ${styles.peek}`} />
+              <div class={styles.menuSlot} inert={receded && memorize}>
+                <FooterMenu
+                  onProgress={onProgress}
+                  onRecord={onRecord}
+                  onRecordings={onRecordings}
+                  recordingOpen={recordingOpen}
+                  recordDisabled={recordDisabled}
+                  onStopRecording={onStopRecording}
+                  onDiscardRecording={onDiscardRecording}
+                  ui={ui}
+                  session={session}
+                  receded={receded}
+                  labels={labels}
+                  onLabels={onLabels}
+                  onNoteRules={onNoteRules}
+                  hasTempo={tempo !== null}
+                  scorePlayback={scorePlayback}
+                  metronome={metronome}
+                  onMetronome={onMetronome}
+                />
+              </div>
             </div>
           </div>
         </div>

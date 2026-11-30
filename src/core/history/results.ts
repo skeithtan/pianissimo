@@ -87,13 +87,15 @@ export function timingAccuracy(a: AttemptRecord): TimingAccuracy | null {
 }
 
 /**
- * Whether the attempt met the pass condition. Assistance does not affect it (U144), but a record
+ * Whether the attempt met the pass condition. Assistance does not affect it (U144; a pass from memory,
+ * which a peek fails, aside), but a record
  * stored before that has `passed: false` whenever it was assisted: such a record passes when it
  * meets the rest of the condition (the app never sets the total-time tolerance, so a gated one has
  * nothing else to meet).
  */
 export function meetsPassCondition(a: AttemptRecord): boolean {
-  if (a.passed) return true
+  // A pass from memory fails with a peek (Memorize's exception): its record says so itself.
+  if (a.passed || a.context.memory) return a.passed
   if (!isCleanCompletion(a) || !isAssistedAttempt(a)) return false
   if (a.context.transport !== 'strict') return true
   const timing = timingAccuracy(a)

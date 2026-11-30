@@ -25,6 +25,10 @@ const paths: Record<string, () => JSX.Element> = {
   hint: () => (
     <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
   ),
+  /** Memorize's Peek: a look at the next notes. */
+  peek: () => (
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+  ),
   keys: () => (
     <g>
       <rect x="2.5" y="5" width="19" height="14" rx="1.5" />

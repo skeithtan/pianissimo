@@ -375,6 +375,8 @@ export interface RecordInput {
   readonly matchingRules?: string
   /** Strict transport: the rhythm parameters (required for strict records; ignored otherwise). */
   readonly rhythm?: RhythmParams | null
+  /** Played from memory (Memorize): the context carries `memory: true`. */
+  readonly memory?: boolean
 }
 
 export function comparisonContextOf(
@@ -382,8 +384,15 @@ export function comparisonContextOf(
   transport: ComparisonContext['transport'],
   matchingRules: string = timeline.context.matchingRules,
   scorePlayback = false,
+  memory = false,
 ): ComparisonContext {
-  return { ...timeline.context, transport, matchingRules, ...(scorePlayback ? { scorePlayback: true } : {}) }
+  return {
+    ...timeline.context,
+    transport,
+    matchingRules,
+    ...(scorePlayback ? { scorePlayback: true } : {}),
+    ...(memory ? { memory: true } : {}),
+  }
 }
 
 /**
@@ -412,7 +421,13 @@ export function buildAttemptRecord(input: RecordInput): AttemptRecord {
   const unscoredReason = scored ? timeline.timingUnscoredReason : READING_UNTIMED
   const strict = input.transport === 'strict' ? (input.rhythm ?? null) : null
   if (input.transport === 'strict' && strict === null) throw new RangeError('Strict records need rhythm parameters')
-  const context = comparisonContextOf(timeline, input.transport, input.matchingRules, strict?.scorePlayback)
+  const context = comparisonContextOf(
+    timeline,
+    input.transport,
+    input.matchingRules,
+    strict?.scorePlayback,
+    input.memory === true && strict === null,
+  )
   const tolerance = input.timeTolerance
   const withinTolerance =
     strict !== null
@@ -439,7 +454,13 @@ export function buildAttemptRecord(input: RecordInput): AttemptRecord {
     notatedDurationSec: timeline.notatedDurationSec,
     ...(unscoredReason !== null ? { timingUnscoredReason: unscoredReason } : {}),
     assistance,
-    passed: scored && completion === 'completed' && log.wrongAttacks === 0 && withinTolerance,
+    // Memorize: a peek (the hint) fails the pass too, the one exception to U144.
+    passed:
+      scored &&
+      completion === 'completed' &&
+      log.wrongAttacks === 0 &&
+      withinTolerance &&
+      !(context.memory && assistance.hintGroups.length > 0),
     onsets: [...log.onsets],
     measures: [...log.measures],
     groups: log.groupOutcomes(),

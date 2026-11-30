@@ -23,7 +23,8 @@ const NO_CHANGES: HistoryChanges = { bars: [], suggestionsChanged: false, abando
  * and flag bars that now meet the rule. Pure: the caller persists `changes`.
  *
  * Re-ingesting an attempt that was already applied is a no-op for the bars it touched. An
- * attempt in Preview (hands `none`) is ignored: Preview records no practice result.
+ * attempt in Preview (hands `none`) is ignored: Preview records no practice result. A pass from
+ * memory (`context.memory`) updates its own bars only: it creates and resolves no suggestion.
  */
 export function ingestAttempt(history: PieceHistory, attempt: AttemptRecord, now: number): IngestResult {
   if (attempt.pieceId !== history.pieceId) {
@@ -56,7 +57,10 @@ export function ingestAttempt(history: PieceHistory, attempt: AttemptRecord, now
     ...history,
     bars: { ...history.bars, ...Object.fromEntries(changedBars) },
   }
-  const reconciled = reconcileTraversals(withBars, mkey, context, touched, now)
+  // Passes from memory (Memorize) keep their own bars but suggest nothing (yet).
+  const reconciled: Reconciled = context.memory
+    ? { history: withBars, suggestionsChanged: false, abandonKeys: [] }
+    : reconcileTraversals(withBars, mkey, context, touched, now)
   return {
     history: reconciled.history,
     changes: {
@@ -83,6 +87,8 @@ export function ingestAbandon(history: PieceHistory, event: AbandonEvent, now: n
     throw new RangeError(`Abandon event belongs to ${event.pieceId}, not ${history.pieceId}`)
   }
   if (!USER_ABANDON_REASONS.includes(event.reason)) return { history, changes: NO_CHANGES }
+  // Memorize suggests nothing (yet): its restarts make no "restart" suggestion.
+  if (parseMeasureContextKey(event.measureContextKey)?.memory) return { history, changes: NO_CHANGES }
 
   const key = barKey(event.measureContextKey, event.occ)
   const existing = history.abandons[key] ?? []

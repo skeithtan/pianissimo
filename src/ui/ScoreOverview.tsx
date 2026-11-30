@@ -11,6 +11,10 @@ import { msg } from '../i18n/messages'
  *
  * With `onLoopChange`, the shown loop gets two edge handles that drag (or arrow-key) its start and
  * end a whole bar at a time; note-level edges stay a stage affair (U21).
+ *
+ * With `map` (Memorize), each bar shows how it went from memory: nothing while not yet tried, a calm
+ * filled bar when its latest complete traversal was from memory, an open outline when it needed a
+ * peek or had a wrong note. Drawn imperatively, only the bars that changed.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { toNumber } from '../core/music/rational'
@@ -18,6 +22,7 @@ import { useFadePresence } from './fade'
 import { notePaths, shortestNote, type DrawnNote, type NotePaths } from './noteDrawing'
 import { stepLoop, type LoopEdge, type LoopRange } from './loopStep'
 import {
+  barEdges,
   dragLoopEdge,
   fractionAt,
   loopExtent,
@@ -82,6 +87,61 @@ export interface ScoreOverviewProps {
   /** Spoken position, e.g. "Bar 12 of 61". Default counts occurrences. */
   readonly describe?: (occ: number, count: number) => string
   readonly disabled?: boolean
+  /** Memorize's map: a state per bar (0 not tried, 1 from memory, 2 needed help), followed live. */
+  readonly map?: OverviewMapSource
+}
+
+/** Per-bar states and the bars that changed in the last update (null: any may have). */
+export interface OverviewMap {
+  readonly states: Uint8Array
+  readonly changed: readonly number[] | null
+}
+
+export interface OverviewMapSource {
+  get(): OverviewMap
+  subscribe(fn: (map: OverviewMap) => void): () => void
+}
+
+const MAP_CLASSES = ['', 'memory', 'help'] as const
+
+/** The map's bars, one element per bar that has a state, placed by the bar edges (percent). */
+function useMapLayer(map: OverviewMapSource | undefined, measures: readonly OverviewMeasure[]) {
+  const layer = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = layer.current
+    if (!map || !el) return
+    const edges = barEdges(measures)
+    const bars = new Map<number, HTMLDivElement>()
+    const draw = (occ: number, state: number) => {
+      let bar = bars.get(occ)
+      if (!state) {
+        bar?.remove()
+        bars.delete(occ)
+        return
+      }
+      if (!bar) {
+        bar = el.ownerDocument.createElement('div')
+        bar.className = styles.mapBar!
+        const left = edges[occ] ?? 0
+        bar.style.left = `${left * 100}%`
+        bar.style.width = `${((edges[occ + 1] ?? left) - left) * 100}%`
+        el.append(bar)
+        bars.set(occ, bar)
+      }
+      bar.dataset['state'] = MAP_CLASSES[state] ?? ''
+    }
+    const apply = ({ states, changed }: OverviewMap) => {
+      if (changed) for (const occ of changed) draw(occ, states[occ] ?? 0)
+      else for (let occ = 0; occ < measures.length; occ++) draw(occ, states[occ] ?? 0)
+    }
+    apply({ states: map.get().states, changed: null })
+    const off = map.subscribe(apply)
+    return () => {
+      off()
+      el.replaceChildren()
+    }
+  }, [map, measures])
+  return layer
 }
 
 const NO_NOTES: readonly DrawnNote[] = []
@@ -123,6 +183,7 @@ export function ScoreOverview({
   onLoopChange,
   describe = defaultDescribe,
   disabled,
+  map,
 }: ScoreOverviewProps) {
   const root = useRef<HTMLDivElement>(null)
   const width = useWidth(root) || UNMEASURED_WIDTH
@@ -160,6 +221,7 @@ export function ScoreOverview({
     )
   }, [measures])
   const played = useRef<HTMLDivElement>(null)
+  const mapLayer = useMapLayer(map, measures)
   const playedNotes = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const placed = useRef(Number.NaN)
@@ -361,6 +423,7 @@ export function ScoreOverview({
       onKeyDown={onKeyDown}
     >
       {tickLayer}
+      {map ? <div ref={mapLayer} class={styles.map} aria-hidden="true" /> : null}
       <div class={styles.notes} data-looped={extent ? '' : undefined}>
         <Drawing paths={paths} width={width} height={size.height} />
         <div ref={played} class={styles.played}>

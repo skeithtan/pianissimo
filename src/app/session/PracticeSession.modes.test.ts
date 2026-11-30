@@ -1,5 +1,5 @@
 /**
- * The four modes (Listen, Wait, Keep time, Follow): the learner's explicit choice. Changing it stops
+ * The five modes (Listen, Wait, Keep time, Follow, Memorize): the learner's explicit choice. Changing it stops
  * what plays, keeps the cursor at the next playable onset and starts nothing; nothing of the old
  * mode outlives it. Listen and Follow record nothing and never move the saved position. A piano
  * that goes away changes neither the mode, nor the hands, nor Repeat.
@@ -161,7 +161,7 @@ function expectStill(h: ModesHarness, mode: PracticeMode, position: number): voi
     lastResult: null,
     interruption: null,
     micStatus: null,
-    ...(mode === 'wait' ? {} : { leadIn: false }),
+    ...(mode === 'wait' || mode === 'memorize' ? {} : { leadIn: false }),
     activity: mode === 'follow' ? 'playing' : 'idle',
   })
   expect(sounding(h)).toEqual([])
@@ -266,7 +266,7 @@ describe('changing mode', () => {
     expect(h.strip.loop).toEqual(to === 'follow' ? null : BAR_2)
     // Follow starts at the piece's start here: it opened there, with the loop put away.
     const position = from === 'follow' ? 0 : 1
-    if (from === 'follow' && to === 'wait') expect(ui(h).leadIn).toBe(true)
+    if (from === 'follow' && (to === 'wait' || to === 'memorize')) expect(ui(h).leadIn).toBe(true)
     expectStill(h, to, from === 'follow' && to === 'listen' ? 1 : position)
     expect(h.saves.some((s) => 'repeatOpen' in s.patch || 'lastPassage' in s.patch)).toBe(false)
   })
@@ -734,6 +734,76 @@ describe('Listen and Follow leave the practice place and the history alone (U72)
     expect(h.abandons).toEqual([])
   })
 
+  it('Memorize puts the keyboard guide away, refuses it, and gives it back when it is left', () => {
+    const h = harness('wait')
+    h.session.setKeyboardVisible(true)
+    h.frames.flush()
+    h.session.setMode('memorize')
+    h.frames.flush()
+    expect(ui(h).keyboardVisible).toBe(false)
+    h.session.setKeyboardVisible(true)
+    h.frames.flush()
+    expect(ui(h).keyboardVisible).toBe(false)
+    h.session.setMode('wait')
+    h.frames.flush()
+    expect(ui(h).keyboardVisible).toBe(true)
+  })
+
+  it('Memorize covers what is still to play and records its passes apart; Wait after it does not', async () => {
+    const h = harness('memorize', { hands: 'right' })
+    expect(h.strip.cover).toEqual({ shownFrom: 0, shownTo: 0 })
+    await playSome(h)
+    h.frames.flush()
+    // Three notes played: they show, the fourth and everything after it stay covered.
+    expect(h.strip.cover).toEqual({ shownFrom: 0, shownTo: 0.75 })
+    const wrong = () => {
+      h.midi.on(30, h.clock.now)
+      h.step(150)
+      h.midi.off(30, h.clock.now)
+      h.step(150)
+      h.frames.flush()
+    }
+    // The automatic peek waits for the third wrong attack at the group (Wait's threshold is 1).
+    wrong()
+    wrong()
+    expect(h.session.engine.state.hint).toBeNull()
+    expect(h.strip.cover).toEqual({ shownFrom: 0, shownTo: 0.75 })
+    wrong()
+    expect(h.session.engine.state.hint).toMatchObject({ group: 3, source: 'auto' })
+    h.session.setMode('wait')
+    h.frames.flush()
+    expect(h.strip.cover).toBeNull()
+    const memorized = h.attempts.at(-1)!
+    expect(memorized).toMatchObject({ kind: 'reading', interruptReason: 'mode-change', context: { memory: true } })
+    expect(memorized.contextKey.endsWith('|memory')).toBe(true)
+    // Only the third attack peeked: one place.
+    expect(memorized.assistance.hintGroups).toEqual([3])
+    h.session.seek(0)
+    await playSome(h)
+    // Wait peeks (names) at its own threshold, after one wrong attack.
+    wrong()
+    expect(h.session.engine.state.hint).toMatchObject({ source: 'auto' })
+    h.session.setMode('listen')
+    const read = h.attempts.at(-1)!
+    expect(read.id).not.toBe(memorized.id)
+    expect(read.context.memory).toBeUndefined()
+    expect(read.contextKey).toBe(memorized.contextKey.slice(0, -'|memory'.length))
+  })
+
+  it('Memorize never peeks by itself when automatic hints are off', async () => {
+    const settings = testSettings({ hints: { ...DEFAULT_SETTINGS.hints, autoThreshold: null } })
+    const h = harness('memorize', { hands: 'right' }, { settings })
+    await playSome(h)
+    for (let k = 0; k < 4; k++) {
+      h.midi.on(30, h.clock.now)
+      h.step(150)
+      h.midi.off(30, h.clock.now)
+      h.step(150)
+    }
+    h.frames.flush()
+    expect(h.session.engine.state.hint).toBeNull()
+  })
+
   it('a reading left for Listen keeps its own place, recorded once; Listen then moves nothing', async () => {
     const h = harness('wait', { hands: 'right' })
     await playSome(h)
@@ -1011,12 +1081,14 @@ describe('the piano goes away and comes back (U42, U71)', () => {
 describe('what the modes do not touch', () => {
   it.each(PRACTICE_MODES)('the cue row, the metronome’s switch and Repeat in %s', (mode) => {
     const h = harness(mode)
-    expect(h.strip.timingEnabled).toBe(mode !== 'listen')
+    expect(h.strip.timingEnabled).toBe(mode !== 'listen' && mode !== 'memorize')
     expect(ui(h)).toMatchObject({
       metronomeScope: mode === 'time' ? 'keepTime' : 'general',
       metronomeMuted: false,
-      canHint: mode === 'wait' || mode === 'time',
-      startAction: ({ listen: 'listen', wait: 'reading', time: 'scored', follow: 'play' } as const)[mode],
+      canHint: mode === 'wait' || mode === 'time' || mode === 'memorize',
+      startAction: (
+        { listen: 'listen', wait: 'reading', time: 'scored', follow: 'play', memorize: 'reading' } as const
+      )[mode],
     })
     h.session.repeatFrom(1)
     h.frames.flush()
@@ -1029,7 +1101,7 @@ describe('what the modes do not touch', () => {
     h.frames.flush()
     const startEnabled = mode === 'listen' || mode === 'follow'
     expect(ui(h)).toMatchObject({ follow: 'mic', metronomeMuted: mode === 'follow', startEnabled })
-    // The cue row stays in Wait and Keep time (U131).
+    // The cue row stays in Wait and Keep time (U131); Memorize has none.
     expect(h.strip.timingEnabled).toBe(mode === 'wait' || mode === 'time')
   })
 

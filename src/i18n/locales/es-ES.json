@@ -1624,5 +1624,17 @@
   "6135": "Una vez más",
   "6136": "Limpia, con pausas: se mantiene en {0}",
   "6137": "Con pausas aquí en {0} de las últimas {1} pasadas",
-  "6138": "Volver a {0}"
+  "6138": "Volver a {0}",
+  "6139": "Memorizar",
+  "6140": "Las notas quedan ocultas. Tócalas de memoria.",
+  "6141": "Memorizar requiere un piano conectado.",
+  "6142": "Vistazo",
+  "6143": "Mostrar las siguientes notas",
+  "6144": "Vistazo",
+  "6145": "Vistazo en 1 posición",
+  "6146": "Vistazos en {0} posiciones",
+  "6147": "De memoria",
+  "6148": "{0} de {1} compases de memoria",
+  "6149": "Sin fallos: todos los compases de memoria.",
+  "6150": "Con fallos: {0} de {1} compases de memoria."
 }

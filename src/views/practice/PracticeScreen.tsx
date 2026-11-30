@@ -84,7 +84,7 @@ import { AttemptResult, Banners } from './Banners'
 import { ResultDetailsLoader } from './ResultDetailsLoader'
 import { ResultPeek } from './ResultPeek'
 import { CountIn } from './CountIn'
-import { Footer, StartReason, handToggles } from './Footer'
+import { Footer, PeekButton, StartReason, handToggles } from './Footer'
 import { KEEPS_AHEAD, PracticeMenuItems, type MetronomeRow } from './FooterMenu'
 import { ModeButton, ModeChoice, ModeSheet, ModeTitle } from './ModeControl'
 import { OtherHandSheet } from './OtherHandSheet'
@@ -357,6 +357,12 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const layoutRef = useRef<PreparedLayout | null>(null)
   /** The result whose details are open (U99): kept here so a rotation keeps the card open. */
   const [expandedResult, setExpandedResult] = useState<string | null>(null)
+  // Memorize: the card's excerpts show the score; from the next pass's first key press it folds back to
+  // the pill (the pass is running), so nothing still to play is on screen.
+  const passRunning = ui.mode === 'memorize' && ui.phase === 'running'
+  useEffect(() => {
+    if (passRunning && expandedResult !== null) setExpandedResult(null)
+  }, [passRunning, expandedResult])
   /** The page's image-zoom magnification (U83), kept across re-engravings, not saved. */
   const magnifyRef = useRef(1)
   /** The press now on the score brought a phone's hidden top bar back: its tap does not seek (U93). */
@@ -774,7 +780,10 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       .storage()
       .then((s) => s.listRecentAttempts(piece.id, 64))
       .then((records) => {
-        if (liveSession.current === session) session.seedSpots(records)
+        if (liveSession.current !== session) return
+        session.seedSpots(records)
+        // Memorize's map in the overview starts from the passes from memory already stored.
+        session.seedMemoryMap(records)
       })
       .catch(() => {})
   }, [session, piece.id, prep.state])
@@ -915,7 +924,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         onLoop={() => session.loopRoughBars()}
         // The details open in place over Practice (U99): nothing here leaves the screen.
         details={(r, actions) => <ResultDetailsLoader key={r.id} {...detailsOf(r)} actions={actions} />}
-        peek={(r, state) => <ResultPeek {...detailsOf(r)} {...state} />}
+        peek={(r, state) => <ResultPeek {...detailsOf(r)} {...state} hideExcerpt={ui.mode === 'memorize'} />}
         onDismiss={() => session.dismissResult()}
         onEndDrill={() => session.endDrill()}
         expandedId={expandedResult}
@@ -1101,6 +1110,15 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         <StageCue session={session} />
         <CountIn beats={ui.countIn} />
         {phone ? startReason : null}
+        {/* A phone has no footer: Memorize's Peek floats over the bottom of the score. */}
+        {phone ? (
+          <PeekButton
+            ui={ui}
+            session={session}
+            class={`pn-score-action ${styles.peekFloat}`}
+            {...(mode === 'strip' && ui.lastResult ? { raised: true } : {})}
+          />
+        ) : null}
         <div ref={topOverlays} class={styles.banners}>
           {repeatPresence.mounted && !dockedRepeat ? (
             <RepeatPanel

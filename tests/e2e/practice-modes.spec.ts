@@ -1,5 +1,5 @@
 /**
- * The four modes of the score screen (DECISIONS U141): the control on each size of screen, what a
+ * The five modes of the score screen (DECISIONS U141): the control on each size of screen, what a
  * missing piano leaves, one hand in Listen, Follow over MIDI, the old study links, and the header's
  * fit in the interface languages. Phones have no Web MIDI here (like Safari on one), so a piece
  * opens in Listen and plays through browser sound (U72). `practice-reload.spec.ts` has the reloads,
@@ -31,12 +31,14 @@ const MAIN: Readonly<Record<ModeName, string>> = {
   Wait: 'Start',
   'Keep time': 'Start',
   Follow: 'Start',
+  Memorize: 'Start',
 }
 const DESCRIPTION: Readonly<Record<ModeName, string>> = {
   Listen: 'The app plays it for you.',
   Wait: 'The score waits until you play the right notes.',
   'Keep time': 'The score keeps going, whatever you play.',
   Follow: 'The score follows your playing. Nothing is graded.',
+  Memorize: 'The notes stay hidden. Play them from memory.',
 }
 const MODES = Object.keys(MAIN) as ModeName[]
 
@@ -79,13 +81,15 @@ for (const size of [
       if (size.phone) {
         const now = (await screen(page).getAttribute('data-mode'))!
         const label = MODES.find(
-          (m) => ({ Listen: 'listen', Wait: 'wait', 'Keep time': 'time', Follow: 'follow' })[m] === now,
+          (m) =>
+            ({ Listen: 'listen', Wait: 'wait', 'Keep time': 'time', Follow: 'follow', Memorize: 'memorize' })[m] ===
+            now,
         )!
         const button = modeButton(page, label)
         const box = (await button.boundingBox())!
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
         await button.click()
-        await expect(sheet(page).getByRole('radio')).toHaveCount(4)
+        await expect(sheet(page).getByRole('radio')).toHaveCount(MODES.length)
         for (const mode of MODES) {
           const row = sheet(page).getByRole('radio', { name: mode, exact: true })
           await expect(row).toBeChecked({ checked: mode === label })
@@ -106,7 +110,9 @@ for (const size of [
       await expect(main(page, MAIN[name])).toBeEnabled()
       await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
       await expect(page.getByRole('note')).toHaveCount(0)
-      const stored = { Listen: 'listen', Wait: 'wait', 'Keep time': 'time', Follow: 'follow' }[name]
+      const stored = { Listen: 'listen', Wait: 'wait', 'Keep time': 'time', Follow: 'follow', Memorize: 'memorize' }[
+        name
+      ]
       await expect.poll(() => storedMode(page)).toBe(stored)
       // Repeat is the learner's in every mode but Follow.
       await expect(page.locator('.pn-action-on')).toHaveCount(name === 'Follow' ? 0 : 1)
@@ -476,14 +482,18 @@ for (const language of ['en-US', 'fr-FR', 'ja-JP', 'es-ES', 'fil-PH'] as const)
             expect(b.bottom).toBeLessThanOrEqual(parts.header.bottom)
             if (i > 0) expect(b.left).toBeGreaterThanOrEqual(parts.row[i - 1]!.right)
           }
-          // The title keeps some words, beside all four modes wherever they fit (only Filipino's are too
-          // long, and only on the narrowest tablet).
+          // The title keeps some words, beside all five modes wherever they fit.
           expect(parts.row[1]!.right - parts.row[1]!.left).toBeGreaterThanOrEqual(long ? 96 : 60)
-          expect(parts.modes).toBe(language === 'fil-PH' && size.width === 744 ? 'one' : 'all')
+          // Five modes need room: Filipino's take the one button below 1194 px, Spanish and French at 744 px.
+          const one =
+            language === 'fil-PH'
+              ? size.width < 1194
+              : (language === 'es-ES' || language === 'fr-FR') && size.width === 744
+          expect(parts.modes).toBe(one ? 'one' : 'all')
           if (parts.modes === 'all') {
             const middle = (b: { left: number; right: number }) => (b.left + b.right) / 2
             expect(Math.abs(middle(parts.row[2]!) - middle(parts.header))).toBeLessThan(1)
-            expect(parts.options).toHaveLength(4)
+            expect(parts.options).toHaveLength(5)
             for (const option of parts.options) {
               expect(option.clipped).toBe(false)
               expect(option.top).toBe(parts.options[0]!.top)

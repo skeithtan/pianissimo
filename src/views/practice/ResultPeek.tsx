@@ -63,6 +63,11 @@ export interface ResultPeekProps extends ResultDetailsProps {
   readonly marked: boolean
   /** Nothing is being played: the excerpt may be drawn. */
   readonly idle: boolean
+  /**
+   * Memorize: no excerpt of the score, only the facts (the pill stays into the next pass, whose
+   * notes the cover hides).
+   */
+  readonly hideExcerpt?: boolean
 }
 
 export function ResultPeek(p: ResultPeekProps) {
@@ -70,7 +75,7 @@ export function ResultPeek(p: ResultPeekProps) {
   const language = messageLanguage()
   const { id, passed } = p.result
   // A clean pass can have marks (a hesitation): its card, and so its peek, has the facts first.
-  const excerpt = p.marked && !passed
+  const excerpt = p.marked && !passed && !p.hideExcerpt
   const current = drawn?.id === id && drawn.language === language ? drawn : null
   const fresh = current !== null && current.layout === p.layout
   useEffect(() => {

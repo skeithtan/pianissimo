@@ -2,7 +2,7 @@ import { msg } from '../../i18n/messages'
 /**
  * The teacher's corrections after a scored attempt or a Wait run: one red-pen mark per onset group that went
  * wrong, came too soon or too late (or, in rhythm mode, was missed), was spread out or re-attacked a tie, built from the record's
- * per-group outcomes (pure).
+ * per-group outcomes (pure). From memory, a group a peek showed and nothing else went wrong at is "Peeked".
  */
 import type { Timeline } from '../../core/engine'
 import { passageBounds, type PassageBounds } from '../../core/model/passage'
@@ -20,8 +20,20 @@ export { LATE_MARK_MS }
 /** A chord whose first and last attacks are at least this far apart is marked "Together" (ms). */
 export const SPREAD_MARK_MS = 90
 
-/** The parts of a pass `correctionMarks` reads (a scored attempt or a Wait run). */
-export type CorrectedPass = Pick<AttemptRecord, 'groups' | 'context' | 'rhythm'>
+/**
+ * The parts of a pass `correctionMarks` reads (a scored attempt or a Wait run). From memory
+ * (`context.memory`), the groups a peek showed (`assistance.hintGroups`, a run's `peeked`) get a mark.
+ */
+export type CorrectedPass = Pick<AttemptRecord, 'groups' | 'context' | 'rhythm'> & {
+  readonly assistance?: { readonly hintGroups: readonly number[] }
+  readonly peeked?: readonly number[]
+}
+
+/** Groups a peek showed in a pass from memory; empty for any other pass. */
+export function peekedGroups(record: CorrectedPass): ReadonlySet<number> {
+  if (!record.context?.memory) return new Set()
+  return new Set(record.peeked ?? record.assistance?.hintGroups ?? [])
+}
 
 /** The parts of the score `correctionMarks` reads (`ScoreModel` satisfies it). */
 export type CorrectionScore = Pick<ScoreModel, 'notes' | 'occurrences' | 'totalDuration'>
@@ -60,6 +72,7 @@ export function correctionMarksByGroup(
 ): Map<number, CorrectionMark> {
   const bounds = attemptBounds(record, score)
   const marks = new Map<number, CorrectionMark>()
+  const peeked = peekedGroups(record)
   for (const g of record.groups ?? []) {
     const group = timeline.groups[g.group]
     if (!group) continue
@@ -68,7 +81,10 @@ export function correctionMarksByGroup(
       return note !== undefined && (!bounds || (ge(note.onset, bounds.start) && lt(note.onset, bounds.end)))
     })
     if (notes.length === 0) continue
-    const mark = classify(g, group, timeline, score, naming, record.rhythm?.toleranceMs)
+    // A mistake at the place keeps its own mark; a peek alone is "Peeked".
+    const mark =
+      classify(g, group, timeline, score, naming, record.rhythm?.toleranceMs) ??
+      (peeked.has(g.group) ? { kind: 'peek' as const, text: msg('Peeked') } : null)
     if (mark) marks.set(g.group, { notes, ...mark })
   }
   return marks

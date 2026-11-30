@@ -8,7 +8,8 @@ import type { GroupOutcome, PassageRange } from '../../core/model/practice'
 
 /**
  * The roughest passage of a run: each bar weighs its wrong attacks and missed groups (`strict`: Keep
- * time, where a right key pressed too early is a timing slip and weighs nothing); of the runs of
+ * time, where a right key pressed too early is a timing slip and weighs nothing), and in Memorize one
+ * for each group a peek showed (`peeked`); of the runs of
  * adjacent bars with a weight the heaviest (the earlier of equals), cut to its heaviest
  * `MAX_CORE_BARS`, with a context bar on each side where the piece has one. Null when no bar has a
  * weight, or when it would cover every bar of the run anyway.
@@ -18,6 +19,7 @@ export function roughPassage(
   timeline: Pick<Timeline, 'groups'>,
   occurrenceCount: number,
   strict: boolean,
+  peeked: ReadonlySet<number> = new Set(),
 ): PassageRange | null {
   const weights = new Map<number, number>()
   let first = Infinity
@@ -28,7 +30,7 @@ export function roughPassage(
     first = Math.min(first, occ)
     last = Math.max(last, occ)
     const wrong = strict ? Math.max(0, g.wrongAttacks - g.earlyAttacks) : g.wrongAttacks
-    const weight = wrong + (g.missed ? 1 : 0)
+    const weight = wrong + (g.missed ? 1 : 0) + (peeked.has(g.group) ? 1 : 0)
     if (weight > 0) weights.set(occ, (weights.get(occ) ?? 0) + weight)
   }
   let core: PassageRange | null = null

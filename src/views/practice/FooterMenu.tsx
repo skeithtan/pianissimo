@@ -167,7 +167,8 @@ export function PracticeMenuItems({
         {...(metronome.note ? { description: metronome.note } : {})}
         onChange={onMetronome}
       />
-      {showKeys ? (
+      {/* Memorize offers no keyboard guide: it would show the notes still to play. */}
+      {showKeys && ui.mode !== 'memorize' ? (
         <Toggle
           class={toggleRow}
           label={msg('Show keys')}

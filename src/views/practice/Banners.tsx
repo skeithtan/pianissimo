@@ -26,7 +26,7 @@ import { Icon, type IconName } from '../../ui/icons'
 import { prefersReducedMotion } from '../../ui/motion'
 import { formatSpeedPercent } from '../../ui/speed'
 import { PeekFacts } from './ResultPeek'
-import { timingText, wrongText } from './format'
+import { memoryText, timingText, wrongText } from './format'
 import {
   QUICK_FOLD_MS,
   joinMotion,
@@ -185,9 +185,12 @@ export function ladderResultText(r: AttemptSummary, multiplier: number): string 
 /**
  * The result card's headline (U97): "Clean pass", else what kept the pass from being clean, the
  * first of: wrong notes ("2 wrong notes"), timing (Keep time); "Completed" otherwise. Help never
- * keeps a pass from being clean and is not mentioned (U144).
+ * keeps a pass from being clean and is not mentioned (U144). In Memorize, where a peek does, it
+ * counts the bars played from memory ("From memory", "5 of 8 bars from memory").
  */
 export function resultTitle(r: AttemptSummary): string {
+  const memory = memoryText(r)
+  if (memory) return memory
   if (r.passed) return msg('Clean pass')
   if (r.wrongAttacks > 0) return wrongText(r.wrongAttacks)
   if (r.timing && r.timing.onTime < r.timing.groups) return msg('Timing slipped')

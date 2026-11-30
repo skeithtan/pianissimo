@@ -36,8 +36,14 @@ file picker ──► import worker (core/import) ──► ScorePackage {model,
 | `src/core/music/tempo.ts` | `TempoMapData`, seconds ↔ positions, multiplier math, BPM entry. |
 | `src/core/model/score.ts` | `ScoreModel`, `PerformedNote`, ottava/arpeggio/pedal/dynamics, `ScorePackage`. |
 | `src/core/model/settings.ts` | `AppSettings` and spec defaults (`SETTINGS_VERSION` 2: sound destination `'auto'`, S4; `metronome.keepTime`, `metronome.outputId` and `recording` added without a bump, P20, U114 and D20). |
-| `src/core/model/practice.ts` | Comparison contexts, `AttemptRecord`, `MeasureTraversal`, passages; `TRANSPORT_KINDS` (the runtime list `TransportKind` is derived from). |
+| `src/core/model/practice.ts` | Comparison contexts, `AttemptRecord`, `MeasureTraversal`, passages; `TRANSPORT_KINDS` (the runtime list `TransportKind` is derived from); `PRACTICE_MODES` (five, Memorize last) and `waitsForNotes(mode)` (Wait or Memorize); `ComparisonContext.memory` (appended as `'memory'` to both context keys). |
 | `src/core/midi/types.ts` | `MidiInputEvent` (decoded, sequenced, consumed once). |
+
+Memorize (U171) is Wait with the notes hidden: session code asks `waitsForNotes(mode)`. `PracticeEngine.setMemory`
+marks its passes (`context.memory`, E20); a peek is the engine's temporary hint (never a name), and a peek fails
+the pass only there (P42). `app/session/memoryCover.ts` (`memoryWindow`, `MemoryAnchor`) decides the shown
+stretch, `StripSink.setMemoryCover` takes it, and `render/shared/memoryCover.ts` draws the cover for the strip and
+the page. Details: `src/app/session/README.md` and `src/render/README.md`.
 
 ### Timelines and identity
 
@@ -471,7 +477,7 @@ before the first pass. Practice floats Restart loop at the score's bottom left. 
 pill shape of Return to current position and uses a neutral fill. `session.restartLoop()`
 restores score following and uses the Start path for a fresh pass or Listen at the selection
 boundary (U118).
-Modes (U141): `PracticeMode` (`core/model/practice.ts`) is `'listen' | 'wait' | 'time' | 'follow'`,
+Modes (U141): `PracticeMode` (`core/model/practice.ts`) is `'listen' | 'wait' | 'time' | 'follow' | 'memorize'`,
 the learner's choice, published as `ui.mode` and changed only by `PracticeSession.setMode(mode)`,
 which saves `PieceRecord.mode`. It ends what the old mode does (recorded by Wait and Keep time),
 keeps the cursor at the next playable onset and starts nothing. Hands are `LearnerHands` (both, left
@@ -589,7 +595,7 @@ choice in Settings → Reading help → Hints (`KeepTimeGroup`).
 `views/practice/`: `PracticeView` reads `practiceRequest`, loads piece and package, builds the
 session and `StripView` (`prepareLayout` + IndexedDB layout cache; re-prepared when
 `maxLabelWidthChars` changes). The `PracticeEnv` seam is injectable for tests.
-The mode (U141) is in the header (`ModeControl.tsx`): all four centered, or one button that opens
+The mode (U141) is in the header (`ModeControl.tsx`): all five centered, or one button that opens
 `ModeSheet` where they do not fit. `modeFit.ts` decides, measuring the header, the modes' natural
 width (kept in the DOM unseen while the button shows) and a take's controls or pill; the same
 measure drops the connection chip to its dot. A phone has the button in its bar (upright it is the

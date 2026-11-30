@@ -126,6 +126,11 @@ export interface EngineConfig {
    * early" (the scheduled time is unknown).
    */
   readonly transportEta?: TransportEta | null
+  /**
+   * Gated passes are played from memory (Memorize): their records carry `memory: true` in their
+   * comparison context (default false). `PracticeEngine.setMemory` changes it between attempts.
+   */
+  readonly memory?: boolean
 }
 
 /** Options of a new scored attempt (`restart`, `reconfigure`). */

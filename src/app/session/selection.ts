@@ -132,6 +132,7 @@ export function startPlan(timeline: Timeline, sel: Selection, mode: PracticeMode
   }
   if (ctx.hasInput === false) {
     if (mode === 'wait') return blocked(msg('Wait needs a connected piano.'))
+    if (mode === 'memorize') return blocked(msg('Memorize needs a connected piano.'))
     if (mode === 'time') return blocked(msg('Keep time needs a connected piano.'))
     if (!ctx.mic) return blocked(msg('Follow needs a connected piano or a microphone.'))
   }

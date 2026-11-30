@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AttemptRecord, GroupOutcome } from '../../core/model/practice'
+import { memoryTally } from './memoryResult'
 import { addTraversal, runRecord, type ReadingRun, type RunRecord } from './run'
 
 interface Played {
@@ -116,6 +117,25 @@ describe('a Wait run’s merge (U142)', () => {
     const r = run([0, traversal(5, [ok, ok])], [1, traversal(0, [ok])])
     expect(r.startGroup).toBe(5)
     expect(r.id).toBe(`t${n}-run`)
+  })
+
+  it('from memory a peek keeps the run from being clean; the bars count only what was played from memory', () => {
+    const memory = { hands: 'both', memory: true } as AttemptRecord['context']
+    const peeked = (hintGroups: number[]) =>
+      ({ level: 'names', persistentLabelNotes: [], hintGroups }) as unknown as AttemptRecord['assistance']
+    const r = run(
+      [0, traversal(0, [ok, ok, ok], { context: memory, assistance: peeked([1]) })],
+      [0, traversal(3, [ok, { wrong: [61] }, ok], { context: memory })],
+    )
+    expect(r.peeked).toEqual([1])
+    expect(r.passed).toBe(false)
+    // Two groups per bar: bar 0 has the peek, bar 2 the wrong note; bar 1 was from memory. Bar 3 was not played.
+    const timeline = { groups: Array.from({ length: 8 }, (_, i) => ({ occ: i >> 1 })) }
+    expect(memoryTally(r, timeline as never)).toEqual({ bars: 1, ofBars: 3, peeks: 1 })
+    // The same in Wait (no memory): a peek is a hint, which never keeps a run from being clean.
+    const read = run([0, traversal(0, [ok, ok], { assistance: peeked([1]) })])
+    expect(read.passed).toBe(true)
+    expect(memoryTally(read, timeline as never)).toEqual({ bars: 1, ofBars: 1, peeks: 0 })
   })
 
   it('folding a traversal leaves the run before it as it was', () => {

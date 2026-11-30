@@ -2,13 +2,13 @@
  * How a piece opens on the score screen: the mode and the hands its record asks for, for what is
  * connected now. Pure; opening saves nothing.
  */
-import type { PracticeMode } from '../../core/model/practice'
+import { waitsForNotes, type PracticeMode } from '../../core/model/practice'
 import type { HandSelection, LearnerHands } from '../../core/model/score'
 import type { PieceRecord } from '../../core/storage/records'
 
-/** Wait and Keep time: what is played on the piano is practice, judged and recorded. */
+/** Wait, Keep time and Memorize: what is played on the piano is practice, judged and recorded. */
 export function isPractice(mode: PracticeMode): boolean {
-  return mode === 'wait' || mode === 'time'
+  return waitsForNotes(mode) || mode === 'time'
 }
 
 export interface OpeningEnv {

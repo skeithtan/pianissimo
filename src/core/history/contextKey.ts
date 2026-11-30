@@ -4,7 +4,6 @@ import type { HandSelection } from '../model/score'
 import type { MeasureContext } from './types'
 
 const HANDS: readonly string[] = ['both', 'right', 'left', 'none']
-const TEMPO_SEGMENT = /^\d+\/[1-9]\d*@\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/
 
 /** The passage-free part of a comparison context. */
 export function toMeasureContext(c: ComparisonContext | MeasureContext): MeasureContext {
@@ -18,34 +17,29 @@ export function toMeasureContext(c: ComparisonContext | MeasureContext): Measure
     transport: c.transport,
     matchingRules: c.matchingRules,
     ...(c.scorePlayback ? { scorePlayback: true } : {}),
+    ...(c.memory ? { memory: true } : {}),
   }
 }
 
 /**
  * Inverse of `measureContextKey`. Abandon events carry only the key, so suggestions built
  * from them recover hands and tempo here. Parses from the end so a score-version id may
- * contain `|` and a multi-segment `tempoMapId` (`0/1@120|4/1@140`) stays intact. Returns null
- * when the key is not in the current format; the caller then records the event but does not
- * build a suggestion.
+ * contain `|`. Returns null when the key is not in the current format; the caller then
+ * records the event but does not build a suggestion.
  */
 export function parseMeasureContextKey(key: string): MeasureContext | null {
   const parts = key.split('|')
   if (parts.length < 8) return null
+  // A pass played from memory (Memorize) ends with 'memory'; a gated transport comes before it.
+  const memory = parts.at(-1) === 'memory' && parts.length >= 9 && parts.at(-3) !== 'strict'
+  if (memory) parts.pop()
   const scorePlayback = parts.at(-1) === 'score-playback' && parts.length >= 9 && parts.at(-3) === 'strict'
   if (scorePlayback) parts.pop()
   const matchingRules = parts.pop()
   const transport = parts.pop()
   const rollPolicy = parts.pop()
   const multiplierText = parts.pop()
-  const firstTempo = parts.pop()
-  if (firstTempo === undefined) return null
-  const tempoParts = [firstTempo]
-  if (TEMPO_SEGMENT.test(firstTempo)) {
-    while (parts.length >= 3 && TEMPO_SEGMENT.test(parts.at(-1)!)) {
-      tempoParts.unshift(parts.pop()!)
-    }
-  }
-  const tempoMapId = tempoParts.join('|')
+  const tempoMapId = parts.pop()
   const handsId = parts.pop()
   const hands = parts.pop()
   const scoreVersionId = parts.join('|')
@@ -74,6 +68,7 @@ export function parseMeasureContextKey(key: string): MeasureContext | null {
     transport: transport as TransportKind,
     matchingRules,
     ...(scorePlayback ? { scorePlayback: true } : {}),
+    ...(memory ? { memory: true } : {}),
   }
   return measureContextKey(context) === key ? context : null
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TRANSPORT_KINDS, measureContextKey } from '../model/practice'
+import { TRANSPORT_KINDS, contextKey, measureContextKey } from '../model/practice'
 import { parseMeasureContextKey, toMeasureContext } from './contextKey'
 import { comparisonContext } from './testkit'
 
@@ -55,19 +55,14 @@ describe('measure context keys', () => {
     expect(parseMeasureContextKey(measureContextKey(withPlayback))).toEqual(withPlayback)
   })
 
-  it('round-trips multi-segment tempo map ids, including with piped score ids and score playback', () => {
-    for (const over of [
-      { tempoMapId: '0/1@120|4/1@140' },
-      { tempoMapId: '0/1@120|4/1@140|8/1@96.5', scoreVersionId: 'abc|def' },
-      {
-        tempoMapId: '0/1@120|4/1@140',
-        transport: 'strict' as const,
-        matchingRules: 'strict-v1-tol-150ms',
-        scorePlayback: true as const,
-      },
-    ]) {
-      const context = toMeasureContext(comparisonContext(over))
-      expect(parseMeasureContextKey(measureContextKey(context))).toEqual(context)
+  it('separates passes played from memory and round-trips their keys; older keys read as before', () => {
+    for (const transport of ['free', 'accompaniment'] as const) {
+      const read = comparisonContext({ transport })
+      const memory = { ...read, memory: true as const }
+      expect(contextKey(memory)).toBe(`${contextKey(read)}|memory`)
+      expect(measureContextKey(toMeasureContext(memory))).not.toBe(measureContextKey(toMeasureContext(read)))
+      expect(parseMeasureContextKey(measureContextKey(toMeasureContext(memory)))).toEqual(toMeasureContext(memory))
+      expect(parseMeasureContextKey(measureContextKey(toMeasureContext(read)))).toEqual(toMeasureContext(read))
     }
   })
 

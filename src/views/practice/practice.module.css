@@ -1663,6 +1663,52 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+.menuSlot {
+  display: contents;
+}
+/* In focus mode Memorize's Peek stays at full strength and takes a tap (U13's exception, like a
+   take's controls): only the Menu beside it recedes. */
+.screen[data-recede='true'] .footerEnd[data-peek] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.screen[data-recede='true'] .footerEnd[data-peek] > .menuSlot > * {
+  opacity: var(--practice-recede);
+  pointer-events: none;
+  transition: opacity calc(var(--dur-slow) * 2) var(--ease-standard);
+}
+/* Memorize's Peek beside the Menu: a footer tool with its word, ringed like Speed. */
+.peek {
+  gap: var(--space-1);
+  padding-inline: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+}
+/* A phone has no footer: the Peek floats over the bottom of the score, at the end side (the
+   Return button's place while browsing, when it gives way), above a result pill when one shows. */
+.peekFloat {
+  position: absolute;
+  right: calc(16px + var(--safe-r));
+  bottom: 14px;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  z-index: 3;
+  touch-action: manipulation;
+}
+.peekFloat[data-raised] {
+  bottom: 72px;
+}
+.peekFloat:disabled {
+  color: var(--fg-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+.stage:has(> .stripHost :global(.pn-browsing)) > .peekFloat {
+  visibility: hidden;
+}
 
 /* ── Empty / loading states ─────────────────────────────────────────────── */
 .center {
