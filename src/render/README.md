@@ -48,11 +48,14 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   each place's noteheads, `{ notes, level: 'faint' | 'firm' }`, `shared/reminders.ts`, under the
   engraving, non-interactive; `[]` clears them),
   `setMemoryCover({shownFrom, shownTo} | null)` (Memorize, `shared/memoryCover.ts`: only notation with
-  an onset in the window shows; the rest is empty manuscript in the paper's color, staff lines, barlines
-  and bar numbers drawn from the layout, in score coordinates above the notation, its marks and the
+  an onset in the window shows; the rest is empty manuscript in the paper's color, staff lines and
+  barlines drawn from the layout, in score coordinates above the notation, its marks and the
   corrections and under the loop band; edges by onset column, clear of the previous noteheads and
   wide of the next column's accidentals, a short feather at the far edge; moving an edge writes
-  transforms and a clip width in the view's frame; a stretch covered again fades in over 300 ms;
+  transforms and a clip width in the view's frame; a stretch uncovered fades its cover out over 320 ms
+  (one fading piece per reveal, with the marks and soft edge it hid; U175) and a stretch covered again
+  fades in over 300 ms; names and bar numbers draw over the cover (`.pn-memory .pn-over`) and names
+  fade in;
   accepted notes it hides get a filled notehead mark; no respacing glide while it is on; the page
   covers per system, from after each system's clef and key),
   `setBrowseEnabled(bool)`, `returnToCurrent()`, `isBrowsing()`, `browsedPosition()`, `setZoom(s)`, `zoom()`,

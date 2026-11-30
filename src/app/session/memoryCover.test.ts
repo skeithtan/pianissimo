@@ -106,4 +106,50 @@ describe('MemoryAnchor', () => {
     // Read up to the loop start at 2, where the attempt takes over: still playing on.
     expect(play(anchor, [1.5, 2, 2.5])).toBe(1)
   })
+
+  it('a step back inside the played stretch keeps it shown, ahead of the cursor too (U175)', () => {
+    const anchor = new MemoryAnchor()
+    anchor.follow(1)
+    play(anchor, [1.5, 2, 2.5, 3])
+    expect(anchor.reach).toBe(3)
+    // Back one bar, to 2: the anchor and the reach stay, so [1, 3) still shows.
+    anchor.seek()
+    expect(anchor.follow(2)).toBe(1)
+    expect(memoryWindow({ anchor: 1, reach: anchor.reach, cursor: 2, end: 8, peekTo: null })).toEqual({
+      shownFrom: 1,
+      shownTo: 3,
+    })
+    // The bars from 2 up to 3 are replayed; past 3 the learner plays from memory again.
+    expect(anchor.replayed(2)).toBe(true)
+    expect(anchor.replayed(3)).toBe(false)
+    expect(play(anchor, [2.5, 3, 3.5])).toBe(1)
+    expect(anchor.reach).toBe(3.5)
+    // A peek ahead of the reach still shows up to the next onset.
+    expect(memoryWindow({ anchor: 1, reach: 3, cursor: 2, end: 8, peekTo: 2.5 })).toEqual({ shownFrom: 1, shownTo: 3 })
+    expect(memoryWindow({ anchor: 1, reach: 3, cursor: 3, end: 8, peekTo: 3.5 })).toEqual({
+      shownFrom: 1,
+      shownTo: 3.5,
+    })
+  })
+
+  it('a seek outside the played stretch, or a reset with it, covers again from the new cursor', () => {
+    const anchor = new MemoryAnchor()
+    anchor.follow(2)
+    play(anchor, [2.5, 3])
+    // Before the anchor: never played in this pass.
+    anchor.seek()
+    expect(anchor.follow(1)).toBe(1)
+    expect(anchor.reach).toBe(1)
+    expect(anchor.replayed(1)).toBe(false)
+    play(anchor, [1.5, 2])
+    // Past the reach.
+    anchor.seek()
+    expect(anchor.follow(5)).toBe(5)
+    play(anchor, [5.5, 6])
+    // A restart resets even when a seek follows it.
+    anchor.reset()
+    anchor.seek()
+    expect(anchor.follow(5.5)).toBe(5.5)
+    expect(anchor.reach).toBe(5.5)
+  })
 })

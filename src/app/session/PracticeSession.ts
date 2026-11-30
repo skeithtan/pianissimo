@@ -612,7 +612,7 @@ export class PracticeSession {
   readonly #memoryAnchor = new MemoryAnchor()
   /** The cover last given to the strip; undefined: nothing given yet (a new strip gets it). */
   #memorySent: MemoryWindow | null | undefined = undefined
-  /** Memorize: the notes whose names may show (the played stretch, never a peek); null otherwise. */
+  /** Memorize: the notes whose persistent names may show (the played stretch); null otherwise. */
   #memoryNames: MemoryWindow | null = null
   /** `#memoryNames` when the label opacity was last given to the strip. */
   #memoryNamesSent: MemoryWindow | null = null
@@ -622,6 +622,8 @@ export class PracticeSession {
   readonly #maps: MemoryMapBook
   /** Bars closed (complete) since the last frame in Memorize, for `#publishMemoryMap`. */
   #mapPending: MeasureTraversal[] = []
+  /** Memorize: traversals of bars replayed while shown after a step back (U175), never stored. */
+  readonly #replayedTraversals = new WeakSet<MeasureTraversal>()
   /** The hand selection the map was last published for. */
   #mapHands: LearnerHands | null = null
   readonly #unsubs: (() => void)[] = []
@@ -1126,8 +1128,10 @@ export class PracticeSession {
   seekPosition(position: Rational): boolean {
     const now = this.#deps.clock()
     this.#clearCorrections()
-    // Memorize: every seek covers the score again from the new cursor.
-    this.#memoryAnchor.reset()
+    // Memorize: a seek in free reading keeps what was played shown when it lands inside it (a step
+    // back to find one's place, U175); any other covers the score again from the new cursor.
+    if (this.#sel.range === null && this.#engine.mode === 'reading') this.#memoryAnchor.seek()
+    else this.#memoryAnchor.reset()
     if (this.#play) return this.#seekPlay(position, now)
     if (this.#listen) {
       this.#listen.transport.seek(position)
@@ -3763,8 +3767,12 @@ export class PracticeSession {
         this.#deps.history.queueAbandon(ev.event)
         break
       case 'measure':
-        // Memorize's map: the bar is drawn in the next frame (O(1) here, in the input path).
-        if (this.#mode === 'memorize' && ev.traversal.complete) this.#mapPending.push(ev.traversal)
+        // Memorize's map: the bar is drawn in the next frame (O(1) here, in the input path). A bar
+        // replayed after a step back was shown before it was played: not from memory, so its mark
+        // stays and its traversal is not stored (`#onRecord`).
+        if (this.#mode !== 'memorize') break
+        if (this.#replayedBar(ev.traversal.occ)) this.#replayedTraversals.add(ev.traversal)
+        else if (ev.traversal.complete) this.#mapPending.push(ev.traversal)
         break
       case 'exposure-reset':
         // A seek or a speed change can begin another traversal while the phase stays running.
@@ -3896,6 +3904,11 @@ export class PracticeSession {
   #onRecord(record: AttemptRecord): void {
     // A lead-in only leads into the attempt: nothing read in it is recorded.
     if (record.kind === 'reading' && this.#leadInKeys.has(passageKey(record.context.passage))) return
+    // Memorize: bars replayed while shown, after a step back (U175), are no evidence of memory.
+    const replayed = this.#replayedTraversals
+    if (record.context.memory && record.measures.some((t) => replayed.has(t))) {
+      record = { ...record, measures: record.measures.filter((t) => !replayed.has(t)) }
+    }
     this.#deps.history.queueAttempt(record)
     if (record.kind === 'reading') {
       this.#addToRun(record)
@@ -4794,9 +4807,12 @@ export class PracticeSession {
         !sameOpacity(reveal, this.#lastReveal) ||
         !sameWindow(names, this.#memoryNamesSent))
     ) {
-      // Memorize: the peek (the engine's hint) never names a note, also while it fades after the group.
+      // Memorize: persistent names of the played stretch only, and a peek's (the engine's hint) names
+      // (P41, amended 30 November 2026); names revealed at the cursor never.
       strip.setLabelOpacity(
-        names ? this.#namesWithin(persistent, names) : mergeOpacity(mergeOpacity(persistent, temp), reveal),
+        names
+          ? mergeOpacity(this.#namesWithin(persistent, names), temp)
+          : mergeOpacity(mergeOpacity(persistent, temp), reveal),
       )
       this.#labelsDirty = false
       this.#lastPersistent = persistent
@@ -4844,11 +4860,12 @@ export class PracticeSession {
           ? null
           : toNumber(this.#engine.timeline.start)
       const anchor = this.#memoryAnchor.follow(cursor ?? end)
+      const reach = this.#memoryAnchor.reach
       const peeking = cursor !== null && s.hint !== null && s.hint.group === s.groupIndex
       // From the first note of the piece or the loop, its opening rests and marks show too.
       const first = this.#timeline.groups[0]?.position
       const opening = first ? { first: toNumber(first), start: toNumber(this.#timeline.start) } : undefined
-      const window = { anchor, cursor, end, ...(opening ? { opening } : {}) }
+      const window = { anchor, reach, cursor, end, ...(opening ? { opening } : {}) }
       cover = memoryWindow({ ...window, peekTo: peeking ? this.#onsetAfter(cursor) : null })
       names = memoryWindow({ ...window, peekTo: null })
     }
@@ -4856,6 +4873,12 @@ export class PracticeSession {
     if (!strip?.setMemoryCover || (this.#memorySent !== undefined && sameWindow(cover, this.#memorySent))) return
     this.#memorySent = cover
     strip.setMemoryCover(cover)
+  }
+
+  /** Memorize: the bar was shown before it was played, after a step back (`MemoryAnchor.replayed`). O(1). */
+  #replayedBar(occ: number): boolean {
+    const o = this.#model.occurrences[occ]
+    return o !== undefined && this.#memoryAnchor.replayed(toNumber(o.start))
   }
 
   /** Memorize's map: the bars closed since the last frame, or the whole map for other hands. O(changed bars). */

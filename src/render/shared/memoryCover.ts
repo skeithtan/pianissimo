@@ -13,8 +13,12 @@
  * - `MemoryCover`: the cover itself over one band (the strip) or one band per system (the page):
  *   a clip before the shown stretch, one after it with a short feather at its edge, whole bands
  *   covered beyond them, and a filled notehead-sized mark for each accepted note still covered. An
- *   edge moving on writes transforms (and a clip's width) only, in the view's frame; a stretch
- *   covered again (a peek ending) fades in over `RECOVER_MS`.
+ *   edge moving on writes transforms (and a clip's width) only, in the view's frame. A stretch
+ *   uncovered (a group played, a peek, a completed pass, the opening) keeps its cover a moment and
+ *   fades it out over `REVEAL_MS`: each reveal has its own fading piece, so groups played in quick
+ *   succession never cut the one before short, and the marks and the soft edge it hid fade with it.
+ *   A stretch covered again (a peek ending) fades in over `RECOVER_MS`. Opacity only; nothing fades
+ *   under reduced motion.
  */
 import { barLabel } from './scoreLanguage'
 import type { OccurrenceGeometry, PreparedLayout, StaffGeometry } from '../types'
@@ -29,6 +33,14 @@ const REST_WIDTH = 12
 export const FEATHER = 10
 /** A stretch covered again (a peek ending) fades in over this long (ms). */
 export const RECOVER_MS = 300
+/**
+ * A stretch uncovered fades its cover out over this long (ms), easing out: the notes come in soft.
+ * The names drawn over the cover fade in with them (`pn-mem-name-in`, strip.css).
+ */
+export const REVEAL_MS = 320
+const REVEAL_EASING = 'cubic-bezier(0.25, 0.1, 0.25, 1)'
+/** Reveals fading at once; past this the oldest one ends at once. */
+const MAX_REVEALS = 8
 /** Position tolerance (float whole notes). */
 const EPS = 1e-6
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -198,6 +210,27 @@ interface Piece {
   x1: number
 }
 
+/** A stretch just uncovered: its cover, with the soft edge and the marks that were on it, fading out. */
+interface Reveal {
+  readonly el: HTMLDivElement
+  readonly piece: Piece
+  readonly feather: HTMLDivElement
+  featherBand: number
+  readonly marks: HTMLDivElement
+  anim: Animation | null
+}
+
+/** What the last flush showed. */
+interface Shown {
+  readonly from: number
+  /** The left edge's band and x. */
+  readonly bl: number
+  readonly lx: number
+  /** The right edge's band and x. */
+  readonly band: number
+  readonly x: number
+}
+
 /**
  * The cover over a layout's bands (see the module doc). The view puts `el` in its scaled content
  * above the notation, calls `set` / `setAccepted` from its public API and `flush` from its frame
@@ -205,6 +238,7 @@ interface Piece {
  */
 export class MemoryCover {
   readonly el: HTMLDivElement
+  readonly #doc: Document
   readonly #layout: PreparedLayout
   readonly #bands: readonly CoverBand[]
   readonly #bandOf: (occ: number) => number
@@ -221,14 +255,19 @@ export class MemoryCover {
   readonly #full: (HTMLDivElement | undefined)[]
   readonly #fullOn: Uint8Array
   readonly #marks: HTMLDivElement
+  /** The marks shown, by note. */
+  readonly #markEls = new Map<number, HTMLDivElement>()
   /** Paper over the marks above the opening signatures (a tempo mark) while the first column is covered. */
   readonly #lead: HTMLDivElement
+  #leadFade: Animation | null = null
   #window: MemoryCoverWindow | null = null
   #accepted: readonly number[] = []
-  /** What the last flush showed: the window's start, and the right edge's band and x. */
-  #shown: { readonly from: number; readonly band: number; readonly x: number } | null = null
+  #shown: Shown | null = null
   #fade: Animation | null = null
-  #marksKey = ''
+  /** Reveals fading, oldest first; those started by the current flush; those free to reuse. */
+  #active: Reveal[] = []
+  #fresh: Reveal[] = []
+  readonly #free: Reveal[] = []
   dirty = false
 
   constructor(
@@ -238,6 +277,7 @@ export class MemoryCover {
     bandOf: (occ: number) => number,
     opts: { readonly opening?: number; readonly reducedMotion?: boolean } = {},
   ) {
+    this.#doc = doc
     this.#layout = layout
     this.#bands = bands
     this.#bandOf = bandOf
@@ -246,30 +286,17 @@ export class MemoryCover {
     this.#markup = bands.map(() => undefined)
     this.#full = bands.map(() => undefined)
     this.#fullOn = new Uint8Array(bands.length)
-    const div = (cls: string): HTMLDivElement => {
-      const d = doc.createElement('div')
-      d.className = cls
-      return d
-    }
-    this.el = div('pn-mem pn-mem-off')
+    this.el = this.#div('pn-mem pn-mem-off')
     this.el.setAttribute('aria-hidden', 'true')
     this.el.style.width = `${layout.width}px`
     this.el.style.height = `${layout.height}px`
-    const piece = (cls: string): Piece => {
-      const el = div(`pn-mem-clip ${cls}`)
-      const sheet = div('pn-mem-sheet')
-      sheet.style.width = `${layout.width}px`
-      el.append(sheet)
-      el.classList.add('pn-mem-off')
-      return { el, sheet, band: -1, x0: NaN, x1: NaN }
-    }
-    this.#left = piece('pn-mem-left')
-    this.#right = piece('pn-mem-right')
-    this.#back = piece('pn-mem-back')
-    this.#feather = div('pn-mem-feather pn-mem-off')
+    this.#left = this.#piece('pn-mem-left')
+    this.#right = this.#piece('pn-mem-right')
+    this.#back = this.#piece('pn-mem-back')
+    this.#feather = this.#div('pn-mem-feather pn-mem-off')
     this.#feather.style.width = `${FEATHER}px`
-    this.#marks = div('pn-mem-marks')
-    this.#lead = div('pn-mem-lead pn-mem-off')
+    this.#marks = this.#div('pn-mem-marks')
+    this.#lead = this.#div('pn-mem-lead pn-mem-off')
     const first = bands[0]
     const number = layout.occurrences[first?.occStart ?? 0]?.labelBox
     if (first && number) {
@@ -303,10 +330,13 @@ export class MemoryCover {
   /** Applies the window: transforms and widths of a few pieces, O(1) as the cursor moves on. */
   flush(): void {
     this.dirty = false
+    this.#fresh = []
     const w = this.#window
     this.el.classList.toggle('pn-mem-off', !w)
     if (!w) {
       this.#endFade()
+      while (this.#active.length > 0) this.#endReveal(this.#active[0]!)
+      this.#setLead(false, false)
       this.#shown = null
       return
     }
@@ -317,20 +347,42 @@ export class MemoryCover {
     const leftX = Math.max(this.#start(bl), from.x)
     const rightX = br === bl ? Math.max(leftX, to.x) : to.x
     const end = this.#layout.width
+    const last = this.#shown
+    const motion = !this.#reducedMotion && typeof this.el.animate === 'function'
+    // A stretch still fading in again (a peek ending): how covered it is now, where and up to where.
+    const back = this.#fade ? { o: this.#opacityOf(this.#back.el), band: this.#back.band, to: this.#back.x1 - 1 } : null
+    this.#endFade()
+    if (motion && last) {
+      // The right edge moved on, from inside the shown stretch (not a jump): what it uncovered fades.
+      const on = br > last.band || (br === last.band && rightX > last.x + 0.5)
+      const inside = last.band > bl || (last.band === bl && last.x >= leftX - 0.5)
+      if (on && inside && br - last.band <= 2) {
+        for (let b = last.band; b <= br; b++) {
+          const x0 = b === last.band ? last.x : this.#start(b)
+          const x1 = b === br ? rightX : end
+          if (b === last.band && back && back.band === b && back.to > x0) {
+            const mid = Math.min(x1, back.to)
+            this.#reveal(b, x0, mid, back.o, true)
+            this.#reveal(b, mid, x1, 1, false)
+          } else this.#reveal(b, x0, x1, 1, b === last.band)
+        }
+      }
+      // The left edge moved back on the same line (the opening once the first note is played).
+      if (bl === last.bl && leftX < last.lx - 0.5) this.#reveal(bl, leftX, last.lx, 1, false)
+    }
     for (let b = 0; b < this.#bands.length; b++) this.#setFull(b, b < bl || b > br)
     // Neighboring pieces overlap by a pixel: a seam between two layers would let a sliver of ink through.
     const leftStart = this.#start(bl)
     this.#place(this.#left, bl, leftStart, leftX > leftStart ? leftX + 1 : leftX)
-    const last = this.#shown
-    const recover =
-      !this.#reducedMotion && last !== null && last.from === w.shownFrom && last.band === br && rightX < last.x
-    this.#endFade()
-    if (recover && typeof this.#back.el.animate === 'function') {
-      // What showed until now is covered again (a peek ending): it fades in over the stretch.
+    const recover = motion && last !== null && last.from === w.shownFrom && last.band === br && rightX < last.x
+    // What showed until now is covered again (a peek ending): it fades in over the stretch, from as
+    // covered as a reveal still fading there left it.
+    const o = recover ? this.#takeReveals(br, rightX, last.x) : 1
+    if (recover && o < 0.99) {
       this.#place(this.#right, br, last.x, end)
       this.#place(this.#back, br, rightX, last.x + 1)
-      const fade = this.#back.el.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: RECOVER_MS,
+      const fade = this.#back.el.animate([{ opacity: o }, { opacity: 1 }], {
+        duration: RECOVER_MS * (1 - o),
         easing: 'ease-out',
       })
       this.#fade = fade
@@ -341,16 +393,32 @@ export class MemoryCover {
         this.#place(this.#back, br, 0, 0)
       }
     } else this.#place(this.#right, br, rightX, end)
-    this.#shown = { from: w.shownFrom, band: br, x: rightX }
+    this.#shown = { from: w.shownFrom, bl, lx: leftX, band: br, x: rightX }
     const start = this.#start(0)
-    this.#lead.classList.toggle('pn-mem-off', !(bl > 0 || leftX > start + 0.5 || (br === 0 && rightX <= start + 0.5)))
+    this.#setLead(bl > 0 || leftX > start + 0.5 || (br === 0 && rightX <= start + 0.5), motion)
     this.#placeFeather(br, rightX, rightX === to.x ? to.feather : 0)
     this.#placeMarks(bl, leftX, br, rightX)
   }
 
   destroy(): void {
     this.#endFade()
+    while (this.#active.length > 0) this.#endReveal(this.#active[0]!)
+    this.#leadFade?.cancel()
     this.el.remove()
+  }
+
+  #div(cls: string): HTMLDivElement {
+    const d = this.#doc.createElement('div')
+    d.className = cls
+    return d
+  }
+
+  #piece(cls: string): Piece {
+    const el = this.#div(`pn-mem-clip ${cls} pn-mem-off`)
+    const sheet = this.#div('pn-mem-sheet')
+    sheet.style.width = `${this.#layout.width}px`
+    el.append(sheet)
+    return { el, sheet, band: -1, x0: NaN, x1: NaN }
   }
 
   /** Where a band's covered notation begins: after its opening clef and key. */
@@ -367,12 +435,114 @@ export class MemoryCover {
     this.#place(this.#back, this.#back.band, 0, 0)
   }
 
+  #opacityOf(el: HTMLElement): number {
+    const v = Number(el.ownerDocument.defaultView?.getComputedStyle(el).opacity ?? 1)
+    return Number.isFinite(v) ? v : 1
+  }
+
+  /**
+   * Fades out a cover over layout x [x0, x1) of `band`, from opacity `from` (a stretch that was
+   * fading in again is only partly covered). `edge`: the soft edge in front of `x0` fades with it.
+   */
+  #reveal(band: number, x0: number, x1: number, from: number, edge: boolean): void {
+    if (!(x1 > x0) || from < 0.01) return
+    if (this.#free.length === 0 && this.#active.length >= MAX_REVEALS) this.#endReveal(this.#active[0]!)
+    const r = this.#free.pop() ?? this.#newReveal()
+    this.#place(r.piece, band, x0, x1)
+    const feather = this.#feather
+    const withEdge = edge && !feather.classList.contains('pn-mem-off') && this.#featherBand === band
+    if (withEdge) {
+      if (r.featherBand !== band) {
+        r.featherBand = band
+        r.feather.innerHTML = feather.innerHTML
+        r.feather.style.height = feather.style.height
+      }
+      r.feather.style.transform = feather.style.transform
+    }
+    r.feather.classList.toggle('pn-mem-off', !withEdge)
+    r.el.classList.remove('pn-mem-off')
+    // Held at 0 at the end (fill) until `#endReveal` hides it: never a frame of the cover back.
+    const anim = r.el.animate([{ opacity: from }, { opacity: 0 }], {
+      duration: REVEAL_MS * from,
+      easing: REVEAL_EASING,
+      fill: 'forwards',
+    })
+    r.anim = anim
+    anim.onfinish = () => {
+      if (r.anim === anim) this.#endReveal(r)
+    }
+    this.#active.push(r)
+    this.#fresh.push(r)
+  }
+
+  #newReveal(): Reveal {
+    const el = this.#div('pn-mem-reveal pn-mem-off')
+    const piece = this.#piece('pn-mem-revealed')
+    const feather = this.#div('pn-mem-feather pn-mem-off')
+    feather.style.width = `${FEATHER}px`
+    const marks = this.#div('pn-mem-marks')
+    el.append(piece.el, feather, marks)
+    this.el.insertBefore(el, this.#feather)
+    return { el, piece, feather, featherBand: -1, marks, anim: null }
+  }
+
+  #endReveal(r: Reveal): void {
+    r.el.classList.add('pn-mem-off')
+    r.anim?.cancel()
+    r.anim = null
+    r.marks.replaceChildren()
+    const i = this.#active.indexOf(r)
+    if (i >= 0) this.#active.splice(i, 1)
+    this.#free.push(r)
+  }
+
+  /** Ends the reveals over layout x [x0, x1) of `band`; returns the most covered one's opacity (0: none). */
+  #takeReveals(band: number, x0: number, x1: number): number {
+    let o = 0
+    for (const r of this.#active.slice()) {
+      const p = r.piece
+      if (p.band !== band || p.x0 >= x1 || p.x1 <= x0) continue
+      o = Math.max(o, this.#opacityOf(r.el))
+      this.#endReveal(r)
+    }
+    return o
+  }
+
+  /** The paper over the opening's marks: fades out when the opening shows, comes back at once. */
+  #setLead(on: boolean, motion: boolean): void {
+    const el = this.#lead
+    if (on) {
+      this.#leadFade?.cancel()
+      this.#leadFade = null
+      el.classList.remove('pn-mem-off')
+      return
+    }
+    if (el.classList.contains('pn-mem-off') || this.#leadFade) return
+    if (!motion) {
+      el.classList.add('pn-mem-off')
+      return
+    }
+    const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: REVEAL_MS,
+      easing: REVEAL_EASING,
+      fill: 'forwards',
+    })
+    this.#leadFade = fade
+    fade.onfinish = () => {
+      if (this.#leadFade !== fade) return
+      this.#leadFade = null
+      el.classList.add('pn-mem-off')
+      fade.cancel()
+    }
+  }
+
   #sheet(band: number): string {
     const b = this.#bands[band]!
     const L = this.#layout
+    // No bar numbers: the views draw theirs over the cover in Memorize (`.pn-memory .pn-over`).
     this.#markup[band] ??=
       `<svg xmlns="${SVG_NS}" width="${L.width}" height="${r2(b.height)}" viewBox="0 ${r2(b.y0)} ${L.width} ${r2(b.height)}">` +
-      manuscriptMarkup(L, b.staves, b, b.numbered) +
+      manuscriptMarkup(L, b.staves, b, () => false) +
       '</svg>'
     return this.#markup[band]
   }
@@ -410,14 +580,12 @@ export class MemoryCover {
     if (!el && on) {
       const b = this.#bands[band]!
       const x0 = this.#start(band)
-      el = this.el.ownerDocument.createElement('div')
-      el.className = 'pn-mem-full'
+      el = this.#div('pn-mem-full')
       el.style.left = `${r2(x0)}px`
       el.style.top = `${r2(b.y0 - this.#layout.top)}px`
       el.style.width = `${r2(this.#layout.width - x0)}px`
       el.style.height = `${r2(b.height)}px`
-      const sheet = this.el.ownerDocument.createElement('div')
-      sheet.className = 'pn-mem-sheet'
+      const sheet = this.#div('pn-mem-sheet')
       sheet.style.width = `${this.#layout.width}px`
       sheet.style.height = `${r2(b.height)}px`
       sheet.style.transform = `translate3d(${r2(-x0)}px, 0, 0)`
@@ -450,32 +618,47 @@ export class MemoryCover {
     el.style.transform = `translate3d(${r2(x - width)}px, ${r2(b.y0 - this.#layout.top)}px, 0) scaleX(${r2(width / FEATHER)})`
   }
 
-  /** A filled notehead-sized mark over each accepted note the cover hides (an unmapped note gets none). */
+  /**
+   * A filled notehead-sized mark over each accepted note the cover hides (an unmapped note gets
+   * none). A mark whose note was uncovered just now fades out with the cover it was on.
+   */
   #placeMarks(bl: number, leftX: number, br: number, rightX: number): void {
     const L = this.#layout
-    const hidden: number[] = []
+    const hidden = new Set<number>()
     for (const n of this.#accepted) {
       const g = L.notes[n]
       if (!g) continue
       const b = this.#bandOf(g.occ)
       const cx = g.head.x + g.head.w / 2
-      if (b < bl || b > br || (b === bl && cx < leftX) || (b === br && cx >= rightX)) hidden.push(n)
+      if (b < bl || b > br || (b === bl && cx < leftX) || (b === br && cx >= rightX)) hidden.add(n)
     }
-    const key = hidden.join(' ')
-    if (key === this.#marksKey) return
-    this.#marksKey = key
-    const doc = this.el.ownerDocument
-    this.#marks.replaceChildren(
-      ...hidden.map((n) => {
-        const h = L.notes[n]!.head
-        const m = doc.createElement('div')
-        m.className = 'pn-mem-mark'
-        m.style.left = `${r2(h.x)}px`
-        m.style.top = `${r2(h.y - L.top)}px`
-        m.style.width = `${r2(h.w)}px`
-        m.style.height = `${r2(h.h)}px`
-        return m
-      }),
-    )
+    for (const [n, m] of this.#markEls) {
+      if (hidden.has(n)) continue
+      this.#markEls.delete(n)
+      const r = this.#revealOver(n)
+      if (r) r.marks.append(m)
+      else m.remove()
+    }
+    for (const n of hidden) {
+      if (this.#markEls.has(n)) continue
+      const h = L.notes[n]!.head
+      const m = this.#div('pn-mem-mark')
+      m.style.left = `${r2(h.x)}px`
+      m.style.top = `${r2(h.y - L.top)}px`
+      m.style.width = `${r2(h.w)}px`
+      m.style.height = `${r2(h.h)}px`
+      this.#marks.append(m)
+      this.#markEls.set(n, m)
+    }
+  }
+
+  /** The reveal started by this flush over a note's head, if any. */
+  #revealOver(n: number): Reveal | undefined {
+    if (this.#fresh.length === 0) return undefined
+    const g = this.#layout.notes[n]
+    if (!g) return undefined
+    const b = this.#bandOf(g.occ)
+    const cx = g.head.x + g.head.w / 2
+    return this.#fresh.find((r) => r.piece.band === b && cx >= r.piece.x0 && cx < r.piece.x1)
   }
 }

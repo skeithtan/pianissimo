@@ -790,6 +790,18 @@ describe('Listen and Follow leave the practice place and the history alone (U72)
     expect(read.contextKey).toBe(memorized.contextKey.slice(0, -'|memory'.length))
   })
 
+  it('a peek in Memorize names its notes too, with names off (P41 amended)', async () => {
+    const h = harness('memorize', { hands: 'right' })
+    await playSome(h)
+    h.frames.flush()
+    expect(h.strip.opacity.size).toBe(0)
+    h.session.requestHint()
+    h.step(500)
+    h.frames.flush()
+    expect(h.strip.cover).toEqual({ shownFrom: 0, shownTo: 1 })
+    expect(h.strip.opacity.size).toBeGreaterThan(0)
+  })
+
   it('Memorize never peeks by itself when automatic hints are off', async () => {
     const settings = testSettings({ hints: { ...DEFAULT_SETTINGS.hints, autoThreshold: null } })
     const h = harness('memorize', { hands: 'right' }, { settings })

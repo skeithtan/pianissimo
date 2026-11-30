@@ -1132,6 +1132,13 @@
   overflow: hidden;
 }
 
+/* A stretch just uncovered (MemoryCover #reveal): its cover piece, soft edge and marks, fading as one. */
+.pn-mem-reveal {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
 .pn-mem-clip,
 .pn-mem-clip > .pn-mem-sheet,
 .pn-mem-feather {
@@ -1178,6 +1185,36 @@
   position: absolute;
   border-radius: 50%;
   background: var(--pn-accepted);
+}
+
+/* The names and bar numbers draw over the cover: a name placed right of its note reaches past the
+   cover's edge, which waits just after the note. Only names of shown notes have any opacity
+   (PracticeSession #namesWithin), and the cover draws no bar numbers of its own. The loop's grips
+   and ✕ stay on top. A name fades in with its note (REVEAL_MS, shared/memoryCover.ts). */
+.pn-memory .pn-over {
+  z-index: 1;
+}
+
+.pn-memory .pn-loop-ctl {
+  z-index: 2;
+}
+
+.pn-memory .pn-label,
+.pn-memory .pn-leader {
+  animation: pn-mem-name-in 320ms cubic-bezier(0.25, 0.1, 0.25, 1) backwards;
+}
+
+@keyframes pn-mem-name-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pn-memory .pn-label,
+  .pn-memory .pn-leader {
+    animation: none;
+  }
 }
 
 /* Floating score actions share the same pill in either score layout. */

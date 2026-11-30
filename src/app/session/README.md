@@ -376,15 +376,18 @@ Wait played from memory: everywhere the session asks "is this Wait?" it asks `wa
 (`core/model/practice.ts`), so Memorize has Wait's engine, transport, matching, hands, accompaniment,
 Repeat, lead-ins, speed, runs and results. What differs:
 
-- **The cover** (`memoryCover.ts`, pure, unit-tested): `MemoryAnchor` keeps the anchor, reset by
-  `seekPosition`, `restart`, `setMode` and `#select` (any change but speed), and taken along by a cursor
-  that moves without an engine `'advanced'` (a loop wrap, the next pass at Ready); `memoryWindow` gives
-  `[anchor, cursor)`, up to the next onset of either hand while the engine's hint is on the current
+- **The cover** (`memoryCover.ts`, pure, unit-tested): `MemoryAnchor` keeps the anchor and the reach
+  (the furthest point played since), reset by `restart`, `setMode`, `#select` (any change but speed)
+  and a seek outside free reading, and taken along by a cursor that moves without an engine
+  `'advanced'` (a loop wrap, the next pass at Ready). A seek in free reading (`seekPosition` →
+  `seek()`) that lands inside [anchor, reach] keeps both (U175); bars replayed there leave the memory
+  map alone and stay out of the stored record (`#replayedBar`, `#onRecord`). `memoryWindow` gives `[anchor, max(cursor, reach))`, up to the next
+  onset of either hand while the engine's hint is on the current
   group (a peek), and up to the passage end once the pass is complete. The frame gives it to
   `StripSink.setMemoryCover` when it changes (`#syncMemoryCover`; null outside Memorize).
 - **Names**: the label opacity sent to the strip is the persistent labels of notes with an onset in the
-  played stretch only: the engine's hint (the peek) and `revealAtCursor` never name a note, not even
-  while they fade. No persistent-label exposure is recorded (only played notes can show names). From
+  played stretch, plus the engine's hint (a peek names the notes it uncovers, P41 amended);
+  `revealAtCursor` never names a note. No persistent-label exposure is recorded (only played notes can show names). From
   the first note of the piece or loop the stretch begins at its start (`opening`: rests, a tempo mark).
 - **Help**: the hint pedal always peeks (`#pedalAction`); the automatic peek waits for
   `MEMORIZE_AUTO_PEEK_AFTER` (3) wrong attacks at a group and stays off when automatic hints are off
