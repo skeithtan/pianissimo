@@ -6,7 +6,7 @@ import { msg } from '../../i18n/messages'
  * Coordinates are layout px (OSMD unit × 10 at zoom 1, equal to the SVG user space).
  */
 import { rat, type Rational } from '../../core/music/rational'
-import { BoxGrid, round, unionAll } from '../geom'
+import { inflate, intersects, type Obstacle, round, unionAll } from '../geom'
 import type { GraphicNote } from '../mapping'
 import type { Box, StaffGeometry } from '../types'
 import type { OsmdFraction, OsmdInstance, OsmdMeasure, OsmdStaffLine } from './osmd-types'
@@ -57,7 +57,7 @@ export interface Extraction {
   readonly measureEls: readonly (readonly (Element | undefined)[])[]
   /** [staff][occ] glyph groups found inside that staff's measure group. */
   readonly glyphs: readonly (readonly MeasureGlyphs[])[]
-  readonly obstacles: readonly Box[]
+  readonly obstacles: readonly Obstacle[]
   /** Union of all drawn marks. */
   readonly content: Box
 }
@@ -128,7 +128,7 @@ export interface RawSystem {
   /** The system's `g.staffline` groups (one per staff) plus the other root marks drawn for it. */
   readonly elements: readonly Element[]
   /** Label obstacles drawn by this system's elements (engraved y). */
-  readonly obstacles: readonly Box[]
+  readonly obstacles: readonly Obstacle[]
   /** Union of the system's drawn marks (engraved y). */
   readonly content: Box
 }
@@ -224,7 +224,7 @@ export function extractPage(osmd: OsmdInstance, host: HTMLElement, occurrenceCou
   }
 
   const systemsOut: RawSystem[] = raw.map((sys) => {
-    const obstacles: Box[] = []
+    const obstacles: Obstacle[] = []
     const all: Box[] = []
     for (const el of sys.elements) {
       const c = collectObstacles(el)
@@ -388,8 +388,8 @@ const LEAF = 'path,rect,text,line,circle,ellipse,polygon,polyline'
  * Obstacles for label layout: every drawn leaf except staff lines. Long curves and beams are
  * sampled along their outline so the empty area under a slur or a slanted beam stays usable.
  */
-export function collectObstacles(svg: Element): { obstacles: Box[]; content: Box; nodes: number } {
-  const obstacles: Box[] = []
+export function collectObstacles(svg: Element): { obstacles: Obstacle[]; content: Box; nodes: number } {
+  const obstacles: Obstacle[] = []
   const all: Box[] = []
   const leaves = svg.querySelectorAll(LEAF)
   for (const el of leaves) {
@@ -398,7 +398,7 @@ export function collectObstacles(svg: Element): { obstacles: Box[]; content: Box
     all.push(b)
     if (isStaffLine(el, b)) continue
     if (el.tagName === 'path' && b.w > 24 && b.h > 6) {
-      sampleOutline(el as SVGPathElement, obstacles)
+      sampleOutline(el as SVGPathElement, b, obstacles)
     } else {
       obstacles.push(b)
     }
@@ -414,19 +414,45 @@ function isStaffLine(el: Element, b: Box): boolean {
   return el.tagName === 'path' && b.h < 0.6 && b.w > 20 && el.parentElement?.classList.contains('vf-measure') === true
 }
 
-function sampleOutline(path: SVGPathElement, out: Box[]): void {
+function sampleOutline(path: SVGPathElement, bounds: Box, out: Obstacle[]): void {
   const len = path.getTotalLength()
   const step = 4
   const n = Math.max(2, Math.ceil(len / step))
-  for (let i = 0; i <= n; i++) {
+  const sample = (i: number): Box => {
     const p = path.getPointAtLength((len * i) / n)
-    out.push({ x: p.x - step / 2, y: p.y - step / 2, w: step, h: step })
+    return { x: p.x - step / 2, y: p.y - step / 2, w: step, h: step }
   }
-}
-
-/** Grid of obstacles for repeated queries. */
-export function obstacleGrid(obstacles: readonly Box[]): BoxGrid<Box> {
-  const g = new BoxGrid<Box>(64)
-  for (const o of obstacles) g.add(o)
-  return g
+  const commands = path.getAttribute('d') ?? ''
+  if (!commands.includes('C')) {
+    for (let i = 0; i <= n; i++) out.push(sample(i))
+    return
+  }
+  const cache: (Box | undefined)[] = []
+  const at = (i: number): Box => (cache[i] ??= sample(i))
+  // Geometry APIs return single-precision coordinates. Allow for rounding far along the score.
+  const pad = Math.max(0.1, (Math.abs(bounds.x) + Math.abs(bounds.y) + bounds.w + bounds.h) * 1e-6)
+  const continuous = commands.lastIndexOf('M') === 0 && !commands.includes('m')
+  out.push({
+    ...inflate(bounds, step / 2 + pad),
+    sampleHit(query, accept) {
+      const hit = (b: Box): boolean => intersects(b, query) && (!accept || accept(b))
+      if (!continuous) {
+        // Moves jump between subpaths at zero arc length. Only the complete path box bounds them.
+        for (let i = 0; i <= n; i++) if (hit(at(i))) return true
+        return false
+      }
+      const visit = (first: number, last: number): boolean => {
+        if (first > last) return false
+        const mid = Math.floor((first + last) / 2)
+        const box = at(mid)
+        if (hit(box)) return true
+        if (first === last) return false
+        // Every remaining center is at most the intervening arc length from the midpoint.
+        const radius = ((last - mid) * len) / n + pad
+        if (!intersects(inflate(box, radius), query)) return false
+        return visit(first, mid - 1) || visit(mid + 1, last)
+      }
+      return visit(0, n)
+    },
+  })
 }

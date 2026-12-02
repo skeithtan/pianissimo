@@ -18,7 +18,7 @@
 import { IMPORTER_VERSION } from '../model/score'
 import { ImportError, fromImportFailure } from './errors'
 import type { ImportLimits } from './limits'
-import type { BuildResult, ImportFile, ImportSelection, ImportStage, InspectResult } from './pipeline'
+import type { BuildResult, ImportFile, ImportSelection, ImportStage, InspectedImport } from './pipeline'
 import type { ImportWorkerRequest, ImportWorkerResponse } from './protocol'
 
 /** The subset of `Worker` the client uses (a fake can stand in for tests). */
@@ -41,9 +41,14 @@ export interface ImportJobOptions {
   readonly onProgress?: (stage: ImportStage, fraction: number) => void
 }
 
+export interface ImportInspectOptions extends ImportJobOptions {
+  readonly buildSuggested?: boolean
+  readonly onBuildProgress?: ImportJobOptions['onProgress']
+}
+
 export interface ImportClient {
   /** Detect the format and list the candidate scores and parts. */
-  inspect(file: ImportFile, options?: ImportJobOptions): Promise<InspectResult>
+  inspect(file: ImportFile, options?: ImportInspectOptions): Promise<InspectedImport>
   /** Build the package for a candidate and part selection of the last inspected file. */
   build(selection: ImportSelection, options?: ImportJobOptions): Promise<BuildResult>
   /** Terminate the worker and forget the file. Any running job is canceled. */
@@ -63,23 +68,23 @@ export interface ImportClientOptions {
 /** The import pipeline on the main thread, behind the worker's message protocol. */
 async function inlineWorker(): Promise<ImportWorkerLike> {
   const { createImportWorkerHandler } = await import('./workerHandler')
-  let alive = true
+  const lifetime = new AbortController()
   const w: ImportWorkerLike = {
     onmessage: null,
     onerror: null,
     postMessage(message) {
-      if (!alive) return
+      if (lifetime.signal.aborted) return
       void handle(message).catch((e: unknown) => {
-        if (alive) w.onerror?.({ message: e instanceof Error ? e.message : String(e) })
+        if (!lifetime.signal.aborted) w.onerror?.({ message: e instanceof Error ? e.message : String(e) })
       })
     },
     terminate() {
-      alive = false
+      lifetime.abort()
     },
   }
   const handle = createImportWorkerHandler((response) => {
-    if (alive) w.onmessage?.({ data: response })
-  })
+    if (!lifetime.signal.aborted) w.onmessage?.({ data: response })
+  }, lifetime.signal)
   return w
 }
 
@@ -101,7 +106,7 @@ function cancelledError(): ImportError {
 
 interface Job {
   readonly id: number
-  readonly onProgress: ((stage: ImportStage, fraction: number) => void) | undefined
+  readonly onProgress: (stage: ImportStage, fraction: number, building?: boolean) => void
   /** Builds the request again (fresh transferable bytes) so a job can be re-run after a crash. */
   readonly makeRequest: () => { request: ImportWorkerRequest; transfer: Transferable[] }
   readonly settle: (message: ImportWorkerResponse) => void
@@ -143,7 +148,7 @@ export function createImportClient(options: ImportClientOptions = {}): ImportCli
       const job = current
       if (!job || msg.job !== job.id) return
       if (msg.type === 'progress') {
-        job.onProgress?.(msg.stage, msg.fraction)
+        job.onProgress(msg.stage, msg.fraction, msg.building)
         return
       }
       job.settle(msg)
@@ -200,7 +205,7 @@ export function createImportClient(options: ImportClientOptions = {}): ImportCli
   function run<T>(
     makeRequest: (id: number) => { request: ImportWorkerRequest; transfer: Transferable[] },
     onSettled: (message: ImportWorkerResponse) => T,
-    jobOptions: ImportJobOptions,
+    jobOptions: ImportInspectOptions,
     terminateAfter: boolean,
   ): Promise<T> {
     if (disposed) return Promise.reject(new ImportError('internal', 'The import client has been disposed.'))
@@ -218,7 +223,10 @@ export function createImportClient(options: ImportClientOptions = {}): ImportCli
       }
       const job: Job = {
         id,
-        onProgress: jobOptions.onProgress,
+        onProgress: (stage, fraction, building) => {
+          const report = building ? (jobOptions.onBuildProgress ?? jobOptions.onProgress) : jobOptions.onProgress
+          report?.(stage, fraction)
+        },
         makeRequest: () => makeRequest(id),
         detach,
         fail: (error) => {
@@ -227,7 +235,8 @@ export function createImportClient(options: ImportClientOptions = {}): ImportCli
         },
         settle: (message) => {
           detach()
-          if (terminateAfter) terminate()
+          if (terminateAfter || message.type === 'failed' || (message.type === 'inspected' && message.built))
+            terminate()
           if (message.type === 'failed') {
             reject(fromImportFailure(message.failure))
             return
@@ -253,11 +262,21 @@ export function createImportClient(options: ImportClientOptions = {}): ImportCli
       return run(
         (job) => {
           const copy = kept.bytes.slice(0)
-          const request: ImportWorkerRequest = { type: 'inspect', job, fileName: kept.name, bytes: copy }
+          const request: ImportWorkerRequest = {
+            type: 'inspect',
+            job,
+            fileName: kept.name,
+            bytes: copy,
+            ...(jobOptions.buildSuggested ? { buildSuggestedAt: now() } : {}),
+          }
           return { request: options.limits ? { ...request, limits: options.limits } : request, transfer: [copy] }
         },
         (message) => {
           if (message.type !== 'inspected') throw new ImportError('internal', 'Unexpected import worker reply.')
+          if (message.built) {
+            const built = { ...message.built, source: { ...message.built.source, bytes: kept.bytes } }
+            return { ...message.result, built }
+          }
           return message.result
         },
         jobOptions,

@@ -213,11 +213,20 @@ export class ImportFlow {
     if (!this.#live(token)) return
     this.phase.value = { kind: 'working', step: 'inspecting', fileName, stage: null, fraction: 0 }
     let inspect: InspectResult
+    let built: BuildResult | undefined
     try {
-      inspect = await this.#client_().inspect(
+      const result = await this.#client_().inspect(
         { name: fileName, bytes },
-        { signal, onProgress: this.#progress(token, 'inspecting', fileName) },
+        {
+          signal,
+          buildSuggested: true,
+          onProgress: this.#progress(token, 'inspecting', fileName),
+          onBuildProgress: this.#progress(token, 'building', fileName),
+        },
       )
+      const { built: prepared, ...inspection } = result
+      inspect = inspection
+      built = prepared
     } catch (error) {
       this.#fail(token, fileName, error)
       return
@@ -239,7 +248,7 @@ export class ImportFlow {
       }
       return
     }
-    await this.#build(token, signal, fileName, inspect, first.id, first.suggestedParts, false)
+    await this.#build(token, signal, fileName, inspect, first.id, first.suggestedParts, false, built)
   }
 
   #candidate(inspect: InspectResult, id: string): ImportCandidate | undefined {
@@ -290,14 +299,17 @@ export class ImportFlow {
     candidate: string,
     partIds: readonly string[],
     choiceOffered: boolean,
+    prepared?: BuildResult,
   ): Promise<void> {
-    this.phase.value = { kind: 'working', step: 'building', fileName, stage: null, fraction: 0 }
+    if (!prepared) this.phase.value = { kind: 'working', step: 'building', fileName, stage: null, fraction: 0 }
     let result: BuildResult
     try {
-      result = await this.#client_().build(
-        { candidate, partIds },
-        { signal, onProgress: this.#progress(token, 'building', fileName) },
-      )
+      result =
+        prepared ??
+        (await this.#client_().build(
+          { candidate, partIds },
+          { signal, onProgress: this.#progress(token, 'building', fileName) },
+        ))
     } catch (error) {
       if (this.#live(token) && !isCanceled(error) && choiceOffered) {
         // Let the user pick other parts rather than start over.

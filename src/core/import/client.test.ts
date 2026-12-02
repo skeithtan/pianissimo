@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fixtureBytes } from '../../../tests/unit/import/fixtures'
+import * as scoreBuilder from './build'
 import { createImportClient, type ImportWorkerLike, type WorkerErrorLike } from './client'
 import { ImportError } from './errors'
 import type { ImportWorkerRequest, ImportWorkerResponse } from './protocol'
@@ -78,6 +79,23 @@ describe('import client', () => {
     expect(workers[0]!.terminated).toBe(true)
   })
 
+  it('builds an unambiguous score in the inspecting worker and delivers the identical package and bytes', async () => {
+    const { client, workers } = setup()
+    const f = { ...file(), name: 'misnamed.mxl' } // Preserve warnings from opening the source.
+    const expected = await client.inspect(f)
+    const selection = { candidate: expected.candidates[0]!.id, partIds: expected.candidates[0]!.suggestedParts }
+    const original = await client.build(selection)
+    const onBuildProgress = vi.fn()
+    const { built, ...inspected } = await client.inspect(f, { buildSuggested: true, onBuildProgress })
+    expect(inspected).toEqual(expected)
+    expect(built).toEqual(original)
+    expect(onBuildProgress).toHaveBeenCalledWith('done', 1)
+    expect(workers[1]!.received.map((m) => m.type)).toEqual(['inspect'])
+    expect(workers[1]!.terminated).toBe(true)
+    // A caller can still rebuild with the retained original file.
+    expect(await client.build(selection)).toEqual(original)
+  })
+
   it('rejects build before any inspect', async () => {
     const { client } = setup()
     await expect(client.build({ candidate: 'score', partIds: ['P1'] })).rejects.toMatchObject({ code: 'no-source' })
@@ -109,6 +127,21 @@ describe('import client', () => {
     expect(workers).toHaveLength(2)
   })
 
+  it('cancels during the combined build, releases the worker and accepts a fresh file', async () => {
+    const { client, workers } = setup()
+    const controller = new AbortController()
+    const onBuildProgress = vi.fn(() => controller.abort())
+    await expect(
+      client.inspect(file(), { buildSuggested: true, signal: controller.signal, onBuildProgress }),
+    ).rejects.toMatchObject({ code: 'canceled' })
+    expect(workers[0]!.terminated).toBe(true)
+    const malformed = { name: 'malformed.musicxml', bytes: fixtureBytes('malformed.musicxml') }
+    await expect(client.inspect(malformed, { buildSuggested: true })).rejects.toMatchObject({ code: 'xml-malformed' })
+    expect(workers[1]!.terminated).toBe(true)
+    expect((await client.inspect(file(), { buildSuggested: true })).built?.source.fileName).toBe(file().name)
+    expect(onBuildProgress).toHaveBeenCalledTimes(1)
+  })
+
   it('an already-aborted signal rejects without starting a worker', async () => {
     const { client, workers } = setup()
     const controller = new AbortController()
@@ -138,6 +171,42 @@ describe('import client', () => {
     await expect(client.build({ candidate: c.id, partIds: c.suggestedParts })).resolves.toBeTruthy()
     expect(workers).toHaveLength(1) // no new worker was tried
     expect(fallbacks).toHaveLength(2)
+  })
+
+  it('stops main-thread normalization when the worker fallback is canceled during hashing', async () => {
+    const worker = new FakeWorker()
+    const client = createImportClient({ createWorker: () => worker, log: () => {} })
+    const controller = new AbortController()
+    let started!: () => void
+    const hashing = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    let finish!: (value: ArrayBuffer) => void
+    const heldDigest = new Promise<ArrayBuffer>((resolve) => {
+      finish = resolve
+    })
+    const digest = vi.spyOn(crypto.subtle, 'digest').mockImplementation(() => {
+      started()
+      return heldDigest
+    })
+    const normalize = vi.spyOn(scoreBuilder, 'buildScore')
+    try {
+      const job = client.inspect(file(), { buildSuggested: true, signal: controller.signal })
+      worker.onerror?.({ message: 'worker unavailable' })
+      await hashing
+      controller.abort()
+      await expect(job).rejects.toMatchObject({ code: 'canceled' })
+      finish(new ArrayBuffer(32))
+      // Let the settled Web Crypto and pipeline continuations run.
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(normalize).not.toHaveBeenCalled()
+      expect(digest).toHaveBeenCalledTimes(1)
+    } finally {
+      client.dispose()
+      finish(new ArrayBuffer(32))
+      normalize.mockRestore()
+      digest.mockRestore()
+    }
   })
 
   it('reports an error when the main-thread fallback fails too', async () => {

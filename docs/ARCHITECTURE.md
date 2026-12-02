@@ -57,9 +57,11 @@ the page. Details: `src/app/session/README.md` and `src/render/README.md`.
 ## Modules
 
 ### core/import (worker-safe)
-Views use `createImportClient()` (`inspect` → `build`, with `signal` and `onProgress`; one job
-at a time; abort terminates the worker and rejects once with `canceled`, nothing delivered
-afterwards), which drives `src/workers/import.worker.ts`. The pure `inspectSource(file)` and
+Library files and starter scores use `createImportClient().inspect(file, { buildSuggested: true })`.
+If the score and playable parts are unambiguous, the worker builds the package from the parsed
+document in the same job. A score or part choice uses a subsequent `build` with that selection.
+The client reports inspection and build progress, runs one job at a time, and terminates the
+worker after a build, a failure or a cancellation. The pure `inspectSource(file)` and
 `buildScorePackage(file, {candidate, partIds})` → `{package: {model, renderXml}, summary,
 source}` run directly in tests. Helpers: `applyHandAssignment`, `withUserTempo`,
 `summarizeImport`. Pipeline: `source.ts` (format detection: zip / .mxl container / opus,
@@ -319,7 +321,7 @@ cacheable via `LayoutCache` / `prepareLayout`; `storeLayoutCache` adapts the Ind
 Pipeline: dynamic `import('opensheetmusicdisplay')` → one-system engraving
 (`SheetMaximumWidth` lifted; `osmd/loadScore.ts` places printed fingerings, DECISIONS R19;
 `osmd/scoreFonts.ts` maps Times to the Palatino score font) → extraction (graphic notes, measure
-anchors, staves, ottava brackets, glyph groups, obstacle boxes) → `mapNotes` (occ, staff, voice,
+anchors, staves, ottava brackets, glyph groups, obstacle boxes with on-demand cubic path sampling) → `mapNotes` (occ, staff, voice,
 onset, midi, grace;
 relaxed passes reported) → `layoutLabels` (worst-case box beside every notehead: right / left /
 stagger / stack / callout; widen both staves and re-engrave when > 0.5 % need callouts, at most

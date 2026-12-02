@@ -76,6 +76,7 @@ export const OSMD_VERSION = '2.2.1'
  * pn-12: opening clef, key and meter tagged for the strip's pinned layer (U125).
  * pn-13: authored fingerings follow their source notes in strip and page views.
  * pn-14: repeated tuplet numbers and wavy glissandos follow the score.
+ * Still pn-14: on-demand curve sampling (same layouts) and the combined spacing retry (PF11).
  */
 export const ADAPTER_VERSION = 'pn-14'
 export const RENDERER_NAME = 'osmd'
@@ -94,6 +95,11 @@ export function defaultSpacing(room: LabelRoom = 'all'): SpacingParams {
 const MAX_SHEET_WIDTH = 50_000_000
 /** Widen spacing when more than this share of labels would need a callout. */
 export const CALLOUT_TOLERANCE = 0.005
+/**
+ * From this many labels the strip's first retry combines two minimum increases (PF11). Below it
+ * another engraving costs about a tenth of a second, so the retry widens only as far as measured.
+ */
+const COMBINED_RETRY_LABELS = 500
 
 export const OSMD_OPTIONS = {
   defaultFontFamily: SCORE_SERIF,
@@ -249,7 +255,11 @@ export class OsmdRenderer implements RendererAdapter {
 
         const tooMany = result.failures.length > Math.max(0, units.length * CALLOUT_TOLERANCE)
         if (tooMany && iteration < maxIterations) {
-          const factor = Math.min(2, Math.max(1.15, result.spacingDemand))
+          // A notehead or accidental occupies part of the measured gap at every spacing. On a long
+          // score with two retries left, try their combined minimum increase (1.15 × 1.15).
+          const combine = iteration === 1 && maxIterations >= 3 && units.length >= COMBINED_RETRY_LABELS
+          const minimumFactor = combine ? 1.3225 : 1.15
+          const factor = Math.min(2, Math.max(minimumFactor, result.spacingDemand))
           spacing = {
             voiceSpacingMultiplier: round(spacing.voiceSpacingMultiplier * factor, 3),
             voiceSpacingAddend: spacing.voiceSpacingAddend,

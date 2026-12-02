@@ -91,6 +91,9 @@ test.describe('renderer layout gates', () => {
 
   test('importer generateLongScore(500): complete mapping and bounded traversal', async ({ page }) => {
     const r = await prepare(page, 'generated-500')
+    expect(r.summary.params.iterations).toBeLessThanOrEqual(2)
+    expect(r.summary.stats.placements.callout).toBe(0)
+    expect(labelCollisions(r.labels, r.heads, r.numbers)).toEqual([])
     expect(r.summary.report.unmappedNotes).toEqual([])
     expect(r.summary.report.unmappedGraphics).toEqual([])
     expect(r.summary.report.ottavasUnmapped).toEqual([])

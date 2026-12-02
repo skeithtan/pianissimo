@@ -5,12 +5,21 @@
  * import-worker resources and temporary buffers after each job").
  */
 import { toImportFailure } from './errors'
-import { buildScorePackage, type ImportStage, inspectSource } from './pipeline'
-import type { ImportWorkerRequest, ImportWorkerResponse } from './protocol'
+import { buildScorePackage, type BuildResult, type ImportStage, inspectSource } from './pipeline'
+import type { BuiltWithoutBytes, ImportWorkerRequest, ImportWorkerResponse } from './protocol'
 
 export type PostResponse = (message: ImportWorkerResponse) => void
 
-export function createImportWorkerHandler(post: PostResponse): (request: ImportWorkerRequest) => Promise<void> {
+/** The main thread already owns the source bytes. */
+function withoutBytes(result: BuildResult): BuiltWithoutBytes {
+  const { bytes: _bytes, ...source } = result.source
+  return { package: result.package, summary: result.summary, source }
+}
+
+export function createImportWorkerHandler(
+  post: PostResponse,
+  signal?: AbortSignal,
+): (request: ImportWorkerRequest) => Promise<void> {
   const canceled = new Set<number>()
   const send = (job: number, message: ImportWorkerResponse) => {
     if (!canceled.has(job)) post(message)
@@ -22,25 +31,34 @@ export function createImportWorkerHandler(post: PostResponse): (request: ImportW
     }
     const { job } = request
     const onProgress = (stage: ImportStage, fraction: number) => send(job, { type: 'progress', job, stage, fraction })
-    const limits = request.limits ? { limits: request.limits } : {}
+    const options = { onProgress, ...(request.limits ? { limits: request.limits } : {}), ...(signal ? { signal } : {}) }
     try {
       if (request.type === 'inspect') {
-        const result = await inspectSource({ name: request.fileName, bytes: request.bytes }, { ...limits, onProgress })
-        send(job, { type: 'inspected', job, result })
+        const importedAt = request.buildSuggestedAt
+        const { built, ...result } = await inspectSource(
+          { name: request.fileName, bytes: request.bytes },
+          {
+            ...options,
+            ...(importedAt === undefined
+              ? {}
+              : {
+                  buildSuggested: true,
+                  now: () => importedAt,
+                  onBuildProgress: (stage, fraction) =>
+                    send(job, { type: 'progress', job, stage, fraction, building: true }),
+                }),
+          },
+        )
+        send(job, { type: 'inspected', job, result, ...(built ? { built: withoutBytes(built) } : {}) })
       } else {
         const r = await buildScorePackage({ name: request.fileName, bytes: request.bytes }, request.selection, {
-          ...limits,
-          onProgress,
+          ...options,
           now: () => request.importedAt,
         })
         send(job, {
           type: 'built',
           job,
-          result: {
-            package: r.package,
-            summary: r.summary,
-            source: { fileName: r.source.fileName, packaging: r.source.packaging, sha256: r.source.sha256 },
-          },
+          result: withoutBytes(r),
         })
       }
     } catch (err) {

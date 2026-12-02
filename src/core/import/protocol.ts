@@ -11,6 +11,8 @@ import type { BuildResult, ImportSelection, ImportStage, InspectResult } from '.
 export type ImportWorkerRequest =
   | {
       readonly type: 'inspect'
+      /** Build an unambiguous selection in this job with this import timestamp. */
+      readonly buildSuggestedAt?: number
       readonly job: number
       readonly fileName: string
       readonly bytes: ArrayBuffer
@@ -30,7 +32,18 @@ export type ImportWorkerRequest =
 export type BuiltWithoutBytes = Omit<BuildResult, 'source'> & { readonly source: Omit<SourceFileRecord, 'bytes'> }
 
 export type ImportWorkerResponse =
-  | { readonly type: 'progress'; readonly job: number; readonly stage: ImportStage; readonly fraction: number }
-  | { readonly type: 'inspected'; readonly job: number; readonly result: InspectResult }
+  | {
+      readonly type: 'progress'
+      readonly job: number
+      readonly stage: ImportStage
+      readonly fraction: number
+      readonly building?: true
+    }
+  | {
+      readonly type: 'inspected'
+      readonly job: number
+      readonly result: InspectResult
+      readonly built?: BuiltWithoutBytes
+    }
   | { readonly type: 'built'; readonly job: number; readonly result: BuiltWithoutBytes }
   | { readonly type: 'failed'; readonly job: number; readonly failure: ImportFailure }

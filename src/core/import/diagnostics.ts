@@ -15,6 +15,14 @@ export class DiagnosticSink {
     this.cap = cap
   }
 
+  /** Fork the findings before inspection and normalization add their own diagnostics. */
+  copy(): DiagnosticSink {
+    const next = new DiagnosticSink(this.cap)
+    next.items.push(...this.items)
+    for (const [code, count] of this.counts) next.counts.set(code, count)
+    return next
+  }
+
   add(severity: DiagnosticSeverity, code: string, message: string, where?: { measure?: string; occ?: number }): void {
     const n = (this.counts.get(code) ?? 0) + 1
     this.counts.set(code, n)

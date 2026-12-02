@@ -7,24 +7,8 @@ import { msg } from '../../i18n/messages'
  * pulling the XML reader into the Library bundle.
  */
 import type { CandidatePart, ImportCandidate } from '../../core/import/candidates'
-import type { InspectResult } from '../../core/import/pipeline'
 
-/** Parts with notes, in score order. */
-export function playableParts(candidate: ImportCandidate): CandidatePart[] {
-  return candidate.parts.filter((p) => p.notes > 0)
-}
-
-/**
- * Whether the user must choose: several scores, no suggested selection, or more playable
- * parts than the suggestion uses (a piano part next to other instruments).
- */
-export function needsChoice(inspect: InspectResult): boolean {
-  if (inspect.candidates.length !== 1) return true
-  const only = inspect.candidates[0]!
-  if (only.suggestedParts.length === 0) return true
-  const playable = playableParts(only).map((p) => p.id)
-  return playable.length !== only.suggestedParts.length || playable.some((id) => !only.suggestedParts.includes(id))
-}
+export { needsChoice, playableParts } from '../../core/import/choice'
 
 /** A readable reason the selection cannot be built, or null when it can. */
 export function selectionProblem(candidate: ImportCandidate, partIds: readonly string[]): string | null {

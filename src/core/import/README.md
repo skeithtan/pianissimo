@@ -18,6 +18,11 @@ no DOM (typechecked with WebWorker libs only); runs in the import worker or dire
 
 Worker entry: `src/workers/import.worker.ts` (binds `workerHandler.ts`; protocol in `protocol.ts`).
 Each job receives a transferred copy of the bytes, and the worker never sends the file back.
+Library imports pass `buildSuggested: true` to `inspect`. When there is one score and its
+suggestion covers every playable part, the same job builds it from the validated document,
+reports build stages through `onBuildProgress`, and returns `built` alongside the inspection.
+A score or part choice returns just the inspection. The worker releases the parsed documents
+while the learner chooses and opens the selected score on a later `build`.
 
 ## Pipeline (`build.ts`)
 

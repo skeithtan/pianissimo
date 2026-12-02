@@ -79,12 +79,14 @@ export async function ensureInitialPieces(storage: PianissimoStorage, deps: Init
   const inputs: ImportCommit[] = []
   try {
     for (const [index, file] of files.entries()) {
-      const inspected = await client.inspect({ name: file.file, bytes: file.bytes })
+      const inspected = await client.inspect({ name: file.file, bytes: file.bytes }, { buildSuggested: true })
       const [candidate] = inspected.candidates
       if (!candidate || inspected.candidates.length !== 1 || candidate.parts.length !== 1) {
         throw new Error(msg('The bundled score {0} needs a part selection', file.file))
       }
-      const result = await client.build({ candidate: candidate.id, partIds: candidate.parts.map((part) => part.id) })
+      const result =
+        inspected.built ??
+        (await client.build({ candidate: candidate.id, partIds: candidate.parts.map((part) => part.id) }))
       if (!result.summary.readiness.scoredPractice || result.summary.unsupported.length > 0) {
         throw new Error(msg('The bundled score {0} is not ready for practice', file.file))
       }

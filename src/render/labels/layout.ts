@@ -18,7 +18,7 @@
  * own group (same bar and onset) but not other groups' labels, and its callout searches only a
  * few steps clear of the marks before it settles where it may sit over a neighboring mark.
  */
-import { BoxGrid, bottom, centerY, intersects, right } from '../geom'
+import { type Obstacle, ObstacleGrid, bottom, centerY, intersects, right } from '../geom'
 import type { Box, LabelBox, LabelPlacement, LabelRoom, StaffGeometry } from '../types'
 import type { Hand } from '../../core/model/score'
 
@@ -38,7 +38,7 @@ export interface LabelUnitInput {
 export interface LabelLayoutInput {
   readonly units: readonly LabelUnitInput[]
   /** Every engraved mark labels must not cover (noteheads, accidentals, stems, …; not staff lines). */
-  readonly obstacles: readonly Box[]
+  readonly obstacles: readonly Obstacle[]
   readonly staves: readonly StaffGeometry[]
   readonly labelW: number
   readonly labelH: number
@@ -75,7 +75,7 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
   const { labelW: w, labelH: h, fontPx } = input
   const gap = input.gap ?? 2
   const hints = input.room === 'hints'
-  const grid = new BoxGrid<Box>(64)
+  const grid = new ObstacleGrid()
   for (const o of input.obstacles) grid.add(o)
   // Hints: the labels placed so far in each group (a few boxes each).
   const groups = new Map<string, Box[]>()
@@ -181,7 +181,7 @@ function callout(
   w: number,
   h: number,
   gap: number,
-  grid: BoxGrid<Box>,
+  grid: ObstacleGrid,
 ): Candidate {
   const staff = staves.find((s) => s.index === u.staff)
   const cx = u.head.x + u.head.w / 2
@@ -214,7 +214,7 @@ function hintCallout(
   w: number,
   h: number,
   gap: number,
-  grid: BoxGrid<Box>,
+  grid: ObstacleGrid,
   taken: (b: Box) => boolean,
 ): Candidate {
   const staff = staves.find((s) => s.index === u.staff)
@@ -315,8 +315,8 @@ function percentile(values: readonly number[], p: number): number {
 }
 
 /** Count of label boxes overlapping each other or an obstacle (0 for a valid layout). */
-export function countCollisions(labels: readonly Pick<LabelBox, 'box'>[], obstacles: readonly Box[]): number {
-  const grid = new BoxGrid<Box>(64)
+export function countCollisions(labels: readonly Pick<LabelBox, 'box'>[], obstacles: readonly Obstacle[]): number {
+  const grid = new ObstacleGrid()
   for (const o of obstacles) grid.add(o)
   let n = 0
   for (const l of labels) {

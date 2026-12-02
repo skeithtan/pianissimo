@@ -86,8 +86,11 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   generation off, measure numbers/titles off. **Label room** (`LabelSizing.room`, DECISIONS R3
   revised): `'all'` (default; Labels All / Conditional) spaces at `VoiceSpacingMultiplierVexflow
   1.4` (OSMD 0.85): room for a label beside nearly every notehead in one engraving; if > 0.5 % of
-  labels still need a callout, spacing widens for both staves together (factor from measured
-  demand, clamped 1.15–2) and re-engraves, max 3 engravings. `'hints'` (Labels Off) engraves once
+  labels still need a callout, spacing widens for both staves together. The strip normally allows
+  two retries. With 500 labels or more, the first takes the larger of measured demand and the two
+  minimum 15% increases combined (32.25%). Shorter scores and the last retry have a 15% minimum.
+  Each retry can at most double the spacing.
+  `'hints'` (Labels Off) engraves once
   at `HINTS_SPACING` 1.0 and lays labels out for one group at a time (below).
 - Strip and page views keep the number on each printed tuplet, including consecutive groups.
   Glissandos use a wavy line by default, slides use a straight line, and an explicit wavy or

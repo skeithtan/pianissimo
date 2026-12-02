@@ -39,6 +39,11 @@ export function roundBox(b: Box, digits = 2): Box {
   return { x: round(b.x, digits), y: round(b.y, digits), w: round(b.w, digits), h: round(b.h, digits) }
 }
 
+/** Curves have a cheap outer box and an exact collision test against their sampled outline. */
+export interface Obstacle extends Box {
+  readonly sampleHit?: (query: Box, accept?: (sample: Box) => boolean) => boolean
+}
+
 /**
  * Uniform grid over x for box collision queries. Boxes are bucketed by the columns they cover;
  * queries return each candidate at most once per call.
@@ -98,5 +103,20 @@ export class BoxGrid<T extends Box = Box> {
       }
     }
     return out
+  }
+}
+
+/** Test rectangles first so an already-blocked placement needs no native curve sampling. */
+export class ObstacleGrid {
+  private readonly rectangles = new BoxGrid()
+  private readonly curves = new BoxGrid<Obstacle>()
+
+  add(obstacle: Obstacle): void {
+    if (obstacle.sampleHit) this.curves.add(obstacle)
+    else this.rectangles.add(obstacle)
+  }
+
+  hit(query: Box, acceptSample?: (sample: Box) => boolean): boolean {
+    return !!this.rectangles.hit(query) || !!this.curves.hit(query, (o) => o.sampleHit!(query, acceptSample))
   }
 }

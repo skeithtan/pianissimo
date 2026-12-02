@@ -21,9 +21,9 @@ afterEach(() => {
 function dependencies() {
   let file: ImportFile
   const client: ImportClient = {
-    inspect: vi.fn(async (next) => {
+    inspect: vi.fn(async (next, options) => {
       file = next
-      return inspectSource(next)
+      return inspectSource(next, { ...options, now: () => 1_000 })
     }),
     build: vi.fn((selection) => buildScorePackage(file, selection, { now: () => 1_000 })),
     dispose: vi.fn(),
@@ -66,6 +66,7 @@ describe('initial pieces', () => {
       }
       expect(piece).not.toHaveProperty('kind')
     }
+    expect(deps.client.build).not.toHaveBeenCalled()
     expect(deps.client.dispose).toHaveBeenCalledOnce()
     deps.loadFile.mockClear()
     await ensureInitialPieces(storage, deps)
@@ -121,11 +122,11 @@ describe('initial pieces', () => {
   it('disposes the worker and commits nothing if a later score cannot be built', async () => {
     const storage = await open()
     const deps = dependencies()
-    const build = deps.client.build
-    let builds = 0
-    deps.client.build = vi.fn((selection, options) => {
-      if (++builds === 2) return Promise.reject(new Error('invalid score'))
-      return build(selection, options)
+    const inspect = deps.client.inspect
+    let inspections = 0
+    deps.client.inspect = vi.fn((file, options) => {
+      if (++inspections === 2) return Promise.reject(new Error('invalid score'))
+      return inspect(file, options)
     })
     await expect(ensureInitialPieces(storage, deps)).rejects.toThrow('invalid score')
     expect(await storage.listPieces()).toEqual([])

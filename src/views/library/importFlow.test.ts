@@ -44,7 +44,7 @@ describe('ImportFlow', () => {
     const { flow, saved } = savingFlow()
     const phases = trace(flow)
     await flow.openFile(file('two-hands.musicxml'))
-    expect(deps.client.calls).toEqual(['inspect', 'build:P1'])
+    expect(deps.client.calls).toEqual(['inspect']) // The unambiguous score is built in this job.
     // The sheet showed its progress and closed; the save is reported once (L6, L12).
     expect([...new Set(phases)]).toEqual(['idle', 'working'])
     expect(phases.at(-1)).toBe('idle')

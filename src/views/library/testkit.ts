@@ -9,9 +9,9 @@ import {
   inspectSource,
   type BuildResult,
   type ImportStage,
-  type InspectResult,
+  type InspectedImport,
 } from '../../core/import/pipeline'
-import type { ImportClient, ImportJobOptions } from '../../core/import/client'
+import type { ImportClient, ImportInspectOptions, ImportJobOptions } from '../../core/import/client'
 import { ImportError } from '../../core/import/errors'
 import { openFresh } from '../../core/storage/testkit'
 import type { PianissimoStorage } from '../../core/storage/storage'
@@ -76,12 +76,24 @@ export class FakeImportClient implements ImportClient {
 
   inspect(
     file: { name: string; bytes: ArrayBuffer | Uint8Array },
-    options: ImportJobOptions = {},
-  ): Promise<InspectResult> {
+    options: ImportInspectOptions = {},
+  ): Promise<InspectedImport> {
     this.calls.push('inspect')
     const bytes = file.bytes instanceof Uint8Array ? file.bytes.slice().buffer : file.bytes.slice(0)
     this.#file = { name: file.name, bytes }
-    return this.#job(() => inspectSource({ name: file.name, bytes }), options, 'parsing')
+    return this.#job(
+      () =>
+        inspectSource(
+          { name: file.name, bytes },
+          {
+            now: () => 0,
+            buildSuggested: options.buildSuggested ?? false,
+            onBuildProgress: options.onBuildProgress,
+          },
+        ),
+      options,
+      'parsing',
+    )
   }
 
   build(

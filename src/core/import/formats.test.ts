@@ -94,13 +94,13 @@ describe('compressed MusicXML (.mxl)', () => {
       'META-INF/container.xml': container('music/score.musicxml'),
       'music/score.musicxml': TWO_HANDS,
     })
-    const r = await inspectSource({ name: 'song.mxl', bytes })
+    const file = { name: 'song.mxl', bytes }
+    const now = () => 1_000
+    const { built: automatic, ...r } = await inspectSource(file, { buildSuggested: true, now })
     expect(r.packaging).toBe('mxl')
     expect(r.candidates.map((c) => [c.id, c.entry])).toEqual([['music/score.musicxml', 'music/score.musicxml']])
-    const built = await buildScorePackage(
-      { name: 'song.mxl', bytes },
-      { candidate: 'music/score.musicxml', partIds: ['P1'] },
-    )
+    const built = await buildScorePackage(file, { candidate: 'music/score.musicxml', partIds: ['P1'] }, { now })
+    expect(automatic).toEqual(built)
     expect(built.package.model.meta.packaging).toBe('mxl')
     expect(built.package.model.meta.sourceEntry).toBe('music/score.musicxml')
     expect(built.source.packaging).toBe('mxl')
@@ -112,9 +112,10 @@ describe('compressed MusicXML (.mxl)', () => {
       'one.musicxml': TWO_HANDS,
       'two.musicxml': TIMEWISE,
     })
-    const r = await inspectSource({ name: 'suite.mxl', bytes })
+    const r = await inspectSource({ name: 'suite.mxl', bytes }, { buildSuggested: true })
     expect(r.candidates.map((c) => c.id)).toEqual(['one.musicxml', 'two.musicxml'])
     expect(r.candidates.map((c) => c.title)).toEqual(['Two Hands', 'Timewise'])
+    expect(r.built).toBeUndefined()
     const second = await buildScorePackage({ name: 'suite.mxl', bytes }, { candidate: 'two.musicxml', partIds: ['P1'] })
     expect(second.package.model.meta.title).toBe('Timewise')
   })

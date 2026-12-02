@@ -13,10 +13,11 @@
 import { IMPORTER_VERSION, type Diagnostic, type ScorePackage, type SourceFileRecord } from '../model/score'
 import { buildScore } from './build'
 import { describeDocument, type ImportCandidate } from './candidates'
+import { needsChoice } from './choice'
 import { DiagnosticSink } from './diagnostics'
 import { ImportError } from './errors'
 import { type ImportLimits, resolveLimits } from './limits'
-import { openSource, type Packaging } from './source'
+import { openSource, type OpenedSource, type Packaging } from './source'
 import { type ImportSummary, summarizeImport } from './summary'
 import { scoreVersionId, sha256Hex } from './version'
 
@@ -45,6 +46,9 @@ export interface BuildResult {
   readonly summary: ImportSummary
   readonly source: SourceFileRecord
 }
+
+/** An inspected file can be built in the same worker job when no part choice is needed. */
+export type InspectedImport = InspectResult & { readonly built?: BuildResult }
 
 export type ImportStage =
   | 'reading'
@@ -91,7 +95,13 @@ function baseName(fileName: string): string {
 }
 
 /** Open a file and list its candidates (see module doc). */
-export async function inspectSource(file: ImportFile, options: PipelineOptions = {}): Promise<InspectResult> {
+export async function inspectSource(
+  file: ImportFile,
+  options: PipelineOptions & {
+    readonly buildSuggested?: boolean
+    readonly onBuildProgress?: PipelineOptions['onProgress']
+  } = {},
+): Promise<InspectedImport> {
   const limits = resolveLimits(options.limits)
   const progress = options.onProgress ?? (() => {})
   checkAborted(options.signal)
@@ -100,15 +110,26 @@ export async function inspectSource(file: ImportFile, options: PipelineOptions =
   const opened = openSource(asBytes(file.bytes), file.name, limits, diag)
   checkAborted(options.signal)
   progress('parsing', 0.6)
-  const candidates = opened.documents.map((doc) => describeDocument(doc, baseName(file.name), diag))
+  // Building describes its chosen document separately. Keep its file-opening diagnostics
+  // intact so choice warnings and capped counts match a standalone build exactly.
+  const inspectDiag = options.buildSuggested ? diag.copy() : diag
+  const candidates = opened.documents.map((doc) => describeDocument(doc, baseName(file.name), inspectDiag))
   progress('done', 1)
-  return {
+  const inspected = {
     fileName: file.name,
     packaging: opened.packaging,
     candidates,
-    diagnostics: diag.list(),
+    diagnostics: inspectDiag.list(),
     importerVersion: IMPORTER_VERSION,
   }
+  if (!options.buildSuggested || needsChoice(inspected)) return inspected
+  const candidate = candidates[0]!
+  const selection = { candidate: candidate.id, partIds: candidate.suggestedParts }
+  const built = await buildOpenedScore(file, selection, opened, diag, {
+    ...options,
+    ...(options.onBuildProgress ? { onProgress: options.onBuildProgress } : {}),
+  })
+  return { ...inspected, built }
 }
 
 /** Build the score package for one candidate and part selection (see module doc). */
@@ -117,19 +138,32 @@ export async function buildScorePackage(
   selection: ImportSelection,
   options: PipelineOptions = {},
 ): Promise<BuildResult> {
+  checkAborted(options.signal)
+  options.onProgress?.('reading', 0)
+  const bytes = asBytes(file.bytes)
+  const diag = new DiagnosticSink()
+  const opened = openSource(bytes, file.name, resolveLimits(options.limits), diag, selection.candidate)
+  return buildOpenedScore(file, selection, opened, diag, options)
+}
+
+async function buildOpenedScore(
+  file: ImportFile,
+  selection: ImportSelection,
+  opened: OpenedSource,
+  diag: DiagnosticSink,
+  options: PipelineOptions,
+): Promise<BuildResult> {
   const limits = resolveLimits(options.limits)
   const progress = options.onProgress ?? (() => {})
   const signal = options.signal
-  checkAborted(signal)
-  progress('reading', 0)
   const bytes = asBytes(file.bytes)
-  const diag = new DiagnosticSink()
-  const opened = openSource(bytes, file.name, limits, diag, selection.candidate)
   const doc = opened.documents.find((d) => d.id === selection.candidate)
   if (!doc) throw new ImportError('selection-invalid', `The file has no score “${selection.candidate}”.`)
   checkAborted(signal)
   progress('hashing', 0.05)
+  checkAborted(signal)
   const sha256 = await sha256Hex(bytes)
+  checkAborted(signal)
   const versionId = await scoreVersionId(sha256, doc.entry, [...selection.partIds].sort())
   checkAborted(signal)
   const built = buildScore({
