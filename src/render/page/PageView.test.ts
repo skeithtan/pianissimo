@@ -12,7 +12,8 @@ import {
   type SegmentData,
   type SystemGeometry,
 } from '../types'
-import { PAGE_CURSOR_MARGIN, PageGeometry, pageWidthFor } from './geometry'
+import { PageGeometry, pageWidthFor } from './geometry'
+import { CURSOR_OVERHANG, HEAD_CLEARANCE } from '../shared/cursorReach'
 import { PAGE_PAD_TOP, PageView, type PageOptions } from './PageView'
 
 const MEASURE = 180
@@ -220,34 +221,21 @@ describe('page geometry', () => {
     expect(g.systemAtY(290)).toBe(1)
   })
 
-  it('gives the cursor bar a small margin past its staves, less toward a close neighbor (U73)', () => {
+  it('spans the cursor pill over the staves and notes of its system, never into a neighbor (U176)', () => {
     const layout = testPageLayout(12)
-    const g = new PageGeometry(layout)
-    // Staves 160 px apart between systems: the full margin at both ends, at any system.
-    for (const k of [0, 1, 2])
-      expect(g.cursorMargins(k, 1)).toEqual({ top: PAGE_CURSOR_MARGIN, bottom: PAGE_CURSOR_MARGIN })
-    // Systems packed 30 px apart: the bar stops a third of the way into the gap on that side only.
-    const tight = new PageGeometry({
-      ...layout,
-      systems: layout.systems!.map((sys, k) => ({
-        ...sys,
-        staves: sys.staves.map((st) => ({ ...st, top: st.top - k * 130, bottom: st.bottom - k * 130 })),
-      })),
-    })
-    expect(tight.cursorMargins(0, 1)).toEqual({ top: PAGE_CURSOR_MARGIN, bottom: 10 })
-    expect(tight.cursorMargins(1, 1)).toEqual({ top: 10, bottom: 10 })
-    expect(tight.cursorMargins(2, 1)).toEqual({ top: 10, bottom: PAGE_CURSOR_MARGIN })
-    // The gap is in layout px: zoomed out, the cap shrinks with it.
-    expect(tight.cursorMargins(1, 0.6)).toEqual({ top: 6, bottom: 6 })
-    // Overlapping staves (never engraved, but never a negative margin).
-    const overlapping = new PageGeometry({
-      ...layout,
-      systems: layout.systems!.map((sys, k) => ({
-        ...sys,
-        staves: sys.staves.map((st) => ({ ...st, top: st.top - k * 200, bottom: st.bottom - k * 200 })),
-      })),
-    })
-    expect(overlapping.cursorMargins(1, 1)).toEqual({ top: 0, bottom: 0 })
+    // System 1: content 300–560, staves 360–400 and 460–500 (bars 4–7).
+    const raised = (y: number) =>
+      new PageGeometry({
+        ...layout,
+        notes: layout.notes.map((n) => (n?.occ === 5 && n.staff === 0 ? { ...n, head: { ...n.head, y } } : n)),
+      })
+    expect(raised(375).cursorSpan(1)).toEqual({ top: 360 - CURSOR_OVERHANG, bottom: 500 + CURSOR_OVERHANG })
+    // A note above the staves: the pill clears it, up to the middle of the gap to system 0 (260–300).
+    expect(raised(320).cursorSpan(1)).toEqual({ top: 320 - HEAD_CLEARANCE, bottom: 516 })
+    expect(raised(285).cursorSpan(1)).toEqual({ top: 280, bottom: 516 })
+    // Other systems keep their own height; Memorize: the staves alone.
+    expect(raised(320).cursorSpan(2)).toEqual({ top: 644, bottom: 816 })
+    expect(raised(320).cursorSpan(1, false)).toEqual({ top: 344, bottom: 516 })
   })
 
   it('splits a loop band across the systems it crosses', () => {
@@ -289,11 +277,11 @@ describe('PageView', () => {
     const { v, root } = view()
     const [x0, y0] = cursorXY(root)
     expect(x0).toBe(GX + 50)
-    // Staves 60–200 plus the small margin at each end: a plain bar on its own system (U73).
-    expect(y0).toBe(PAGE_PAD_TOP + 60 - PAGE_CURSOR_MARGIN)
-    expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${140 + 2 * PAGE_CURSOR_MARGIN}px`)
+    // Staves 60–200 plus the overhang at each end: a pill on its own system (U176).
+    expect(y0).toBe(PAGE_PAD_TOP + 60 - CURSOR_OVERHANG)
+    expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${140 + 2 * CURSOR_OVERHANG}px`)
     // It ends well short of the next system's staves (360–500).
-    expect(y0 - PAGE_PAD_TOP + 140 + 2 * PAGE_CURSOR_MARGIN).toBeLessThan(360 - PAGE_CURSOR_MARGIN)
+    expect(y0 - PAGE_PAD_TOP + 140 + 2 * CURSOR_OVERHANG).toBeLessThan(360 - CURSOR_OVERHANG)
     for (const p of [0.1, 0.5, 1.2, 2.5]) {
       v.setCursor(p, { smooth: false })
       v.flushNow()
@@ -311,7 +299,7 @@ describe('PageView', () => {
     expect(v.currentSystem()).toBe(2)
     const [x, y] = cursorXY(root)
     expect(x).toBe(GX + 230)
-    expect(y).toBe(PAGE_PAD_TOP + 600 + 60 - PAGE_CURSOR_MARGIN)
+    expect(y).toBe(PAGE_PAD_TOP + 600 + 60 - CURSOR_OVERHANG)
     expect(scroller(root).scrollTop).toBe(restAt(600))
     expect(root.classList.contains('pn-instant')).toBe(true)
     v.setTimingCue('rushing')
@@ -421,22 +409,22 @@ describe('PageView', () => {
         pieces: new Map([[0, [{ el: mark, chain: [], x0: 210, x1: 230 }]]]),
       })
       expect(root.querySelector('.pn-respace')).not.toBeNull()
-      // The old engraving's staves (80–240), with the bar's margin at each end (U73).
-      expect(cursorXY(root)).toEqual([GX + 220, 96 - PAGE_CURSOR_MARGIN])
-      expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${160 + 2 * PAGE_CURSOR_MARGIN}px`)
+      // The old engraving's staves (80–240), with the pill's overhang at each end (U176).
+      expect(cursorXY(root)).toEqual([GX + 220, 96 - CURSOR_OVERHANG])
+      expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${160 + 2 * CURSOR_OVERHANG}px`)
       // Playback advances during the glide, so use its new position in both layouts.
       progress = 0.5
       v.setCursor(0.75, { smooth: false })
       v.flushNow()
       const actual = new PageGeometry(layout).cursorAt(0.75).x
       expect(cursorXY(root)[0]).toBeCloseTo(GX + actual + 50, 1)
-      expect(cursorXY(root)[1]).toBe(86 - PAGE_CURSOR_MARGIN)
-      expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${150 + 2 * PAGE_CURSOR_MARGIN}px`)
+      expect(cursorXY(root)[1]).toBe(86 - CURSOR_OVERHANG)
+      expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${150 + 2 * CURSOR_OVERHANG}px`)
       progress = 1
       v.flushNow()
       expect(cursorXY(root)[0]).toBeCloseTo(GX + actual, 1)
-      expect(cursorXY(root)[1]).toBe(76 - PAGE_CURSOR_MARGIN)
-      expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${140 + 2 * PAGE_CURSOR_MARGIN}px`)
+      expect(cursorXY(root)[1]).toBe(76 - CURSOR_OVERHANG)
+      expect(root.querySelector<HTMLElement>('.pn-cursor')!.style.height).toBe(`${140 + 2 * CURSOR_OVERHANG}px`)
     } finally {
       if (original) Object.defineProperty(Element.prototype, 'animate', original)
       else Reflect.deleteProperty(Element.prototype, 'animate')

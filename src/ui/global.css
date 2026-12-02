@@ -70,9 +70,11 @@
   /* Staff and ledger lines relative to the ink: full in light mode, softer on dark paper so the
      notes read above the lines (A17). */
   --score-staff-opacity: 1;
-  /* The score cursor (strip.css): a translucent accent band, strong enough to find at a glance
-     but never darker than the user wants (U85); each paper has its own strength. */
-  --score-cursor: color-mix(in srgb, var(--accent) 20%, transparent);
+  /* The score cursor (strip.css): a translucent graphite pill, the score's ink, strong enough to
+     find at a glance while the notes under it keep their contrast (U85, U176); each paper has its
+     own strength. */
+  --score-cursor: color-mix(in srgb, var(--score-ink) 10%, transparent);
+  --score-cursor-lift: contrast(1.4);
   --score-timing-rushing: #53749b;
   --score-timing-dragging: #a36643;
   --score-reminder: #ffd6e5;
@@ -167,7 +169,8 @@
        dimmer warm ink, softer staff lines, letter names a step below the notes (U86). */
     --score-label: #a7ae9d;
     --score-staff-opacity: 0.42;
-    --score-cursor: color-mix(in srgb, var(--accent) 20%, transparent);
+    --score-cursor: color-mix(in srgb, var(--score-ink) 13%, transparent);
+    --score-cursor-lift: brightness(1.3);
     --score-timing-rushing: #a0c0de;
     --score-timing-dragging: #edae8b;
     --score-reminder: #603447;
@@ -233,7 +236,8 @@
      dimmer warm ink, softer staff lines, letter names a step below the notes (U86). */
   --score-label: #a7ae9d;
   --score-staff-opacity: 0.42;
-  --score-cursor: color-mix(in srgb, var(--accent) 20%, transparent);
+  --score-cursor: color-mix(in srgb, var(--score-ink) 13%, transparent);
+  --score-cursor-lift: brightness(1.3);
   --score-timing-rushing: #a0c0de;
   --score-timing-dragging: #edae8b;
   --score-reminder: #603447;
@@ -391,7 +395,8 @@ a {
   --score-ink-muted: #8a8478;
   --score-label: var(--ink);
   --score-staff-opacity: 1;
-  --score-cursor: color-mix(in srgb, #59643b 20%, transparent);
+  --score-cursor: color-mix(in srgb, var(--score-ink) 10%, transparent);
+  --score-cursor-lift: contrast(1.4);
   --score-timing-rushing: #53749b;
   --score-timing-dragging: #a36643;
   --score-reminder: #ffd6e5;

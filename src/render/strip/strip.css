@@ -52,8 +52,10 @@
   --pn-grip-fg: var(--accent-fg, #ffffff);
   --pn-handle-bg: var(--bg-elevated, #ffffff);
   --pn-handle-fg: var(--accent, #2c7a43);
-  /* The default cursor color follows the score theme (U85). */
-  --pn-cursor: var(--score-cursor, color-mix(in srgb, var(--accent, #59643b) 20%, transparent));
+  /* The default cursor color follows the score theme (U85, U176), and so does the lift that
+     brings what is under it to full contrast. */
+  --pn-cursor: var(--score-cursor, color-mix(in srgb, var(--pn-ink) 10%, transparent));
+  --pn-cursor-lift: var(--score-cursor-lift, contrast(1.4));
   --pn-cursor-w: 24px;
   --pn-action-border: var(--border, color-mix(in srgb, var(--pn-ink) 18%, transparent));
   --pn-fast: var(--motion-fast, 120ms);
@@ -318,9 +320,11 @@
   fill: var(--pn-ink-muted);
 }
 
-/* Cursor (R13, U85): a plain translucent bar drawn in screen space above the music (its own layer,
-   so it does not move while the score scrolls beneath it). The tint follows the live timing cue.
-   Width follows zoom; StripView sizes it to the staves plus a faded margin at each end. */
+/* Cursor (R13, U85, U176): a plain translucent pill drawn in screen space above the music (its own
+   layer, so it does not move while the score scrolls beneath it), the same in the strip and on the
+   page, with no border or shadow. Its
+   width follows zoom; its fixed height covers the staves and clears every note of the line
+   (`cursorReach`). The tint follows the live timing cue. */
 .pn-cursor {
   position: absolute;
   left: 0;
@@ -336,9 +340,12 @@
   height: 100%;
   left: calc(var(--pn-cursor-w) * var(--pn-zoom) / -2);
   width: calc(var(--pn-cursor-w) * var(--pn-zoom));
+  border-radius: calc(var(--pn-cursor-w) * var(--pn-zoom) / 2);
   background: var(--pn-cursor);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 96px, #000 calc(100% - 96px), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 96px, #000 calc(100% - 96px), transparent);
+  /* The notes under the pill read better than anywhere else: their ink goes toward black on
+     light paper, toward white on dark (a filter on what is behind, not a blend mode: U86). */
+  -webkit-backdrop-filter: var(--pn-cursor-lift);
+  backdrop-filter: var(--pn-cursor-lift);
 }
 
 /* The live timing cue's tint (U119): TimingCue marks the bar itself, so a cue change restyles the

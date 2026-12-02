@@ -1275,22 +1275,23 @@ export class PageView {
   }
 
   /**
-   * Cursor bar on the current system, at the position's x: a plain bar over the staves plus a
-   * small margin at each end that never reaches a neighboring system (`cursorMargins`, U73).
+   * Cursor pill on the current system, at the position's x (U176): a fixed height over the
+   * system's staves and notes, never into a neighboring system (`PageGeometry.cursorSpan`). While
+   * Memorize hides what is ahead it only spans the staves, so its size gives away no hidden pitch.
    */
   private applyCursor(gx: number): void {
     const L = this.layout
     const s = this.scale
-    const span = this.geo.staffSpan(this.cursor.system)
-    const margin = this.geo.cursorMargins(this.cursor.system, s)
+    const notes = !this.memory?.on
+    const span = this.geo.cursorSpan(this.cursor.system, notes)
     let sx = gx + this.cursor.x * s
-    let sy = PAGE_PAD_TOP + (span.top - L.top) * s - margin.top
-    let h = (span.bottom - span.top) * s + margin.top + margin.bottom
+    let sy = PAGE_PAD_TOP + (span.top - L.top) * s
+    let h = (span.bottom - span.top) * s
     const handoff = this.cursorRespace
     if (handoff && this.respace) {
       const frame = this.screenFrame()
       const oldCursor = handoff.geo.cursorAt(this.cursorPos)
-      const oldSpan = handoff.geo.staffSpan(oldCursor.system)
+      const oldSpan = handoff.geo.cursorSpan(oldCursor.system, notes)
       const k = frame.scale / handoff.next.scale
       const dx = frame.dx - handoff.next.dx * k
       const dy = frame.dy - handoff.next.dy * k
@@ -1302,8 +1303,8 @@ export class PageView {
       sx =
         mix((handoff.prev.dx + oldCursor.x * handoff.prev.scale) * k + dx, frame.dx + this.cursor.x * s) - frame.dx + gx
       // The cursor rides the sheet, whereas the notation's glide is in viewport coordinates.
-      sy = top - (frame.dy - PAGE_PAD_TOP + L.top * s) - margin.top
-      h = bottom - top + margin.top + margin.bottom
+      sy = top - (frame.dy - PAGE_PAD_TOP + L.top * s)
+      h = bottom - top
     }
     sx = r2(sx)
     sy = r2(sy)
@@ -1326,21 +1327,20 @@ export class PageView {
       const room = prev && sys ? (sys.y0 - prev.y1) * s : Infinity
       this.timingCue.place(sx - gx + frame.dx, this.hostW, top, room, this.hostH)
     }
-    this.placeActionButton(span.top, h, margin.top)
+    this.placeActionButton(span.top, h)
   }
 
   /**
    * The cursor's button sits dead center in the gap between the current system's staves (U14
-   * addendum, user); without a gap (one staff), at the cursor bar's middle. Only while it shows.
-   * `spanTop`: the system's top staff (layout px); `h`: the cursor element's height (px);
-   * `marginTop`: how far the element starts above that staff (px).
+   * addendum, user); without a gap (one staff), at the cursor pill's middle. Only while it shows.
+   * `barTop`: where the pill starts (layout px); `h`: the cursor element's height (px).
    */
-  private placeActionButton(spanTop: number, h: number, marginTop: number): void {
+  private placeActionButton(barTop: number, h: number): void {
     if (!this.cursorAction) return
     const sys = this.geo.systems[this.cursor.system]
     if (!sys) return
     const gap = staffGap(sys.staves)
-    const c = gap ? ((gap.top + gap.bottom) / 2 - spanTop) * this.scale + marginTop : h / 2
+    const c = gap ? ((gap.top + gap.bottom) / 2 - barTop) * this.scale : h / 2
     const top = r2(c - ACTION_RADIUS)
     if (top === this.applied.actionTop) return
     this.cursorBtn.style.top = `${top}px`

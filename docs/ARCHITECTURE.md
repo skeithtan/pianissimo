@@ -683,7 +683,8 @@ plays), and any other key stops it before being handled as usual.
   `overviewNotes` (`ui/noteDrawing.ts`, U154) the notes it draws, one SVG path per hand; the played ones are a
   second copy behind a sliding window (two transforms).
 - `render/strip/cursorPath.ts` maps positions to x along onset knots (R12); the cursor and its
-  action button live in a screen-space layer (R13). Label font is loaded before metrics (R14).
+  action button live in a screen-space layer (R13). `render/shared/cursorReach.ts` gives the cursor
+  pill's fixed height over a line's staves and notes, one rule for strip and page (U176). Label font is loaded before metrics (R14).
 - Practice: no PassageBar; `views/practice` footer holds Speed on the start side, the hand
   toggles + play in the middle, and a Menu button on the end side (an anchored popover,
   `FooterMenu.tsx`, with the mode's rows, U76 and U141); a Repeat panel (`RepeatPanel.tsx`:

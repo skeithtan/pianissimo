@@ -75,9 +75,9 @@
 }
 
 /* The cursor moves along the system (translate3d set per frame); a seek glides like the strip's
-   scroll, following and system jumps are instant (`pn-instant`). Its height is the system's
-   staves plus a small margin at each end that stops short of the neighboring systems
-   (`PageGeometry.cursorMargins`, U73). */
+   scroll, following and system jumps are instant (`pn-instant`). It is the pill itself, its
+   height fixed per system: the staves and every note, never entering a neighboring system
+   (`PageGeometry.cursorSpan`, U176). */
 .pn-page .pn-cursor {
   bottom: auto;
   height: 0;
@@ -85,20 +85,19 @@
   transition: transform var(--pn-scroll-ms) var(--pn-ease);
 }
 
+/* The button rides in the pill, which jumps to a system of another height: it stays on the
+   staves rather than gliding there inside the pill. */
+.pn-page .pn-cursor-action {
+  transition:
+    opacity var(--pn-medium) var(--pn-ease),
+    background-color var(--pn-medium) var(--pn-ease);
+}
+
 /* More specific than the page cursor rule above: playback and respacing write its exact
    position each frame, so a CSS seek transition must not trail those positions or start at 0. */
 .pn-page.pn-instant .pn-cursor,
 .pn-page.pn-respacing .pn-cursor {
   transition: none;
-}
-
-/* A plain bar (U73): the strip fades its bar's ends because it runs the height of the stage; on
-   the page the bar ends just past its own staves, so nothing is faded and its ends are rounded
-   (fully: half its width). */
-.pn-page .pn-cursor-bar {
-  -webkit-mask-image: none;
-  mask-image: none;
-  border-radius: calc(var(--pn-cursor-w) * var(--pn-zoom) / 2);
 }
 
 /* The drag readout sits just above the bar. */

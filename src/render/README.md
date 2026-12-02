@@ -158,8 +158,10 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   practice gate therefore leaves the required note exactly beneath the cursor.
 - **StripView** (`strip/`): content layer with `translate3d + scale` only; the screen-space cursor
   stays at 1/3 throughout playback, browsing, zoom, and pointer/keyboard seeks. Leading/trailing
-  space lets the first/final notes reach that same anchor. The cursor bar spans the staves plus
-  56 px at each end, faded by a vertical mask. Far jumps are unanimated (loop wraps pan, `wrapTo`);
+  space lets the first/final notes reach that same anchor. The cursor is a plain translucent pill
+  that lifts the notes under it to full contrast (`backdrop-filter`; `shared/cursorReach.ts`, U176), of
+  fixed height: the staves plus `CURSOR_OVERHANG` at each end,
+  stretched to clear every notehead of the piece (`HEAD_CLEARANCE`); staves only in Memorize. Far jumps are unanimated (loop wraps pan, `wrapTo`);
   segments mount for viewport ± 1 viewport (both old and new views during smooth scroll), with bounded
   detached LRU and O(changed notes) frame updates. Labels exist only while opacity > 0.
   Sticky clef/key/meter includes the five lines of each staff with matching theme opacity
@@ -294,10 +296,10 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   rubber band and only stops scroll chaining; locked while browsing is disabled), content scaled
   by the zoom and centered when it fits, systems
   mounted for the visible range ± one viewport with the strip's bounded LRU
-  (`page/segments.ts`, a copy of `SegmentStore` by y). The cursor bar (the strip's
-  width and colors, but a plain unfaded bar with rounded ends over the staves plus `PAGE_CURSOR_MARGIN` 16 px each
-  end, capped toward a neighboring system by `PageGeometry.cursorMargins` so it never enters it,
-  U73) rides on the sheet at the position's x along its system's `CursorPath` (knots = that
+  (`page/segments.ts`, a copy of `SegmentStore` by y). The cursor pill (the strip's,
+  U176, its height fixed per system; `PageGeometry.cursorSpan` stops it at the middle of the gap to a
+  neighboring system's content)
+  rides on the sheet at the position's x along its system's `CursorPath` (knots = that
   system's onsets); 180 ms glide per seek, per-frame while following, a jump at a system change.
   The repeat button rides on it. **Follow**: when the system changes, and on a seek / wrap /
   return, the sheet scrolls so that system's staves sit in the middle (U146; the opening systems stay until one is past it; one `scrollTop` write plus

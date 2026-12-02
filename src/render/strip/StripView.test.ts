@@ -12,6 +12,7 @@ import {
 } from '../types'
 import { type Rational, rat } from '../../core/music/rational'
 import { StripView, WHEEL_RELEASE_MS, type StripOptions } from './StripView'
+import { CURSOR_OVERHANG, HEAD_CLEARANCE } from '../shared/cursorReach'
 import { SWIPE_SETTLE_MS } from './swipe'
 
 const MEASURE = 200
@@ -980,17 +981,34 @@ describe('StripView continuous motion and cursor action', () => {
 })
 
 describe('StripView cursor bar and loop wrap', () => {
-  it('sizes the cursor bar to the staves plus a faded margin, following zoom', () => {
+  it('sizes the cursor pill to the staves plus its overhang, following zoom', () => {
     const { v } = view(40)
     const bar = host.querySelector<HTMLElement>('.pn-cursor-bar')!
     // Zoom 1: content 220 px high centered in 300 px (ty 40); staves 100–240 with layout top 60.
-    expect(bar.style.top).toBe(`${40 + (100 - 60) - 96}px`)
-    expect(bar.style.height).toBe(`${240 - 100 + 2 * 96}px`)
+    expect(bar.style.top).toBe(`${40 + (100 - 60) - CURSOR_OVERHANG}px`)
+    expect(bar.style.height).toBe(`${240 - 100 + 2 * CURSOR_OVERHANG}px`)
     // Zoom 1.5: the content (330 px) overflows; the staves' middle is centered (ty −15).
     v.setZoom(1.5)
     v.flushNow()
-    expect(bar.style.top).toBe(`${-15 + (100 - 60) * 1.5 - 96}px`)
-    expect(bar.style.height).toBe(`${(240 - 100) * 1.5 + 2 * 96}px`)
+    expect(bar.style.top).toBe(`${-15 + (100 - 60 - CURSOR_OVERHANG) * 1.5}px`)
+    expect(bar.style.height).toBe(`${(240 - 100 + 2 * CURSOR_OVERHANG) * 1.5}px`)
+  })
+
+  it('stretches the pill over the highest note of the piece wherever it is, except in Memorize (U176)', () => {
+    const layout = testLayout(40)
+    const n0 = layout.notes[0]!
+    ;(layout.notes as unknown as unknown[])[0] = { ...n0, head: { ...n0.head, y: 70 } }
+    const v = new StripView(host, layout)
+    views.push(v)
+    v.flushNow()
+    const bar = host.querySelector<HTMLElement>('.pn-cursor-bar')!
+    expect(bar.style.top).toBe(`${40 + (70 - 60) - HEAD_CLEARANCE}px`)
+    v.setCursor(10)
+    v.flushNow()
+    expect(bar.style.top).toBe(`${40 + (70 - 60) - HEAD_CLEARANCE}px`)
+    v.setMemoryCover({ shownFrom: 0, shownTo: 0 })
+    v.flushNow()
+    expect(bar.style.top).toBe(`${40 + (100 - 60) - CURSOR_OVERHANG}px`)
   })
 
   it('pans back to a near loop start with the quick wrap transition', () => {

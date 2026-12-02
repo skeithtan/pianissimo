@@ -46,6 +46,7 @@ import {
 import type { LabelBox, PreparedLayout } from '../types'
 import { clampRange, sameRange, tapSelect, type LoopRange } from './loop'
 import { CursorPath } from './cursorPath'
+import { cursorReach, type CursorReach } from '../shared/cursorReach'
 import { cubicBezier, parseEasing, type Easing } from './glide'
 import {
   clampTranslate,
@@ -185,8 +186,6 @@ const RETURN_SEEK_PX = 48
 const SCROLL_MS = 180
 /** Below this band width on screen (px) the loop's ✕ is drawn small (U14). */
 const CLEAR_SMALL_PX = 150
-/** Cursor bar margin beyond the top and bottom staves, faded by its mask (screen px). */
-const CURSOR_MARGIN = 96
 /** Space kept above the top staff and below the bottom staff when fitting zoom (layout px). */
 const STAFF_MARGIN = 28
 /** Fade distance to the right of the fixed clef/key/meter, in layout px. */
@@ -241,6 +240,8 @@ export class StripView {
   private readonly readoutEl: HTMLDivElement
   private readonly contextWidth: number
   private readonly path: CursorPath
+  /** The cursor pill's fixed reach (U176). */
+  private readonly reach: CursorReach
   private readonly stickyEl: HTMLDivElement
   private readonly stickyInner: HTMLDivElement
   private readonly stickyStaff: HTMLDivElement
@@ -454,6 +455,9 @@ export class StripView {
     this.requestedZoom = this.scale
     this.shown = this.scale
     this.path = new CursorPath(layout.occurrences)
+    const staves = layout.staves
+    const top = staves[0]?.top ?? 0
+    this.reach = cursorReach({ top, bottom: staves[staves.length - 1]?.bottom ?? top }, layout.notes)
     this.cursorX = this.path.at(layout.occurrences[0]?.start ?? 0)
     this.firstCursorX = this.cursorX
     this.cursorKnots = buildCursorKnots(this.path, [])
@@ -480,7 +484,8 @@ export class StripView {
     this.reminderLayer.setAttribute('aria-hidden', 'true')
     this.corrLayer = div('pn-corrs')
     this.corrLayer.setAttribute('aria-hidden', 'true')
-    // Screen-space cursor, outside the scrolled content; its bar spans the staves (applyCursorBar).
+    // Screen-space cursor, outside the scrolled content; its pill spans the staves and every note
+    // (applyCursorBar).
     this.cursorEl = div('pn-cursor')
     const bar = div('pn-cursor-bar')
     this.cursorBar = bar
@@ -1703,11 +1708,6 @@ export class StripView {
   }
 
   /**
-   * The cursor bar spans the staves on screen (top staff's top to bottom staff's bottom, scaled
-   * and translated like the content) plus a margin at each end that its CSS mask fades out.
-   * Written only when the vertical translate or zoom changed it.
-   */
-  /**
    * The cursor's button sits dead center in the gap between the staves (U14 addendum, user);
    * without a gap (one staff), at the stage's middle. Only while it shows; a hidden button keeps
    * its place so its fade-out does not jump.
@@ -1723,13 +1723,16 @@ export class StripView {
     this.applied.actionTop = top
   }
 
+  /**
+   * The cursor pill on screen (U176): its fixed reach over the staves and every note of the piece,
+   * scaled and translated like the content. While Memorize hides what is ahead it only spans the
+   * staves, so its size gives away no hidden pitch. Written only when the vertical translate, zoom
+   * or Memorize changed it.
+   */
   private applyCursorBar(): void {
-    const L = this.layout
-    const first = L.staves[0]
-    const last = L.staves[L.staves.length - 1]
-    if (!first || !last) return
-    const top = r2(this.ty + (first.top - L.top) * this.shown - CURSOR_MARGIN)
-    const h = r2((last.bottom - first.top) * this.shown + 2 * CURSOR_MARGIN)
+    const span = this.memory?.on ? this.reach.base : this.reach.full
+    const top = r2(this.ty + (span.top - this.layout.top) * this.shown)
+    const h = r2((span.bottom - span.top) * this.shown)
     if (top === this.applied.barTop && h === this.applied.barH) return
     this.cursorBar.style.top = `${top}px`
     this.cursorBar.style.height = `${h}px`

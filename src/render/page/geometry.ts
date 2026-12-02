@@ -4,8 +4,10 @@
  * splits across systems. DOM-free; the view (`PageView`) does the drawing.
  */
 import { type Rational, toNumber } from '../../core/music/rational'
-import type { OccurrenceGeometry, PreparedLayout, SystemGeometry } from '../types'
+import type { NoteGeometry, OccurrenceGeometry, PreparedLayout, SystemGeometry } from '../types'
 import { CursorPath } from '../strip/cursorPath'
+import type { Span } from '../shared/cursorAction'
+import { cursorReach, type CursorReach } from '../shared/cursorReach'
 import type { LoopRange } from '../strip/loop'
 import { occAtPosition, occAtX } from '../strip/scroll'
 import {
@@ -19,12 +21,6 @@ import {
 
 /** Side gutter of the page (screen px) at least, each side. */
 export const PAGE_GUTTER = 16
-
-/**
- * How far the page cursor bar reaches past the outer staff lines of its system (screen px,
- * DECISIONS U73): enough to cover a notehead sitting on the outer line, no more.
- */
-export const PAGE_CURSOR_MARGIN = 16
 
 /**
  * The page width to prepare for a stage `stageWidth` CSS px wide at `zoom`: the stage minus
@@ -47,6 +43,9 @@ export class PageGeometry {
   readonly systemOfOcc: Int32Array
   /** One cursor path per system: knots are that system's onsets (R12 within a line). */
   private readonly paths: CursorPath[]
+  /** Each system's fixed cursor reach (U176), built when the cursor first comes to it. */
+  private readonly reaches: (CursorReach | undefined)[] = []
+  private notesBySystem: NoteGeometry[][] | null = null
 
   constructor(private readonly layout: PreparedLayout) {
     this.systems = layout.systems?.length ? layout.systems : [singleSystem(layout)]
@@ -91,19 +90,38 @@ export class PageGeometry {
   }
 
   /**
-   * The cursor bar's reach above and below a system's staves at `scale` (screen px, U73):
-   * `PAGE_CURSOR_MARGIN`, less toward a neighboring system whose staves are close (at most a
-   * third of the gap between the two systems' staves), so the bar never enters another system.
+   * The cursor pill's span on a system (page y, U176), the same wherever the cursor is in it: its
+   * staves and every note (`CursorReach`), or the staves alone (`notes: false`). It never passes
+   * the middle of the gap to a neighboring system's content, so it never enters another system,
+   * and always covers its own staves.
    */
-  cursorMargins(system: number, scale: number): { top: number; bottom: number } {
-    const span = this.staffSpan(system)
-    const cap = (gap: number): number => Math.max(0, Math.min(PAGE_CURSOR_MARGIN, (gap * scale) / 3))
-    const prev = system > 0 && system < this.systems.length ? this.staffSpan(system - 1) : null
-    const next = system >= 0 && system < this.systems.length - 1 ? this.staffSpan(system + 1) : null
+  cursorSpan(system: number, notes = true): Span {
+    const sys = this.systems[system]
+    const staves = this.staffSpan(system)
+    if (!sys) return staves
+    const reach = this.reachOf(system)
+    const s = notes ? reach.full : reach.base
+    const prev = this.systems[system - 1]
+    const next = this.systems[system + 1]
+    const lo = prev ? (prev.y1 + sys.y0) / 2 : -Infinity
+    const hi = next ? (sys.y1 + next.y0) / 2 : Infinity
     return {
-      top: prev ? cap(span.top - prev.bottom) : PAGE_CURSOR_MARGIN,
-      bottom: next ? cap(next.top - span.bottom) : PAGE_CURSOR_MARGIN,
+      top: Math.min(staves.top, Math.max(lo, s.top)),
+      bottom: Math.max(staves.bottom, Math.min(hi, s.bottom)),
     }
+  }
+
+  private reachOf(system: number): CursorReach {
+    let reach = this.reaches[system]
+    if (reach) return reach
+    if (!this.notesBySystem) {
+      const by: NoteGeometry[][] = this.systems.map(() => [])
+      for (const n of this.layout.notes) if (n) by[this.systemOfOcc[n.occ] ?? 0]?.push(n)
+      this.notesBySystem = by
+    }
+    reach = cursorReach(this.staffSpan(system), this.notesBySystem[system] ?? [])
+    this.reaches[system] = reach
+    return reach
   }
 
   /** The system whose extent contains page y `y`, or the nearest one. */
