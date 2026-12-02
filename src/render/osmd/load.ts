@@ -1,3 +1,4 @@
+import { retainGlissandoStyles } from './glissando'
 import type { OsmdModule } from './osmd-types'
 
 let pending: Promise<OsmdModule> | undefined
@@ -8,10 +9,19 @@ let pending: Promise<OsmdModule> | undefined
  */
 export function loadOsmd(): Promise<OsmdModule> {
   pending ??= import('opensheetmusicdisplay').then((mod: unknown) => {
-    const m = mod as Partial<OsmdModule> & { default?: Partial<OsmdModule> }
+    type Api = Partial<OsmdModule> & Pick<typeof import('opensheetmusicdisplay'), 'SlurReader'>
+    const m = mod as Api & { default?: Api }
     const api = m.OpenSheetMusicDisplay ? m : m.default
-    if (!api?.OpenSheetMusicDisplay || !api.Label || !api.GraphicalLabel || !api.TextAlignmentEnum || !api.FontStyles)
+    if (
+      !api?.OpenSheetMusicDisplay ||
+      !api.Label ||
+      !api.GraphicalLabel ||
+      !api.TextAlignmentEnum ||
+      !api.FontStyles ||
+      !api.SlurReader
+    )
       throw new Error('OpenSheetMusicDisplay engraving exports not found')
+    retainGlissandoStyles(api.SlurReader)
     return {
       OpenSheetMusicDisplay: api.OpenSheetMusicDisplay,
       Label: api.Label,

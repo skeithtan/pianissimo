@@ -89,6 +89,9 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   labels still need a callout, spacing widens for both staves together (factor from measured
   demand, clamped 1.15–2) and re-engraves, max 3 engravings. `'hints'` (Labels Off) engraves once
   at `HINTS_SPACING` 1.0 and lays labels out for one group at a time (below).
+- Strip and page views keep the number on each printed tuplet, including consecutive groups.
+  Glissandos use a wavy line by default, slides use a straight line, and an explicit wavy or
+  solid line in the MusicXML takes precedence.
 - **Extraction** (`osmd/extract.ts`): OSMD graphical model → per-notehead `GraphicNote`
   (occ = measure index, staff, voice, onset fraction, sounding MIDI = `halfTone + 12`, grace,
   notehead bbox, staff-entry x); measure x ranges + onset anchors; staff lines; ottava brackets

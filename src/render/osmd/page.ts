@@ -1,3 +1,4 @@
+import { drawWavyGlissandos } from './glissando'
 import { loadEngravingScore } from './loadScore'
 /**
  * Page-mode preparation (portrait; DECISIONS "Portrait page mode"). The same pipeline as the
@@ -183,6 +184,7 @@ export async function preparePage(
       await pause()
       const tr = now()
       osmd.render()
+      drawWavyGlissandos(osmd)
       engraveMs += now() - tr
       check()
 

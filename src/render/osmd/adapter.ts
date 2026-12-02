@@ -1,3 +1,4 @@
+import { drawWavyGlissandos } from './glissando'
 import { SCORE_SERIF } from './scoreFonts'
 import { loadEngravingScore } from './loadScore'
 import { msg } from '../../i18n/messages'
@@ -74,8 +75,9 @@ export const OSMD_VERSION = '2.2.1'
  * pn-11: local ink bounds for the timing cue (U114).
  * pn-12: opening clef, key and meter tagged for the strip's pinned layer (U125).
  * pn-13: authored fingerings follow their source notes in strip and page views.
+ * pn-14: repeated tuplet numbers and wavy glissandos follow the score.
  */
-export const ADAPTER_VERSION = 'pn-13'
+export const ADAPTER_VERSION = 'pn-14'
 export const RENDERER_NAME = 'osmd'
 export const RENDERER_VERSION = `${OSMD_VERSION}+${ADAPTER_VERSION}`
 
@@ -215,6 +217,7 @@ export class OsmdRenderer implements RendererAdapter {
         await pause()
         const tr = now()
         osmd.render()
+        drawWavyGlissandos(osmd)
         engraveMs += now() - tr
         check()
 
@@ -392,6 +395,8 @@ let engravings = 0
 export function createOsmd(mod: OsmdModule, container: HTMLElement, options: Record<string, unknown>): OsmdInstance {
   const osmd = new mod.OpenSheetMusicDisplay(container, options)
   osmd.EngravingRules.VexFlowTextFontFamily = SCORE_SERIF
+  // Keep the number on every tuplet unless the score explicitly hides it.
+  osmd.EngravingRules.TupletNumberLimitConsecutiveRepetitions = false
   engravings++
   return osmd
 }

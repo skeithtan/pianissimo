@@ -151,6 +151,42 @@ test.describe('renderer layout gates', () => {
   })
 })
 
+test('printed tuplet numbers and glissando lines survive engraving', async ({ page }) => {
+  await openHarness(page)
+  const marks = await page.evaluate(async () => {
+    function triplet(element: 'glissando' | 'slide', lineType: string, showNumber = 'actual'): string {
+      const style = lineType ? ` line-type="${lineType}"` : ''
+      const notations = [
+        `<tuplet type="start" bracket="no" show-number="${showNumber}"/><${element} type="start"${style}/>`,
+        `<${element} type="stop"/>`,
+        '<tuplet type="stop"/>',
+      ]
+      return ['C', 'G', 'E']
+        .map(
+          (step, i) => `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration>
+            <voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes>
+            <normal-notes>2</normal-notes></time-modification><beam number="1">${['begin', 'continue', 'end'][i]}</beam>
+            <notations>${notations[i]}</notations></note>`,
+        )
+        .join('')
+    }
+    const xml = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+      <part id="P1"><measure number="1"><attributes><divisions>3</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
+      <clef><sign>G</sign><line>2</line></clef></attributes>${triplet('glissando', 'wavy')}${triplet('glissando', 'solid')}
+      ${triplet('glissando', '')}${triplet('slide', '', 'none')}</measure></part></score-partwise>`
+    await window.harness.prepareXml('engraved tuplets and glissandos', xml, 3, { room: 'hints' })
+    const segment = window.harness.layout()!.segments[0]!
+    const svg = new DOMParser().parseFromString(segment.svg, 'image/svg+xml')
+    return {
+      // On this single staff the ungrouped measure paths are staff lines and numeral glyphs.
+      digits: svg.querySelectorAll('.vf-measure > path[d*="C"]').length,
+      wavy: Array.from(svg.querySelectorAll('.vf-glissando path'), (path) => path.getAttribute('d')?.includes('Q')),
+    }
+  })
+  expect(marks.digits).toBe(3)
+  expect(marks.wavy).toEqual([true, false, true, false])
+})
+
 test('fingerings keep their printed heights and sides, clear of notes and each other', async ({ page }) => {
   await openHarness(page)
   const result = await page.evaluate(async () => {
