@@ -9,10 +9,17 @@ let pending: Promise<OsmdModule> | undefined
 export function loadOsmd(): Promise<OsmdModule> {
   pending ??= import('opensheetmusicdisplay').then((mod: unknown) => {
     const m = mod as Partial<OsmdModule> & { default?: Partial<OsmdModule> }
-    const ctor = m.OpenSheetMusicDisplay ?? m.default?.OpenSheetMusicDisplay
-    if (!ctor) throw new Error('OpenSheetMusicDisplay export not found')
-    const calculator = m.MusicSheetCalculator ?? m.default?.MusicSheetCalculator
-    return { OpenSheetMusicDisplay: ctor, ...(calculator ? { MusicSheetCalculator: calculator } : {}) }
+    const api = m.OpenSheetMusicDisplay ? m : m.default
+    if (!api?.OpenSheetMusicDisplay || !api.Label || !api.GraphicalLabel || !api.TextAlignmentEnum || !api.FontStyles)
+      throw new Error('OpenSheetMusicDisplay engraving exports not found')
+    return {
+      OpenSheetMusicDisplay: api.OpenSheetMusicDisplay,
+      Label: api.Label,
+      GraphicalLabel: api.GraphicalLabel,
+      TextAlignmentEnum: api.TextAlignmentEnum,
+      FontStyles: api.FontStyles,
+      ...(api.MusicSheetCalculator ? { MusicSheetCalculator: api.MusicSheetCalculator } : {}),
+    }
   })
   pending.catch(() => {
     pending = undefined

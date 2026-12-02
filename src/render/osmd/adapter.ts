@@ -1,3 +1,5 @@
+import { SCORE_SERIF } from './scoreFonts'
+import { loadEngravingScore } from './loadScore'
 import { msg } from '../../i18n/messages'
 /**
  * OSMD 2.2.1 renderer adapter (spec "MusicXML engraving" row, "Execution and rendering
@@ -71,8 +73,9 @@ export const OSMD_VERSION = '2.2.1'
  * pn-10: portrait note-name spacing reserves room before stacking labels (U65).
  * pn-11: local ink bounds for the timing cue (U114).
  * pn-12: opening clef, key and meter tagged for the strip's pinned layer (U125).
+ * pn-13: authored fingerings follow their source notes in strip and page views.
  */
-export const ADAPTER_VERSION = 'pn-12'
+export const ADAPTER_VERSION = 'pn-13'
 export const RENDERER_NAME = 'osmd'
 export const RENDERER_VERSION = `${OSMD_VERSION}+${ADAPTER_VERSION}`
 
@@ -91,6 +94,7 @@ const MAX_SHEET_WIDTH = 50_000_000
 export const CALLOUT_TOLERANCE = 0.005
 
 export const OSMD_OPTIONS = {
+  defaultFontFamily: SCORE_SERIF,
   autoResize: false,
   backend: 'svg',
   renderSingleHorizontalStaffline: true,
@@ -194,7 +198,7 @@ export class OsmdRenderer implements RendererAdapter {
     try {
       progress('engraving', 0)
       const te = now()
-      await osmd.load(input.renderXml)
+      await loadEngravingScore(osmd, input.renderXml, mod)
       check()
       let engraveMs = now() - te
       let extractMs = 0
@@ -387,6 +391,7 @@ let engravings = 0
 /** A new OSMD instance for one engraving; give it back with `discardOsmd`. */
 export function createOsmd(mod: OsmdModule, container: HTMLElement, options: Record<string, unknown>): OsmdInstance {
   const osmd = new mod.OpenSheetMusicDisplay(container, options)
+  osmd.EngravingRules.VexFlowTextFontFamily = SCORE_SERIF
   engravings++
   return osmd
 }

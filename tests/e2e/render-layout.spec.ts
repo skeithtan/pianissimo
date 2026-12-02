@@ -150,3 +150,77 @@ test.describe('renderer layout gates', () => {
     })
   })
 })
+
+test('fingerings keep their printed heights and sides, clear of notes and each other', async ({ page }) => {
+  await openHarness(page)
+  const result = await page.evaluate(async () => {
+    const note = (step: string, marks: string, chord = '', type = 'quarter') =>
+      `<note>${chord}<pitch><step>${step}</step><octave>4</octave></pitch><duration>${type === 'half' ? 2 : 1}</duration><voice>1</voice><type>${type}</type><notations><technical>${marks}</technical></notations></note>`
+    const xml = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      <direction><direction-type><words font-family="TimesNewRomanPSMT">dolce</words></direction-type></direction>
+      ${note('C', '<fingering placement="below" default-y="-68" relative-y="-3" font-family="Times New Roman">1</fingering>')}
+      ${note('G', '<fingering placement="above" default-y="16">5</fingering>', '<chord/>')}
+      ${note('D', '<fingering placement="below">2</fingering>')}
+      ${note('E', '<fingering>3</fingering>')}
+      ${note('F', '<fingering placement="below" default-y="-50">2</fingering>')}
+      </measure><measure number="2">
+      ${note('C', '<fingering placement="below">1</fingering>', '', 'half')}
+      ${note('E', '<fingering placement="below">3</fingering>', '<chord/>', 'half')}
+      ${note('G', '<fingering placement="below">5</fingering>', '<chord/>', 'half')}
+      ${note('A', '<fingering placement="above" default-y="30">1</fingering><fingering placement="above" default-y="33">2</fingering>', '', 'half')}
+      </measure></part></score-partwise>`
+    const summary = await window.harness.prepareXml('printed fingerings', xml, 3, { room: 'hints' })
+    const layout = window.harness.layout()!
+    const staffTop = layout.staves[0]!.top
+    const words = layout.segments.flatMap((segment) => [
+      ...new DOMParser().parseFromString(segment.svg, 'image/svg+xml').querySelectorAll('text'),
+    ])
+    const marks = new Map<string, { value: string; x: number; y: number }>()
+    for (const text of words) {
+      const value = text.textContent ?? ''
+      if (!/^[1-5]$/.test(value)) continue
+      const x = Number(text.getAttribute('x'))
+      const y = Number(text.getAttribute('y')) - staffTop
+      marks.set(`${value} ${x} ${y}`, { value, x, y })
+    }
+    // One column per note (or chord), left to right.
+    const columns: { value: string; x: number; y: number }[][] = []
+    for (const mark of [...marks.values()].sort((a, b) => a.x - b.x)) {
+      const last = columns.at(-1)
+      if (last && mark.x - last[0]!.x < 2) last.push(mark)
+      else columns.push([mark])
+    }
+    return {
+      columns: columns.map((column) => Object.fromEntries(column.map((mark) => [mark.value, mark.y]))),
+      mapped: summary.report.mapped,
+      fonts: words.map((el) => el.getAttribute('font-family')),
+      expression: words.find((el) => el.textContent === 'dolce')?.getAttribute('font-family'),
+    }
+  })
+  expect(result.mapped).toBe(9)
+  expect(result.expression).toContain('Palatino')
+  expect(result.fonts.every((font) => !/times/i.test(font ?? ''))).toBe(true)
+  const [chord, below, auto, onHead, stack, close] = result.columns
+  expect(result.columns.map((column) => Object.keys(column).sort().join(''))).toEqual([
+    '15',
+    '2',
+    '3',
+    '2',
+    '135',
+    '12',
+  ])
+  // Printed heights where they are clear; the printed side otherwise.
+  expect(chord!['1']).toBeCloseTo(71, 1)
+  expect(chord!['5']).toBeCloseTo(-16, 1)
+  expect(below!['2']).toBeGreaterThan(40)
+  expect(auto!['3']).toBeLessThan(0)
+  // Printed on the notehead: moved below it.
+  expect(onHead!['2']).toBeGreaterThan(52)
+  // A chord's fingers stack like its notes: the highest note's finger nearest the staff below.
+  expect(stack!['5']).toBeGreaterThan(40)
+  expect(stack!['3']).toBeGreaterThan(stack!['5']! + 10)
+  expect(stack!['1']).toBeGreaterThan(stack!['3']! + 10)
+  // Printed 0.3 staff spaces apart: the second is moved above the first instead of overprinting it.
+  expect(close!['1']).toBeCloseTo(-30, 1)
+  expect(close!['2']).toBeLessThan(close!['1']! - 10)
+})

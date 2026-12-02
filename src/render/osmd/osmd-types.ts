@@ -113,7 +113,12 @@ export interface OsmdCalculatorStatics {
   stafflineNoteCalculator?: unknown
 }
 
-export interface OsmdModule {
+type LabelExports = Pick<
+  typeof import('opensheetmusicdisplay'),
+  'Label' | 'GraphicalLabel' | 'TextAlignmentEnum' | 'FontStyles'
+>
+
+export interface OsmdModule extends LabelExports {
   readonly OpenSheetMusicDisplay: new (host: HTMLElement, options: Record<string, unknown>) => OsmdInstance
   readonly MusicSheetCalculator?: OsmdCalculatorStatics
 }

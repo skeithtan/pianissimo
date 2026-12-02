@@ -1,3 +1,4 @@
+import { substituteScoreFonts } from './scoreFonts'
 import { msg } from '../../i18n/messages'
 /**
  * Reads geometry out of one OSMD engraving: graphical notes (for mapping), measure and staff
@@ -78,6 +79,7 @@ function bbox(el: Element): Box {
 export function extract(osmd: OsmdInstance, host: HTMLElement, occurrenceCount: number): Extraction {
   const svg = host.querySelector('svg')
   if (!svg) throw new Error(msg('OSMD produced no SVG'))
+  substituteScoreFonts(svg)
   const sheet = osmd.GraphicSheet
   const systems = sheet.MusicPages.flatMap((p) => p.MusicSystems)
   const system = systems[0]
@@ -146,6 +148,7 @@ export interface PageExtraction extends Extraction {
 export function extractPage(osmd: OsmdInstance, host: HTMLElement, occurrenceCount: number): PageExtraction {
   const svg = host.querySelector('svg')
   if (!svg) throw new Error(msg('OSMD produced no SVG'))
+  substituteScoreFonts(svg)
   const sheet = osmd.GraphicSheet
   const systems = sheet.MusicPages.flatMap((p) => p.MusicSystems)
   if (!systems[0]) throw new Error(msg('OSMD produced no music system'))

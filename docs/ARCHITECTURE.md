@@ -317,8 +317,10 @@ record's tolerance for strict records.
 `OsmdRenderer.prepare(RenderInput, {labels: {maxChars, room}})` → `PreparedLayout` (plain JSON,
 cacheable via `LayoutCache` / `prepareLayout`; `storeLayoutCache` adapts the IndexedDB store).
 Pipeline: dynamic `import('opensheetmusicdisplay')` → one-system engraving
-(`SheetMaximumWidth` lifted) → extraction (graphic notes, measure anchors, staves, ottava
-brackets, glyph groups, obstacle boxes) → `mapNotes` (occ, staff, voice, onset, midi, grace;
+(`SheetMaximumWidth` lifted; `osmd/loadScore.ts` places printed fingerings, DECISIONS R19;
+`osmd/scoreFonts.ts` maps Times to the Palatino score font) → extraction (graphic notes, measure
+anchors, staves, ottava brackets, glyph groups, obstacle boxes) → `mapNotes` (occ, staff, voice,
+onset, midi, grace;
 relaxed passes reported) → `layoutLabels` (worst-case box beside every notehead: right / left /
 stagger / stack / callout; widen both staves and re-engrave when > 0.5 % need callouts, at most
 3 engravings; label room `'hints'` for Labels Off: spacing 1.0, one engraving, labels clear of

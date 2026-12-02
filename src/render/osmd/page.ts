@@ -1,3 +1,4 @@
+import { loadEngravingScore } from './loadScore'
 /**
  * Page-mode preparation (portrait; DECISIONS "Portrait page mode"). The same pipeline as the
  * strip's `OsmdRenderer.prepare`, for an engraving wrapped into systems of `pageWidth`:
@@ -162,7 +163,7 @@ export async function preparePage(
   try {
     progress('engraving', 0)
     const te = now()
-    await osmd.load(input.renderXml)
+    await loadEngravingScore(osmd, input.renderXml, mod)
     check()
     let engraveMs = now() - te
     let extractMs = 0
