@@ -28,6 +28,15 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   `setCursor(posWholeNotes, {smooth})`, `wrapTo(posWholeNotes)` (loop wrap: a quick 320 ms
   ease-out pan back to the loop start; past 2.5 viewports it lands 1.5 viewports short of the
   target without a transition, then pans the rest), `setTargets(notes)`, `setAccepted(notes)`,
+  `setCountIn({start, span, progress, beats, remaining}|null)` (Keep time's count-in, once per frame:
+  the cursor, at full strength, runs up to `start` along its line at the music's pace from `span`
+  whole notes before it, on the strip past the first bar over empty paper, on the page from its
+  system's left edge at most, easing in from where it was; everything but the first bar (from the
+  start to its barline or the loop's end, at least `SPOT_MIN_WIDTH`) fades toward the paper under
+  the cursor (`CountInSpot`); the loop's handles and ✕ hide (`pn-counting`); dots in a bubble in
+  the cue row fly in from the middle of the score, already moving as they fade in, and count the
+  clicks left, tail and last dot over the first note, one going per click; `shared/countIn.ts`;
+  null ends it, restores the cursor `setCursor` last asked for and lifts the dimming),
   `setTimingCue('rushing'|'dragging'|null, enabled)`
   (a gradient pill fixed just above the active staff that follows the playhead horizontally,
   with left chevrons on slate blue or right chevrons on copper and a matching playhead tint;

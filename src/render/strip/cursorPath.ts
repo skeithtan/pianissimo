@@ -68,6 +68,16 @@ export class CursorPath {
     return this.p.length
   }
 
+  /** The first onset's position (whole notes). */
+  get firstPosition(): number {
+    return this.p[0]!
+  }
+
+  /** The pace at the first onset (px per whole note). */
+  get firstSlope(): number {
+    return this.slope[0]!
+  }
+
   /** Exact x: linear between onset knots, constant beyond the first and last. */
   at(pos: number): number {
     const p = this.p

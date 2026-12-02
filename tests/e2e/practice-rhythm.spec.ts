@@ -1,6 +1,6 @@
 /**
  * Keep time (DECISIONS P13, U141) in the real app: the mode's menu rows, the count-in
- * over the stage, then a strict transport that never waits. The fake Web MIDI presses each group
+ * (its status and its dots on the score), then a strict transport that never waits. The fake Web MIDI presses each group
  * at its scheduled time (Two Hands is quarter = 60, so at 100% a beat is exactly one second and
  * bar 1 holds C4+C3, D4, E4, F4 on beats 1 to 4), measured from the moment the count-in goes.
  */
@@ -143,7 +143,7 @@ test.describe('Keep time', () => {
     await expect(page.getByTestId('attempt-result')).toHaveCount(0)
   })
 
-  test('shortens the count-in at half speed to two clicks in four seconds', async ({ page }) => {
+  test('counts in at half speed in eighths, a second apart, with a dot per click over the start', async ({ page }) => {
     await chooseMode(page, 'Keep time')
     const speed = page.getByRole('button', { name: /Open speed options/ })
     await speed.click()
@@ -154,9 +154,14 @@ test.describe('Keep time', () => {
 
     await page.getByRole('button', { name: 'Start', exact: true }).click()
     const countIn = page.getByTestId('count-in')
-    await expect(countIn).toHaveText('2')
-    await expect(countIn).toHaveText('1', { timeout: 2500 })
-    await expect(countIn).toHaveCount(0, { timeout: 2500 })
+    const dots = page.getByTestId('count-in-dots').locator('.pn-count-in-dot:not([data-done])')
+    await expect(countIn).toHaveText('3')
+    await expect(dots).toHaveCount(3)
+    await expect(countIn).toHaveText('2', { timeout: 1500 })
+    await expect(dots).toHaveCount(2)
+    await expect(countIn).toHaveText('1', { timeout: 1500 })
+    await expect(countIn).toHaveCount(0, { timeout: 1500 })
+    await expect(page.getByTestId('count-in-dots')).toBeHidden()
     await expect(speed).toHaveAccessibleName(/Speed 50%/)
     await page.getByRole('button', { name: 'Pause', exact: true }).click()
   })

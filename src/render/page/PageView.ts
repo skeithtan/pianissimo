@@ -63,6 +63,16 @@ import type { StripOptions, StripStats, LoopSelectMode } from '../strip/StripVie
 import { ACTION_RADIUS, staffGap } from '../shared/cursorAction'
 import { TimingCue } from '../shared/timingCue'
 import {
+  CountInDots,
+  CountInSpot,
+  SPOT_MIN_WIDTH,
+  SPOT_PAD,
+  enterRunUp,
+  firstBarX,
+  runUp,
+  type CountInShown,
+} from '../shared/countIn'
+import {
   collectPieces,
   lineOf,
   startRespace,
@@ -174,6 +184,9 @@ export class PageView {
   private readonly overlay: HTMLDivElement
   private readonly cursorEl: HTMLDivElement
   private readonly timingCue: TimingCue
+  private readonly countDots: CountInDots
+  /** Keep time's spotlight: in the overlay under the cursor, so it rides the sheet. */
+  private readonly countSpot: CountInSpot
   private readonly cursorBtn: HTMLButtonElement
   private readonly cursorGrip: HTMLDivElement
   private readonly readoutEl: HTMLDivElement
@@ -200,6 +213,10 @@ export class PageView {
   private cursor: { system: number; x: number }
   private followPos: number | null = null
   private following = false
+  /** Keep time's count-in (`setCountIn`, see the strip's): the run-up is drawn instead. */
+  private countIn: { startX: number; after: number; from: number; t0: number } | null = null
+  /** The first bar the spotlight leaves lit: its system and layout x. */
+  private spotBar: { system: number; x0: number; x1: number } | null = null
   private cursorAction = false
   /** The page should bring the current system to its resting place in the next frame. */
   private followRequest: 'smooth' | 'instant' | 'rewind' | null = 'instant'
@@ -409,6 +426,7 @@ export class PageView {
     this.clearBtn = this.button('pn-loop-ctl pn-loop-clear', icon.clear, '')
     for (const el of [this.startHandle, this.endHandle, this.clearBtn]) el.style.display = 'none'
     this.overlay.append(this.cursorEl, this.startHandle, this.endHandle, this.clearBtn)
+    this.countSpot = new CountInSpot(this.overlay, this.cursorEl)
 
     this.sheet.append(this.content, this.overlay)
     this.scroller.append(this.sheet)
@@ -420,6 +438,7 @@ export class PageView {
     }
     this.cleanup.push(bindScoreLanguage(this.root, opts))
     this.timingCue = new TimingCue(host, this.root, bar)
+    this.countDots = new CountInDots(this.timingCue.layer)
 
     this.store = new PageSegmentStore(
       layout,
@@ -476,6 +495,10 @@ export class PageView {
     this.followPos = instant ? position : null
     if (this.cursorDrag?.moved) {
       this.cursorDrag.restore = position
+      return
+    }
+    if (this.countIn) {
+      this.countIn.after = position
       return
     }
     // Repeated samples at a stopped position must leave its rewind animation running.
@@ -593,6 +616,54 @@ export class PageView {
     const wasActive = this.timingCue.active
     if (!this.timingCue.set(direction, enabled)) return
     if (enabled !== wasActive) this.followRequest ??= 'smooth'
+    this.schedule()
+  }
+
+  /**
+   * Keep time's count-in (see `StripView.setCountIn`). On the page the run-up stays on the first
+   * note's system: through the bars before it there, or from the system's left edge.
+   */
+  setCountIn(c: CountInShown | null): void {
+    const dots = this.countDots.set(c)
+    const cur = this.countIn
+    if (!c) {
+      if (cur) {
+        this.countIn = null
+        this.root.classList.remove('pn-counting')
+        this.cursorPos = cur.after
+        this.cursor = this.geo.cursorAt(cur.after)
+        this.followPos = cur.after
+        this.instant = true
+      }
+      const spot = this.countSpot.set(false)
+      if (cur || dots || spot) this.schedule()
+      return
+    }
+    const system = this.geo.systemAt(c.start)
+    const path = this.geo.path(system)
+    const first = this.geo.systems[system]?.occStart ?? 0
+    const runX = runUp(path, c, this.layout.occurrences[first]?.x0 ?? 0)
+    const now = performance.now()
+    // From where the cursor was on the same system; another system's cursor jumps with the scroll.
+    const from = cur ? cur.from : this.reducedMotion || this.cursor.system !== system ? NaN : this.cursor.x
+    const t0 = cur ? cur.t0 : now
+    this.countIn = { startX: path.smoothAt(c.start), after: cur?.after ?? c.start, from, t0 }
+    if (!cur) {
+      // The loop's handles and ✕ step aside: nothing covers the cursor or the first bar.
+      this.root.classList.add('pn-counting')
+      const occs = this.layout.occurrences
+      const end = this.loop ? passagePositions(occs, this.loop).end : null
+      this.spotBar = { system, ...firstBarX(occs, c.start, end) }
+      this.countSpot.set(true)
+    }
+    this.followPos = c.start - c.span * (1 - Math.min(1, Math.max(0, c.progress)))
+    if (!this.following) {
+      this.following = true
+      this.root.classList.add('pn-follow')
+    }
+    this.cursorPos = c.start
+    this.cursor = { system, x: enterRunUp(from, runX, now - t0) }
+    this.instant = true
     this.schedule()
   }
 
@@ -1325,13 +1396,25 @@ export class PageView {
       this.applied.cursorH = h
     }
     // Placed while hidden too (with the row reserved), so the next cue appears in place.
-    if (this.timingCue.active || this.timingCue.visible) {
+    if (this.timingCue.active || this.timingCue.visible || this.countIn) {
       const frame = this.screenFrame()
       const sys = this.geo.systems[this.cursor.system]
       const prev = this.geo.systems[this.cursor.system - 1]
       const top = frame.dy + (sys?.y0 ?? L.top) * s
       const room = prev && sys ? (sys.y0 - prev.y1) * s : Infinity
       this.timingCue.place(sx - gx + frame.dx, this.hostW, top, room, this.hostH)
+      if (this.countIn)
+        this.countDots.place(frame.dx + this.countIn.startX * s, this.hostW, this.hostH, this.timingCue.rowY)
+    }
+    const spot = this.spotBar
+    if (spot) {
+      // The first bar, at least SPOT_MIN_WIDTH wide, over its system's cursor reach (sheet px).
+      const reach = this.geo.cursorSpan(spot.system, notes)
+      const x0 = gx + spot.x0 * s
+      const x1 = Math.max(gx + spot.x1 * s, x0 + SPOT_MIN_WIDTH)
+      const y0 = PAGE_PAD_TOP + (reach.top - L.top) * s
+      const y1 = PAGE_PAD_TOP + (reach.bottom - L.top) * s
+      this.countSpot.place(x0 - SPOT_PAD, y0 - SPOT_PAD, x1 + SPOT_PAD, y1 + SPOT_PAD)
     }
     this.placeActionButton(span.top, h)
   }

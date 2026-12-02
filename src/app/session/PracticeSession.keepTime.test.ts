@@ -83,6 +83,20 @@ function playAt(h: Harness, time: number, ...notes: number[]): void {
 
 const ui = (h: Harness) => h.session.ui.get()
 
+describe('Keep time: the cursor runs up to the passage start during the count-in', () => {
+  it('draws the run-up each frame, then moves on from the start with the music', async () => {
+    const h = open(melody, { range: { fromOcc: 1, toOcc: 1 } })
+    await begin(h)
+    // A bar of quarters at quarter = 60: the music would move a whole note in the count-in.
+    expect(h.strip.countIn).toEqual({ start: 1, span: 1, progress: 0, beats: 4, remaining: 4 })
+    at(h, T0 + 2000)
+    expect(h.strip.countIn).toMatchObject({ progress: 0.5, remaining: 2 })
+    at(h, RUN + 500)
+    expect(h.strip.countIn).toBeNull()
+    expect(h.strip.cursor).toBeCloseTo(1.125, 6)
+  })
+})
+
 describe('Keep time: the silent-bar stop takes early downbeats and late deliveries (U112)', () => {
   const production = { deps: { keepTimeGraceMs: GRACE } }
 
@@ -474,7 +488,7 @@ describe('Keep time: the rewind after a pass from the cursor (U126, U128)', () =
     h.frames.flush()
     expect(h.session.engine.timeline.start).toEqual(rat(5, 4))
     expect(ui(h).countIn).toBe(4)
-    expect(h.strip.cursor).toBe(1.25)
+    expect(h.strip.countIn?.start).toBe(1.25)
     const run = h.clock.now + 4000
     playAt(h, run, 69)
     playAt(h, run + 1000, 71)

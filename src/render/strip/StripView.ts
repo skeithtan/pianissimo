@@ -35,6 +35,17 @@ import { MemoryCover, type MemoryCoverWindow } from '../shared/memoryCover'
 import { ACTION_RADIUS, staffGap } from '../shared/cursorAction'
 import { TimingCue } from '../shared/timingCue'
 import {
+  CountInDots,
+  CountInSpot,
+  SPOT_FADE_MS,
+  SPOT_MIN_WIDTH,
+  SPOT_PAD,
+  enterRunUp,
+  firstBarX,
+  runUp,
+  type CountInShown,
+} from '../shared/countIn'
+import {
   collectPieces,
   standardEasing,
   startRespace,
@@ -239,6 +250,9 @@ export class StripView {
   private readonly segLayer: HTMLDivElement
   private readonly cursorEl: HTMLDivElement
   private readonly timingCue: TimingCue
+  private readonly countDots: CountInDots
+  /** Keep time's spotlight: under the cursor, over the music. */
+  private readonly countSpot: CountInSpot
   private readonly cursorBar: HTMLDivElement
   private readonly cursorBtn: HTMLButtonElement
   private readonly cursorGrip: HTMLDivElement
@@ -280,6 +294,13 @@ export class StripView {
   private followPos: number | null = null
   /** `pn-follow` on the root while following a transport (no note fill transitions). */
   private following = false
+  /**
+   * Keep time's count-in (`setCountIn`): the run-up is drawn instead of the cursor's position.
+   * `startX`: the first note's x; `after`: the position `setCursor` last asked for meanwhile.
+   */
+  private countIn: { startX: number; after: number; from: number; t0: number } | null = null
+  /** The first bar the spotlight leaves lit (layout x), kept while the dimming lifts (`until`). */
+  private spotBar: { x0: number; x1: number; until: number } | null = null
   private cursorAction = false
   /**
    * A loop wrap in progress (`wrapTo`): 'lead' places a long wrap short of its target without a
@@ -542,6 +563,7 @@ export class StripView {
     })
     // Under the stage: the music lets touches through to it, its loop controls do not.
     this.root.append(this.swipe.el, this.stage, this.stickyEl, this.cursorEl)
+    this.countSpot = new CountInSpot(this.root, this.cursorEl)
     if (opts.returnButton !== false) {
       const ret = this.button('pn-score-action pn-return', `${icon.back}<span></span>`, '')
       ret.addEventListener('click', () => this.returnToCurrent())
@@ -549,6 +571,7 @@ export class StripView {
     }
     this.cleanup.push(bindScoreLanguage(this.root, opts))
     this.timingCue = new TimingCue(host, this.root, bar)
+    this.countDots = new CountInDots(this.timingCue.layer)
     let ease = ''
     try {
       ease = getComputedStyle(this.root).getPropertyValue('--pn-ease')
@@ -606,6 +629,11 @@ export class StripView {
     if (this.cursorDrag?.moved) {
       // The gesture owns the displayed position; remember the real position for cancellation.
       this.cursorDrag.restoreX = this.path.at(position)
+      return
+    }
+    // The run-up owns the cursor until the session ends the count-in.
+    if (this.countIn) {
+      this.countIn.after = position
       return
     }
     // While following playback, highlights switch at their onsets without the 120 ms fill fade:
@@ -738,6 +766,56 @@ export class StripView {
 
   setTimingCue(direction: TimingDirection | null, enabled = direction !== null): void {
     if (this.timingCue.set(direction, enabled)) this.schedule()
+  }
+
+  /**
+   * Keep time's count-in, once per frame while it lasts (`shared/countIn.ts`): the cursor runs up
+   * to the first note along the line at the music's pace, so the music scrolls into the downbeat
+   * already moving; everything but the first bar dims under it; the dots count the clicks left.
+   * null ends it: the cursor is back at the position last asked for and the dimming lifts.
+   */
+  setCountIn(c: CountInShown | null): void {
+    const dots = this.countDots.set(c)
+    const cur = this.countIn
+    if (!c) {
+      if (cur) {
+        this.countIn = null
+        this.root.classList.remove('pn-counting')
+        this.cursorX = this.path.smoothAt(cur.after)
+        this.followPos = cur.after
+        this.instant = true
+      }
+      if (this.countSpot.set(false) && this.spotBar) this.spotBar.until = performance.now() + SPOT_FADE_MS
+      if (cur || dots) this.schedule()
+      return
+    }
+    // Before the first bar the run-up goes on over the empty paper: the music scrolls in.
+    const runX = runUp(this.path, c, -Infinity)
+    const now = performance.now()
+    const from = cur ? cur.from : this.reducedMotion ? NaN : this.cursorX
+    const t0 = cur ? cur.t0 : now
+    this.countIn = { startX: this.path.smoothAt(c.start), after: cur?.after ?? c.start, from, t0 }
+    if (!cur) {
+      // The loop's handles and ✕ step aside: nothing covers the cursor or the first bar.
+      this.root.classList.add('pn-counting')
+      const occs = this.layout.occurrences
+      const end = this.loop ? passagePositions(occs, this.loop).end : null
+      this.spotBar = { ...firstBarX(occs, c.start, end), until: Infinity }
+      this.countSpot.set(true)
+    }
+    const x = enterRunUp(from, runX, now - t0)
+    // The next transport sample continues this motion (`setCursor` follows from here).
+    this.followPos = c.start - c.span * (1 - Math.min(1, Math.max(0, c.progress)))
+    if (!this.following) {
+      this.following = true
+      this.root.classList.add('pn-follow')
+    }
+    if (x !== this.cursorX) {
+      this.cursorX = x
+      // A wrap's pan carries on to the moving target.
+      if (!this.wrap) this.instant = true
+    }
+    this.schedule()
   }
 
   /**
@@ -1647,6 +1725,19 @@ export class StripView {
     const offscreen = away && (sx < 0 || sx > this.hostW)
     this.timingCue.place(offscreen ? NaN : sx, this.hostW, this.ty)
     this.applyCursorBar()
+    if (this.countIn)
+      this.countDots.place(tx + this.countIn.startX * scale, this.hostW, this.hostH, this.timingCue.rowY)
+    const spot = this.spotBar
+    if (spot && now >= spot.until) this.spotBar = null
+    else if (spot) {
+      // The first bar on screen, at least SPOT_MIN_WIDTH wide, over the cursor pill's reach.
+      const x0 = tx + spot.x0 * scale
+      const x1 = Math.max(tx + spot.x1 * scale, x0 + SPOT_MIN_WIDTH)
+      const a = this.applied
+      this.countSpot.place(x0 - SPOT_PAD, a.barTop - SPOT_PAD, x1 + SPOT_PAD, a.barTop + a.barH + SPOT_PAD)
+      // The music moves on while the dimming lifts: the lit bar keeps up with it.
+      if (!this.countIn) this.schedule()
+    }
     this.placeActionButton()
     this.applyLoop()
     if (this.pendingReminders) this.applyReminders()

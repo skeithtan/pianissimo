@@ -3,7 +3,9 @@ import { msg, messageLanguage } from '../../i18n/messages'
 import type { TimingDirection } from '../../core/model/practice'
 
 const WIDTH = 158
-const HEIGHT = 36
+/** The cue row's height (px): other badges in the row center on it (`rowY`). */
+export const CUE_HEIGHT = 36
+const HEIGHT = CUE_HEIGHT
 const EDGE = 8
 const GAP = 8
 const RESERVED_ROW_Y = -HEIGHT - 2
@@ -15,6 +17,8 @@ const RESERVED_ROW_Y = -HEIGHT - 2
  */
 export class TimingCue {
   private readonly frame: HTMLDivElement
+  /** The screen-space layer above the music the cue sits in (the count-in shares it). */
+  readonly layer: HTMLDivElement
   private readonly bubble: HTMLDivElement
   private readonly label: HTMLSpanElement
   private readonly cursor: HTMLElement
@@ -36,6 +40,7 @@ export class TimingCue {
     this.frame.className = 'pn-score-viewport'
     const layer = doc.createElement('div')
     layer.className = 'pn-timing-layer'
+    this.layer = layer
     layer.setAttribute('role', 'status')
     this.bubble = doc.createElement('div')
     this.bubble.className = 'pn-timing-cue'
@@ -103,6 +108,11 @@ export class TimingCue {
 
   get active(): boolean {
     return this.enabled
+  }
+
+  /** The top of the cue's row as last placed (`place`), px from the layer's top. */
+  get rowY(): number {
+    return this.cueY
   }
 
   /**

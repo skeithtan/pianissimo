@@ -408,7 +408,7 @@ with USB audio can play the click through its speakers. Settings → Piano and s
 Test click and remembers a separate audio output where the browser supports selecting one.
 Use system audio when a saved output cannot be opened.
 
-The Keep time count-in uses the opening meter and selected practice tempo. Count up to one bar and fit the lead-in within five seconds. If the full bar is too long and fewer than two whole beats fit, use two subdivisions of the opening beat. Start playback and grading together on the downbeat at the selected speed.
+The Keep time count-in uses the opening meter and selected practice tempo. Count up to one bar of beats within four seconds. When a beat is longer than a second, count its subdivisions instead: at most four clicks within three seconds, so a slow speed never makes the count-in drag. Start playback and grading together on the downbeat at the selected speed.
 
 Playback is a reference performance generated from the common score model and sent to the selected sound destination. For MusicXML imports, use supported numerical tempo, dynamics, and pedal instructions when present; notation-only or missing expressive instructions require a defined interpretation. [MusicXML playback parameters](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/sound/).
 

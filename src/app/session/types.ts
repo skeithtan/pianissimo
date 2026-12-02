@@ -26,6 +26,7 @@ import type { BrowserAudioModule, MetronomeModule, OutputBackend, TimerApi } fro
 import type { LadderSettings, ResumePosition } from '../../core/storage/records'
 import type { GuideKey } from '../../render/keyboard/types'
 import type { CorrectionMark, ReminderMark } from '../../render/strip/StripView'
+import type { CountInShown } from '../../render/shared/countIn'
 import type { MetronomeScope } from './metronome'
 
 /** The subset of `StripView` the session drives (render/strip/StripView.ts). */
@@ -78,6 +79,12 @@ export interface StripSink {
    * optional deadline on the performance clock for the zoom back in.
    */
   setReview?(on: boolean, returnBy?: number): void
+  /**
+   * Keep time's count-in, once per frame while it lasts: the cursor runs up to the passage start
+   * and dots count the clicks left (`render/shared/countIn.ts`). null ends it; the session then
+   * moves the cursor with `setCursor` again.
+   */
+  setCountIn?(countIn: CountInShown | null): void
   /**
    * Memorize: only notation with an onset in [shownFrom, shownTo) is visible; the rest of the
    * score is covered by empty staves. Float whole-note performance positions. null removes the cover.

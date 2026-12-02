@@ -132,6 +132,7 @@ import {
 import { buildGuideKeys, sameGuideKeys } from './guide'
 import { correctionMarks, correctionMarksByGroup, peekedGroups, type CorrectionMark } from './corrections'
 import type { ReminderMark } from '../../render/strip/StripView'
+import type { CountInShown } from '../../render/shared/countIn'
 import { REPEATED_MISTAKE_HISTORY, repeatedMistakes } from './mistakes'
 import { pausedGroups } from './pauses'
 import { roughPassage } from './rough'
@@ -215,6 +216,8 @@ interface CountIn {
   readonly start: number
   readonly beats: number
   readonly beatMs: number
+  /** Whole notes the music would move in the count-in: the cursor's run-up (`#countInShown`). */
+  readonly span: number
   /** Clicks left to count, the number shown (`ui.countIn`). */
   remaining: number
   timer: unknown
@@ -542,6 +545,8 @@ export class PracticeSession {
   #lockState = ''
   /** The review last asked of the strip (`strip.setReview`, U97); null: not asked yet. */
   #reviewShown: boolean | null = null
+  /** The strip shows a count-in (`strip.setCountIn`): the next frame without one ends it there. */
+  #countInOnStrip = false
 
   // Frame and timers
   #frameHandle: unknown = null
@@ -736,6 +741,7 @@ export class PracticeSession {
     this.#lastVersion = -1
     this.#lockState = ''
     this.#reviewShown = null
+    this.#countInOnStrip = false
     this.#remindersState = null
     this.#lastPersistent = null
     this.#labelsDirty = true
@@ -2229,6 +2235,7 @@ export class PracticeSession {
       start: now,
       beats: plan.beats,
       beatMs: plan.beatMs,
+      span: plan.span,
       remaining: plan.beats,
       timer: null,
       // A transport moving the music later only moves this window later: earlier presses never count.
@@ -2243,11 +2250,26 @@ export class PracticeSession {
     this.#scheduleFrame()
   }
 
+  /** The count-in as the strip draws it at `now` (`StripSink.setCountIn`), or null without one. */
+  #countInShown(now: number): CountInShown | null {
+    const c = this.#countIn
+    if (!c) return null
+    const total = c.beats * c.beatMs
+    return {
+      start: toNumber(this.#engine.timeline.start),
+      span: c.span,
+      progress: total > 0 ? Math.min(1, Math.max(0, (now - c.start) / total)) : 1,
+      beats: c.beats,
+      remaining: c.remaining,
+    }
+  }
+
   /** One timer per beat: the shown number goes down, and after the last beat the attempt starts. */
   #nextCountInBeat(): void {
     const c = this.#countIn
     if (!c) return
-    if (c.remaining <= 2 && this.#reviewing()) {
+    // The review zooms back in from the first click: the cursor's run-up is in the playing frame.
+    if (this.#reviewing()) {
       this.#reviewReturnBy = c.start + c.beats * c.beatMs
       this.#scheduleFrame()
     }
@@ -4753,8 +4775,16 @@ export class PracticeSession {
 
     const labelsChanging = this.#frameLabels(now, strip, s)
 
-    // The notes follow musical time in Listen and practice, holding at an unreleased gate.
-    if ((this.#listen || this.#accomp) && strip) strip.setCursor(this.#cursorPosition(), { smooth: false })
+    // The notes follow musical time in Listen and practice, holding at an unreleased gate. During
+    // Keep time's count-in the cursor runs up to the start instead.
+    if ((this.#listen || this.#accomp) && strip) {
+      const countIn = strip.setCountIn ? this.#countInShown(now) : null
+      if (countIn || this.#countInOnStrip) {
+        strip.setCountIn?.(countIn)
+        this.#countInOnStrip = countIn !== null
+      }
+      if (!countIn) strip.setCursor(this.#cursorPosition(), { smooth: false })
+    }
 
     this.#applyDueNotes(now)
     // The keyboard guide follows the group, the held keys and what playback sounds (U15).
@@ -4775,6 +4805,7 @@ export class PracticeSession {
       labelsChanging ||
       this.#labels.fading ||
       this.#emitQueue.length > 0 ||
+      this.#countIn !== null ||
       (this.#accomp?.state === 'playing' && this.#accomp.holdingGate === null)
     if (more) this.#scheduleFrame()
     this.#tryPrepared(now)
@@ -5425,9 +5456,10 @@ export class PracticeSession {
 
   /**
    * The strip reviews the passage while a completed pass's result shows (U97): it zooms out to the
-   * whole loop when the result appears. It zooms back in at count 2 in Keep time (U103), on the
-   * first correct note in waiting practice (U101), or when the result is dismissed. Called from
-   * the frame, never from the input path; the strip animates in its own frames.
+   * whole loop when the result appears. It zooms back in on the count-in's first click in Keep
+   * time (U103), on the first correct note in waiting practice (U101), or when the result is
+   * dismissed. Called from the frame, never from the input path; the strip animates in its own
+   * frames.
    */
   #syncReview(): void {
     const strip = this.#strip

@@ -339,14 +339,14 @@ test.describe('the review after a completed pass (U97)', () => {
       { notes: [67, 71, 74, 43], atMs: 4000 },
     ])
     await expect(page.getByTestId('attempt-result')).toContainText('4 missed', { timeout: 20_000 })
-    await expect(countIn).toHaveAttribute('aria-label', 'Count-in: 3')
     await expect(strip).toHaveClass(/pn-review/)
     await expect(corrections).not.toHaveCount(0)
-    expect(await stripScale(page)).toBeLessThan(before)
+    await expect.poll(() => stripScale(page)).toBeLessThan(before)
 
-    await expect(countIn).toHaveAttribute('aria-label', 'Count-in: 2')
+    // The next count-in zooms back in on its first click (U179), so the cursor's run-up is seen.
+    await expect(countIn).toHaveAttribute('aria-label', 'Count-in: 4')
     await expect(strip).not.toHaveClass(/pn-review/)
-    await expect(countIn).toHaveAttribute('aria-label', 'Count-in: 1')
+    await expect(countIn).toHaveAttribute('aria-label', 'Count-in: 2')
     expect(await stripScale(page)).toBeCloseTo(before, 4)
     await expect(countIn).toHaveCount(0)
     await expect(page.locator('[data-activity]')).toHaveAttribute('data-phase', 'running')

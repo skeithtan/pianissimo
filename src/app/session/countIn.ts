@@ -1,5 +1,6 @@
 /**
- * The Keep time count-in: a bar of clicks, shortened at slow speeds. The session schedules it.
+ * The Keep time count-in: a bar of beats, or at slow speeds a short run of subdivisions. The
+ * session schedules it.
  */
 import type { MeterEvent, ScoreModel } from '../../core/model/score'
 import { type Rational, cmp, rat, toNumber } from '../../core/music/rational'
@@ -10,11 +11,19 @@ export interface CountInPlan {
   readonly beats: number
   /** Real milliseconds per click at the speed multiplier. */
   readonly beatMs: number
+  /** Whole notes the music would move during the count-in at its pace (the cursor's run-up). */
+  readonly span: number
 }
 
 /** Beats when the score has no meter at the start position. */
 export const COUNT_IN_DEFAULT_BEATS = 4
-const MAX_COUNT_IN_MS = 5000
+/** A count-in of beats lasts at most this long. */
+const MAX_COUNT_IN_MS = 4000
+/** Clicks further apart than this drag: a slower beat is counted in subdivisions. */
+const MAX_CLICK_MS = 1000
+/** A count-in of subdivisions has at most this many clicks, over at most this long. */
+const SLOW_CLICKS = 4
+const SLOW_COUNT_IN_MS = 3000
 
 function meterAt(meters: readonly MeterEvent[], pos: Rational): MeterEvent | undefined {
   let found: MeterEvent | undefined
@@ -26,9 +35,10 @@ function meterAt(meters: readonly MeterEvent[], pos: Rational): MeterEvent | und
 }
 
 /**
- * Use the opening meter and practice tempo. Trim a bar to the whole beats that fit in five
- * seconds. If fewer than two beats fit and the full bar is too long, use two subdivisions so
- * there is still a pulse leading into the downbeat.
+ * Use the opening meter and practice tempo. A beat of at most a second: the bar's beats that fit
+ * in four seconds. A slower beat: its subdivisions (halved again until a click is at most a
+ * second), the last four at most and within three seconds, so a slow speed never means a long,
+ * dragging count-in.
  */
 export function countInPlan(model: ScoreModel, tempo: TempoMapData, start: Rational, multiplier: number): CountInPlan {
   const meter = meterAt(model.meters, start)
@@ -45,10 +55,17 @@ export function countInPlan(model: ScoreModel, tempo: TempoMapData, start: Ratio
   const quarterBpm = segmentAt(tempo, start).quarterBpm
   // Convert the beat's length in whole notes using the tempo map's formula.
   const beatMs = (240_000 * toNumber(beat)) / (quarterBpm * multiplier)
-  const wholeBeats = Math.min(beats, Math.floor(MAX_COUNT_IN_MS / beatMs))
-  if (wholeBeats === beats || wholeBeats >= 2) return { beats: wholeBeats, beatMs }
-
-  const subdivisionMs = beatMs / subdivisions
-  const halvings = Math.max(0, Math.ceil(Math.log2((2 * subdivisionMs) / MAX_COUNT_IN_MS)))
-  return { beats: 2, beatMs: subdivisionMs / 2 ** halvings }
+  const span = (ms: number): number => (ms * quarterBpm * multiplier) / 240_000
+  if (beatMs <= MAX_CLICK_MS) {
+    const n = Math.min(beats, Math.floor(MAX_COUNT_IN_MS / beatMs))
+    return { beats: n, beatMs, span: span(n * beatMs) }
+  }
+  let clickMs = beatMs / subdivisions
+  let perBar = beats * subdivisions
+  while (clickMs > MAX_CLICK_MS) {
+    clickMs /= 2
+    perBar *= 2
+  }
+  const n = Math.min(perBar, SLOW_CLICKS, Math.floor(SLOW_COUNT_IN_MS / clickMs))
+  return { beats: n, beatMs: clickMs, span: span(n * clickMs) }
 }

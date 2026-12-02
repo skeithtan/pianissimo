@@ -15,6 +15,7 @@ import { PracticeSession, type SessionOptions } from './PracticeSession'
 import type { Selection } from './selection'
 import type { CorrectionMark } from './corrections'
 import type { ReminderMark } from '../../render/strip/StripView'
+import type { CountInShown } from '../../render/shared/countIn'
 import type {
   FlashSink,
   FrameApi,
@@ -198,6 +199,11 @@ export class FakeStrip implements StripSink {
   }
   get reviewing(): boolean {
     return this.reviews[this.reviews.length - 1] ?? false
+  }
+  /** The count-in as last drawn (`setCountIn`; null: none). */
+  countIn: CountInShown | null = null
+  setCountIn(countIn: CountInShown | null): void {
+    this.countIn = countIn
   }
   /** Calls of `flushFrame` (the session applies strip changes inside its own frame). */
   flushes = 0

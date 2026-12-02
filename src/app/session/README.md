@@ -233,9 +233,9 @@ opens Repeat over them in the same mode, paused at their start, and starts nothi
 
 The review (U97) begins when a completed loop's result appears. `#syncReview` calls the optional
 `strip.setReview?(on, returnBy)` from the session frame and on `attachStrip`. The review ends on
-the first correct note in waiting practice (U101), on count 2 in Keep time (U103), or when the
-result is dismissed. Keep time sets `#reviewReturnBy` at the last two count-in beats and passes
-the downbeat as the deadline for the strip's zoom. The deadline also keeps review off for that
+the first correct note in waiting practice (U101), on the count-in's first click in Keep time
+(U103, so the cursor's run-up is seen), or when the result is dismissed. Keep time sets
+`#reviewReturnBy` then and passes the downbeat as the deadline for the strip's zoom. The deadline also keeps review off for that
 result until the next pass completes. `openResultDetails` pauses the session if another Keep time
 pass is pending, preparing, or counting in, restoring the review frame for that result. Starting
 again counts in from the beginning. A reattached strip receives the current review state.
@@ -454,9 +454,12 @@ switching it on mid-pass). The transport is the gated one of practice (silent wi
 both hands, the other hand automatic with one; its click per `metronome.keepTime`, below).
 
 - **Count-in.** When the engine reaches Ready, `#beginCountIn` uses the opening meter and
-  practice tempo (`countIn.ts`). The plan counts a full bar within five seconds or shortens it
-  to the beats that fit. If a bar is too long and fewer than two beats fit, it uses two
-  subdivisions. All clicks go to the metronome sink at once (accent first). Start loads the
+  practice tempo (`countIn.ts`). The plan counts a bar of beats within four seconds; a beat
+  longer than a second is counted in subdivisions instead, at most four clicks within three
+  seconds (U178). Its `span` is the whole notes the music would move meanwhile. All clicks go to
+  the metronome sink at once (accent first). Each frame of the count-in draws the cursor's run-up
+  and the dots (`strip.setCountIn`, `render/shared/countIn.ts`) instead of `setCursor`; the first
+  frame after it ends them. Start loads the
   metronome for it even when both Metronome switches are off. `ui.countIn` counts the clicks
   left (one timer per click). At the end (`#endCountIn`) the engine's
   `startRunning(t)` and `transport.play(t)` get the same timestamp. Presses meanwhile are not judged

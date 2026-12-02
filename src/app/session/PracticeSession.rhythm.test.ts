@@ -142,19 +142,20 @@ describe('Keep time: count-in', () => {
       { options: { mode: 'time' }, deps: { loadMetronome: recordingMetronome(rec) } },
     )
     await begin(h)
-    // Two eighth-note clicks lead to a downbeat, then the dotted-quarter pulse is 3 s apart.
-    expect(rec.clicks.map((c) => c.time)).toEqual([1000, 2000])
-    expect(ui(h).countIn).toBe(2)
-    at(h, 2000)
-    expect(ui(h).countIn).toBe(1)
+    // Three eighth-note clicks a second apart lead to the downbeat, then the dotted-quarter pulse
+    // is 3 s apart.
+    expect(rec.clicks.map((c) => c.time)).toEqual([1000, 2000, 3000])
+    expect(ui(h).countIn).toBe(3)
     at(h, 3000)
+    expect(ui(h).countIn).toBe(1)
+    at(h, 4000)
     expect(h.session.engine.state.phase).toBe('running')
-    expect(h.session.engine.state.clockStartedAt).toBe(3000)
+    expect(h.session.engine.state.clockStartedAt).toBe(4000)
     h.tap(60)
-    at(h, 6000)
+    at(h, 7000)
     h.tap(61)
     expect(h.session.engine.state.groupIndex).toBe(2)
-    expect(rec.clicks.slice(2, 4).map((c) => c.time)).toEqual([3000, 6000])
+    expect(rec.clicks.slice(3, 5).map((c) => c.time)).toEqual([4000, 7000])
   })
 
   it('clicks with the metronome on too; the attempt then clicks its own beats', async () => {
@@ -216,11 +217,12 @@ describe('Keep time: count-in', () => {
     h.session.setSelection({ multiplier: 0.5 })
     h.frames.flush()
     expect(h.session.engine.state.phase).toBe('ready')
-    expect(ui(h).countIn).toBe(2)
-    expect(rec.clicks.slice(-2).map((c) => c.time)).toEqual([2500, 4500])
+    // 2 s beats: three eighths a second apart.
+    expect(ui(h).countIn).toBe(3)
+    expect(rec.clicks.slice(-3).map((c) => c.time)).toEqual([2500, 3500, 4500])
     at(h, RUN)
     expect(h.session.engine.state.phase).toBe('ready')
-    at(h, 6500)
+    at(h, 5500)
     expect(h.session.engine.state.phase).toBe('running')
   })
 })
@@ -457,7 +459,8 @@ describe('Keep time: playing against the music', () => {
     await begin(h)
     expect(h.session.engine.state.phase).toBe('ready')
     expect(h.session.engine.state.groupIndex).toBe(0)
-    expect(h.strip.cursor).toBe(0.5)
+    // The cursor runs up to the paused place during the count-in.
+    expect(h.strip.countIn?.start).toBe(0.5)
     expect(h.session.engine.state.position).toEqual(rat(1, 2))
     expect(ui(h).countIn).toBe(4)
     at(h, t + 4000)
@@ -627,7 +630,7 @@ describe('Keep time: modes', () => {
     expect(rec.clicks.map((c) => c.time)).toEqual([T0, T0 + 500, T0 + 1000])
     h.session.setSelection({ multiplier: 0.5 })
     h.frames.flush()
-    expect(h.strip.cursor).toBe(1)
+    expect(h.strip.countIn?.start).toBe(1)
     expect(rec.clicks.slice(-3).map((c) => c.time)).toEqual([T0, T0 + 1000, T0 + 2000])
     at(h, T0 + 3000)
     expect(h.backend.ons().map((n) => n.note)).toEqual([43])
@@ -743,7 +746,7 @@ describe('Keep time: modes', () => {
     expect(remounted.corrections).toEqual([expect.objectContaining({ notes: [0] })])
   })
 
-  it('zooms in at count 2 and stops after the first silent bar, keeping the previous result', async () => {
+  it('zooms in on the first click and stops after the first silent bar, keeping the previous result', async () => {
     const h = open({ range: LOOP })
     await begin(h)
     playOnTime(h, [62, 64, 65], [], RUN + 1000)
@@ -753,11 +756,11 @@ describe('Keep time: modes', () => {
     expect(h.strip.reviewing).toBe(true)
 
     const nextCountIn = RUN + 4000
-    at(h, nextCountIn)
-    expect(ui(h)).toMatchObject({ countIn: 4, reviewing: true })
-    at(h, nextCountIn + 1000)
-    expect(ui(h)).toMatchObject({ countIn: 3, reviewing: true })
+    at(h, nextCountIn - 1)
     expect(h.strip.reviewing).toBe(true)
+    at(h, nextCountIn)
+    expect(ui(h)).toMatchObject({ countIn: 4, reviewing: false })
+    expect(h.strip.reviewing).toBe(false)
     at(h, nextCountIn + 2000)
     expect(ui(h)).toMatchObject({ countIn: 2, reviewing: false, lastResult: result })
     expect(h.strip.reviewing).toBe(false)
@@ -930,15 +933,15 @@ describe('Keep time: modes', () => {
     expect(h.strip.cursor).toBe(0)
     expect(ui(h)).toMatchObject({ playing: false, range: { fromOcc: 1, toOcc: 1 } })
     await begin(h)
-    expect(h.strip.cursor).toBe(1)
+    expect(h.strip.countIn?.start).toBe(1)
   })
 
   it('the speed ladder climbs in Keep time, and the next pass counts in at the new speed', async () => {
     const ladder: LadderSettings = { goal: 1, step: 0.05 }
     const h = open({ range: LOOP, multiplier: 0.5 }, { options: { ladder, repeatTarget: 1 } })
     await begin(h)
-    // Half speed: two clicks in the count-in, two seconds apart.
-    const run = T0 + 4000
+    // Half speed: three eighth clicks in the count-in, a second apart.
+    const run = T0 + 3000
     at(h, run)
     expect(h.session.engine.state.phase).toBe('running')
     playOnTime(h, [60, 62, 64, 65], [], run, 2000)
@@ -947,10 +950,10 @@ describe('Keep time: modes', () => {
     expect(ui(h).multiplier).toBe(0.55)
     expect(h.session.engine.state.phase).toBe('ready')
     expect(h.session.engine.transport).toBe('strict')
-    expect(ui(h).countIn).toBe(2)
-    const beat = 1000 / 0.55
-    const last = rec.clicks.slice(-2).map((c) => c.time - (run + 8000))
-    last.forEach((t, k) => expect(t).toBeCloseTo(k * beat, 6))
+    expect(ui(h).countIn).toBe(3)
+    const click = 500 / 0.55
+    const last = rec.clicks.slice(-3).map((c) => c.time - (run + 8000))
+    last.forEach((t, k) => expect(t).toBeCloseTo(k * click, 6))
     expect(h.attempts.at(-1)?.context.multiplier).toBe(0.5)
   })
 
@@ -958,7 +961,7 @@ describe('Keep time: modes', () => {
     const ladder: LadderSettings = { goal: 1, step: 0.05 }
     const h = open({ range: LOOP, multiplier: 0.5 }, { options: { ladder, repeatTarget: 1 } })
     await begin(h)
-    const run = T0 + 4000
+    const run = T0 + 3000
     at(h, run)
     playOnTime(h, [60, 62, 64, 65], [], run, 2000)
     expect(ui(h).lastResult).toMatchObject({ passed: true, ladder: { climbedTo: 0.55 } })
@@ -970,12 +973,12 @@ describe('Keep time: modes', () => {
     expect(h.session.engine.mode).toBe('scored')
     expect(h.session.engine.transport).toBe('strict')
     expect(h.session.engine.state.phase).toBe('ready')
-    expect(ui(h).countIn).toBe(2)
+    expect(ui(h).countIn).toBe(3)
     const next = run + 6500
     const beat = 1000 / 0.55
-    const last = rec.clicks.slice(-2).map((c) => c.time - next)
-    last.forEach((t, k) => expect(t).toBeCloseTo(k * beat, 6))
-    playOnTime(h, [60, 62, 64, 65], [], next + 2 * beat, beat)
+    const last = rec.clicks.slice(-3).map((c) => c.time - next)
+    last.forEach((t, k) => expect(t).toBeCloseTo((k * beat) / 2, 6))
+    playOnTime(h, [60, 62, 64, 65], [], next + 1.5 * beat, beat)
     expect(h.attempts.at(-1)?.context.multiplier).toBe(0.55)
     expect(h.attempts.at(-1)?.passed).toBe(true)
   })
@@ -1036,7 +1039,8 @@ describe('Keep time: score playback', () => {
         },
       )
       await begin(h)
-      const downbeat = T0 + 4000
+      // Half speed: three eighth clicks a second apart.
+      const downbeat = T0 + 3000
       at(h, downbeat - 1)
       expect(h.backend.ons()).toEqual([])
       at(h, downbeat)

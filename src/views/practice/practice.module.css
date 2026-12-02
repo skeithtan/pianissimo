@@ -2040,47 +2040,12 @@
   justify-content: flex-start;
 }
 
-/* Keep time count-in (P13): the beats left, centered over the stage, under the banners. */
-.countIn {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 3;
-}
-.countInBeat {
-  display: grid;
-  place-items: center;
-  width: clamp(96px, 26vmin, 200px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--score-paper) 82%, transparent);
-  border: 1px solid var(--border);
-  color: var(--accent);
-  font-size: clamp(64px, 18vmin, 136px);
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  animation: count-beat var(--dur-slow) var(--ease-out) both;
-}
-@keyframes count-beat {
-  from {
-    transform: scale(1.12);
-    opacity: 0.35;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .resultCard[data-intro] .result::before,
   .resultCard[data-intro] .resultPeek,
   .peekMistake > *,
   .resultCard[data-intro]
     :is(.resultBadge, .resultText, .resultActions > button:not(.resultSurface), .resultLift) {
-    animation: none;
-  }
-  .countInBeat {
     animation: none;
   }
   .screen[data-recede='true'] .headerClip > *,

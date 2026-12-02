@@ -542,6 +542,118 @@
   }
 }
 
+/* The clicks left, karaoke style: dots in a bubble in the cue row, its right end anchored over the
+   first note (CountInDots writes that place; the bubble extends to its left). It flies in from the
+   middle of the score, already moving as it shows (Web Animations on the body). One dot goes out per
+   click and the bubble closes in on the note; the last goes on the downbeat. */
+.pn-count-in {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -100% 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms ease-out,
+    visibility 0s linear 200ms;
+  pointer-events: none;
+}
+
+.pn-count-in[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 120ms ease-out;
+}
+
+.pn-count-in-body {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--score-paper, #fbfaf6);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--accent, #59643b) 50%, transparent),
+    0 2px 8px color-mix(in srgb, var(--score-ink, #222) 16%, transparent);
+  transform-origin: 50% 50%;
+}
+
+/* The tail points down at the first note, under the last dot. */
+.pn-count-in-body::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  right: var(--pn-count-tail, 16px);
+  width: 0;
+  height: 0;
+  translate: 50% 0;
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: color-mix(in srgb, var(--accent, #59643b) 50%, var(--score-paper, #fbfaf6));
+}
+
+.pn-count-in-dots {
+  display: flex;
+}
+
+.pn-count-in-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent, #59643b);
+  transition:
+    width 180ms ease-in-out,
+    margin 180ms ease-in-out,
+    transform 160ms ease-in,
+    opacity 160ms ease-in;
+}
+
+.pn-count-in-dot:not(:last-child) {
+  margin-right: 9px;
+}
+
+.pn-count-in-dot[data-done] {
+  width: 0;
+  margin-right: 0;
+  transform: scale(0.2);
+  opacity: 0;
+}
+
+/* The spotlight: everything but the first bar fades toward the paper, under the cursor (which stays
+   at full strength) and the dots. The lit box is the element: its huge spread shadow is the
+   dimming, its inset shadow feathers the edge, so moving it is a transform. */
+.pn-count-spot {
+  --pn-count-dim: color-mix(in srgb, var(--score-paper, #fbfaf6) 70%, transparent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 200vmax var(--pn-count-dim),
+    inset 0 0 14px 6px var(--pn-count-dim);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 320ms ease-out,
+    visibility 0s linear 320ms;
+  pointer-events: none;
+}
+
+.pn-count-spot[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pn-count-in-dot {
+    transition: none;
+  }
+}
+
 /* Optional action on the cursor (StripView.setCursorAction): a flat circle centered on the bar. */
 .pn-cursor-action {
   position: absolute;
@@ -1051,7 +1163,8 @@
 }
 
 .pn-loop-locked .pn-loop-ctl,
-.pn-review .pn-loop-ctl {
+.pn-review .pn-loop-ctl,
+.pn-counting .pn-loop-ctl {
   opacity: 0;
   pointer-events: none;
 }
