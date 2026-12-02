@@ -774,6 +774,40 @@ describe('PageView', () => {
     expect(v.isBrowsing()).toBe(false)
   })
 
+  it('a tap while paused glides to the tapped note; a bar without notes seeks to the bar', () => {
+    const seeks: unknown[] = []
+    const bars: number[] = []
+    const { v, layout, root } = view(24, {
+      // The session echoes the seek at once with `smooth: false` (an accompaniment), one step on.
+      onCursorSeek: (p) => {
+        seeks.push(p)
+        v.setCursor(p.n / p.d, { smooth: false })
+      },
+      onSeekRequest: (o) => bars.push(o),
+    })
+    // Quarter-note onsets in the first two bars only.
+    v.setSnapPositions(Array.from({ length: 8 }, (_, i) => rat(i, 4)))
+    v.setNoteTaps(true)
+    v.setCursor(1, { smooth: false })
+    v.flushNow()
+    const sc = scroller(root)
+    const tap = (x: number, y: number): void => {
+      for (const type of ['pointerdown', 'pointerup'])
+        sc.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }))
+    }
+    // Bar 2's second quarter is at x 265: a tap just before it lands on it.
+    tap(GX + 262, PAGE_PAD_TOP + 80)
+    v.flushNow()
+    expect(seeks).toEqual([rat(5, 4)])
+    expect(bars).toEqual([])
+    expect(cursorXY(root)[0]).toBe(GX + new PageGeometry(layout).cursorAt(1.25).x)
+    expect(root.classList.contains('pn-instant')).toBe(false)
+    // Bar 3 has no note to land on.
+    tap(GX + 400, PAGE_PAD_TOP + 80)
+    expect(bars).toEqual([2])
+    expect(seeks).toHaveLength(1)
+  })
+
   it('previews a zoom at once and reports it after the debounce', () => {
     vi.useFakeTimers()
     const zooms: number[] = []

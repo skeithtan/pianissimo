@@ -52,6 +52,7 @@ import {
   edgeLimits,
   firstKnotAtOrAfter,
   knotAtPosition,
+  knotInBar,
   nearestKnot,
   passageFromKnots,
   passagePositions,
@@ -274,6 +275,7 @@ export class PageView {
   private readonly loopKnotCache = new Map<number, LoopKnots>()
   private globalLoopKnots: LoopKnots
   private cursorDraggable = false
+  private noteTaps = false
   private loopEditable = true
   private selectMode: LoopSelectMode = 'off'
   private tapAnchor: number | null = null
@@ -684,6 +686,10 @@ export class PageView {
     this.cursorEl.classList.toggle('pn-cursor-draggable', enabled)
     this.cursorGrip.toggleAttribute('inert', !enabled)
     if (!enabled && this.cursorDrag) this.cancelCursorDrag()
+  }
+
+  setNoteTaps(enabled: boolean): void {
+    this.noteTaps = enabled
   }
 
   setLoopEditable(editable: boolean): void {
@@ -2082,6 +2088,8 @@ export class PageView {
       if (res.done) this.setLoopSelectMode('off')
       return
     }
+    // While paused, a tap lands on the tapped note.
+    if (this.noteTaps && this.tapNote(clientX, clientY, occ)) return
     // A tap is a seek the learner chose, often on a system found by scrolling: browsing ends
     // and the page brings that system to its resting place.
     if (this.browsing) {
@@ -2093,6 +2101,37 @@ export class PageView {
       this.schedule()
     }
     this.opts.onSeekRequest?.(occ)
+  }
+
+  /**
+   * A tap while paused: the cursor glides to the tapped bar's note nearest the finger, as a drag
+   * of the playhead there would land (U23). False when the bar has no note of the hands: the tap
+   * seeks to the bar.
+   */
+  private tapNote(clientX: number, clientY: number, occ: number): boolean {
+    const bar = this.layout.occurrences[occ]
+    const seek = this.opts.onCursorSeek
+    if (!bar || !seek) return false
+    const rect = this.sheet.getBoundingClientRect()
+    const x = (clientX - rect.left - this.gutter()) / this.scale
+    const system = this.geo.systemAtY((clientY - rect.top - PAGE_PAD_TOP) / this.scale + this.layout.top)
+    const K = this.cursorKnotsOf(system)
+    const k = knotInBar(K, bar, x)
+    if (k < 0) return false
+    // The session's echo of the seek (`setCursor`, `smooth: false` with an accompaniment) is not
+    // taken for following, which would jump. A refused seek may still have moved the cursor (to a
+    // Repeat loop's start): the echo places it either way.
+    this.followPos = null
+    if (seek(K.exact[k]!) !== false) {
+      this.cursorPos = K.pos[k]!
+      this.cursor = this.geo.cursorAt(this.cursorPos)
+    }
+    this.instant = false
+    this.returnToCurrent()
+    this.followRequest = 'smooth'
+    this.followXRequest = true
+    this.schedule()
+    return true
   }
 
   private wheel(e: WheelEvent): void {

@@ -47,6 +47,8 @@ export interface StripSink {
   setSnapPositions(onsets: readonly Rational[]): void
   /** The playhead can be dragged onto a note (`StripOptions.onCursorSeek`, U23). */
   setCursorDraggable(enabled: boolean): void
+  /** A tap lands on the tapped note (`StripOptions.onCursorSeek`) instead of its bar's start (U177). */
+  setNoteTaps(enabled: boolean): void
   setBrowseEnabled(enabled: boolean): void
   /**
    * The round repeat button in the middle of the cursor line (`StripOptions.onCursorAction`),

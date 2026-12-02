@@ -1387,12 +1387,20 @@ describe('StripView playhead drag (U23)', () => {
     expect(root.classList.contains('pn-cursor-dragging')).toBe(false)
   })
 
-  it('a tap on the cursor still seeks to its bar; a refused seek puts the cursor back', () => {
-    const { v, seeks, taps, grip, root, cursor } = draggable({ onCursorSeek: () => false })
+  it('a tap on the cursor lands on its own note; a refused seek puts the cursor back', () => {
+    const refused: Rational[] = []
+    const { v, seeks, taps, grip, root, cursor } = draggable({
+      onCursorSeek: (p) => {
+        refused.push(p)
+        return false
+      },
+    })
+    v.setNoteTaps(true)
     pointer(grip, 'pointerdown', client(90))
     pointer(root, 'pointermove', client(94))
     pointer(root, 'pointerup', client(94))
-    expect(taps).toEqual([0])
+    expect(refused).toEqual([rat(0)])
+    expect(taps).toEqual([])
     pointer(grip, 'pointerdown', client(90))
     pointer(root, 'pointermove', client(500))
     v.flushNow()
@@ -1402,6 +1410,45 @@ describe('StripView playhead drag (U23)', () => {
     v.flushNow()
     expect(seeks).toEqual([])
     expect(transformX(cursor)).toBe(300)
+  })
+
+  it('a paused tap glides the tapped bar’s nearest note under the cursor, also in Repeat mode; a bar without notes seeks the bar', () => {
+    const seeks: Rational[] = []
+    const { v, taps, root } = draggable({
+      // The session echoes the seek at once with `smooth: false` (an accompaniment).
+      onCursorSeek: (p) => {
+        seeks.push(p)
+        v.setCursor(p.n / p.d, { smooth: false })
+      },
+    })
+    // Repeat mode: the playhead cannot be dragged, but a tap still lands on a note (U177).
+    v.setCursorDraggable(false)
+    v.setNoteTaps(true)
+    v.setSnapPositions(halfBarOnsets(3))
+    // Late in bar 1: nearer bar 2's first note (x 290) than its own second one (x 170).
+    pointer(root, 'pointerdown', client(240))
+    pointer(root, 'pointerup', client(240))
+    v.flushNow()
+    expect(seeks).toEqual([rat(1, 2)])
+    expect(transformX(host.querySelector('.pn-content')!) + 170).toBe(300)
+    expect(root.classList.contains('pn-instant')).toBe(false)
+    // Bar 4 has no note of the hands.
+    pointer(root, 'pointerdown', client(700))
+    pointer(root, 'pointerup', client(700))
+    expect(taps).toEqual([3])
+    expect(seeks).toHaveLength(1)
+  })
+
+  it('a tap while the music moves seeks the bar under the finger when it landed', () => {
+    const taps: number[] = []
+    const { v } = view(40, { onSeekRequest: (o) => taps.push(o) })
+    const root = host.querySelector('.pn-strip')!
+    // Late in bar 1; playback then carries the music 80 px on before the finger lifts.
+    pointer(root, 'pointerdown', client(240))
+    v.setCursor(0.5, { smooth: false })
+    v.flushNow()
+    pointer(root, 'pointerup', client(240))
+    expect(taps).toEqual([0])
   })
 
   it('keeps the real position from setCursor while dragging and is off when not draggable', () => {

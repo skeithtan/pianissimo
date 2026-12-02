@@ -37,7 +37,7 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   `setLabels(Map<note, text>)`, `setLabelOpacity(Map<note, 0..1>)` (every frame OK),
   `setLoop({fromOcc,toOcc,start?,end?}|null)` (a `PassageRange`; exact edges draw a note-level band),
   `setSnapPositions(onsets)` (the hands' exact onsets: loop edges and the dragged playhead snap to
-  them), `setCursorDraggable(bool)`, `setLoopEditable(bool)`, `setLoopSelectMode('off'|'tap')`,
+  them), `setCursorDraggable(bool)`, `setNoteTaps(bool)`, `setLoopEditable(bool)`, `setLoopSelectMode('off'|'tap')`,
   `setCursorAction(visible)` (circular "Repeat from here" button on the cursor bar, fades; inert
   while hidden; no pressed state; it sits dead center in the gap between the staves,
   `shared/cursorAction.ts`), `setCorrections(marks: CorrectionMark[])` (teacher's red-pen
@@ -62,9 +62,10 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   `occAt(clientX)`, `visibleLabels()`, `stats()`, `flushNow()` (tests), `destroy()`,
   `respaceSnapshot(nextLayout)` / `respaceFrom(snapshot)` / `whenRespaced()` / `holdLabels(on)`
   (respacing glide, below; the page view has the same methods).
-  Callbacks: `onBrowse`, `onSeekRequest(occ)` (tap outside select mode, also a tap on the cursor),
-  `onCursorSeek(position) → boolean|void` (dragged playhead released on a note; `false` puts it
-  back), `cursorDragLabel(position)` (readout text), `onLoopChange(range|null)`,
+  Callbacks: `onBrowse`, `onSeekRequest(occ)` (tap outside select mode; while note taps are on
+  only a tap on a bar without a note of the hands),
+  `onCursorSeek(position) → boolean|void` (dragged playhead released on a note, or a tapped note
+  while `setNoteTaps(true)`; `false` puts it back), `cursorDragLabel(position)` (readout text), `onLoopChange(range|null)`,
   `onLoopSelectModeChange`, `onVisibleLabels(addedNotes)`, `onZoomChange`, `onCursorAction(occ?)`
   (`cursorActionLabel` overrides the accessible name; the button stays with the cursor, so `occ` is
   never passed; browsing ends with the press).
@@ -270,6 +271,12 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   beneath the fixed bar. The selection snaps to note onsets, a bar/beat pill shows above the bar,
   and edge dragging continues through the score. Release calls `onCursorSeek`; refusal restores
   the prior note under the bar. One layout read per gesture, then O(log onsets) arithmetic.
+- **Tap on a note** (U177): while `setNoteTaps(true)` (nothing plays, Repeat mode included), a tap
+  (on the cursor too) calls `onCursorSeek` with
+  the tapped bar's onset nearest the tap (`knotInBar`) and the music glides it under the bar like
+  any seek (180 ms; the page's cursor glides along its system). A bar without a note of the hands
+  is `onSeekRequest(occ)`, as every tap is while playing. The strip resolves a tap where the music
+  was at touch-down (`gesture.startTx`): music that plays moves on before the lift.
 - **Keyboard playhead** (U25): the grip is a horizontal `role="slider"` (`cursorLabel`), focusable
   exactly while draggable (`inert` otherwise). ← / → seek to the previous / next snap onset,
   Shift+← / → to the first onset of the previous / next bar, Home / End to the ends; each press
@@ -405,8 +412,8 @@ the old fixed height) and kept as label obstacles.
 
 Partial: pinch tested with synthetic pointers only;
 sticky key signature after a change uses the engraved change glyph (cancellations dropped by
-glyph count heuristics); `onSeekRequest` fires for any tap, the caller decides whether seeking is
-allowed.
+glyph count heuristics); `onSeekRequest` and a tap's `onCursorSeek` fire for any tap, the caller
+decides whether seeking is allowed.
 
 Left: iPad/MIDIWeb measurements; idle-time pre-parsing of upcoming segments; layout
 re-preparation on `maxChars` change is the caller's job (`prepareLayout` with new sizing);

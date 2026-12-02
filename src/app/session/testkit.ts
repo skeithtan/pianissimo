@@ -169,6 +169,10 @@ export class FakeStrip implements StripSink {
   setCursorDraggable(enabled: boolean): void {
     this.cursorDraggable = enabled
   }
+  noteTaps = false
+  setNoteTaps(enabled: boolean): void {
+    this.noteTaps = enabled
+  }
   visibleLabels(): number[] {
     return this.visible
   }

@@ -47,6 +47,7 @@ describe('PracticeSession: playhead drag (U23)', () => {
     await h.session.start()
     h.frames.flush()
     expect(h.strip.cursorDraggable).toBe(false)
+    expect(h.strip.noteTaps).toBe(false)
     expect(h.strip.targets).toEqual(h.session.timeline.groups[2]!.notes)
     h.tap(64, 43)
     expect(h.session.progress.get().position).toBeCloseTo(0.5)
@@ -57,7 +58,7 @@ describe('PracticeSession: playhead drag (U23)', () => {
     expect(h.strip.cursorDraggable).toBe(true)
   })
 
-  it('is not draggable in Repeat mode: every pass starts at the loop start', async () => {
+  it('is not draggable in Repeat mode: every pass starts at the loop start; a paused tap still lands on a note', async () => {
     const h = harness(piece, { range: { fromOcc: 0, toOcc: 0 } })
     expect(h.strip.cursorDraggable).toBe(false)
     await h.session.start()
@@ -65,6 +66,7 @@ describe('PracticeSession: playhead drag (U23)', () => {
     h.session.pause()
     h.frames.flush()
     expect(h.strip.cursorDraggable).toBe(false)
+    expect(h.strip.noteTaps).toBe(true)
     // A seek to the loop start in a scored attempt changes nothing (P6) and says so: the strip
     // puts the cursor back. Anywhere else it is a lead-in from there (U38).
     expect(h.session.seekPosition(quarters(0))).toBe(false)

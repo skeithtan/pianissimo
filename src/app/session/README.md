@@ -144,7 +144,8 @@ whether the position was taken (false in a scored attempt, P6) — the strip's d
 their transport. `snapOnsets` is the hands' onset list (cached per hand selection) handed to
 `strip.setSnapPositions`; `strip.setCursorDraggable` is on
 while paused or idle outside Repeat mode (never in Repeat mode, where every pass starts at the
-loop start). The cursor's repeat button (`strip.setCursorAction(visible)`) shows outside Repeat
+loop start). `strip.setNoteTaps` is on whenever nothing plays, Repeat mode included: a tap lands on
+its note through `seekPosition` (U177). The cursor's repeat button (`strip.setCursorAction(visible)`) shows outside Repeat
 mode and Follow only: `!repeat && (!playing || chromeRevealed)`, so while playing it goes with focus
 mode (U14). When a Repeat pass starts over, `strip.wrapTo?(loopStart)` lets the strip pan back fast.
 

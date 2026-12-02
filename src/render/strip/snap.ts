@@ -137,6 +137,16 @@ export function nearestKnot(xs: Float64Array, x: number, lo = 0, hi = xs.length 
   return a
 }
 
+/**
+ * The cursor knot a tap at layout x `x` in bar `bar` lands on: the bar's onset nearest the tap, or
+ * -1 when no note of the hands starts in the bar.
+ */
+export function knotInBar(K: CursorKnots, bar: Pick<OccurrenceGeometry, 'start' | 'duration'>, x: number): number {
+  const lo = firstKnotAtOrAfter(K.pos, bar.start)
+  const hi = firstKnotAtOrAfter(K.pos, bar.start + bar.duration) - 1
+  return hi < lo ? -1 : nearestKnot(K.x, x, lo, hi)
+}
+
 /** Index of the first knot at or after position `p` (`pos.length` when there is none). */
 export function firstKnotAtOrAfter(pos: Float64Array, p: number): number {
   let a = 0

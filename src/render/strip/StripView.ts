@@ -67,6 +67,7 @@ import {
   edgeLimits,
   firstKnotAtOrAfter,
   knotAtPosition,
+  knotInBar,
   loopEdgeX,
   nearestKnot,
   passageFromKnots,
@@ -106,8 +107,9 @@ export interface StripOptions {
   readonly onCursorAction?: (occ?: number) => void
   readonly cursorActionLabel?: string
   /**
-   * The playhead was dragged onto a note and released (U23; only while `setCursorDraggable(true)`).
-   * Return `false` when the position cannot be taken: the score returns to its prior position.
+   * The playhead was dragged onto a note and released (U23; only while `setCursorDraggable(true)`),
+   * or a note was tapped (U177; only while `setNoteTaps(true)`). Return `false` when the position
+   * cannot be taken: the score returns to its prior position.
    */
   readonly onCursorSeek?: (position: Rational) => boolean | void
   /** Readout shown above the dragged playhead, e.g. "Bar 12, beat 3" (called when the note changes). */
@@ -122,7 +124,10 @@ export interface StripOptions {
    * owner returns to the cursor. Called after `onLoopChange` for a handle drag.
    */
   readonly onBrowseRelease?: () => void
-  /** Tap on a measure outside selection mode. */
+  /**
+   * Tap on a measure outside selection mode. While `setNoteTaps(true)`, a tap on a bar with a note
+   * of the hands is `onCursorSeek` at its nearest note instead (U177).
+   */
   readonly onSeekRequest?: (occ: number) => void
   /** Handle drag end, tap selection, keyboard nudge, or the clear button (null). */
   readonly onLoopChange?: (range: LoopRange | null) => void
@@ -354,6 +359,7 @@ export class StripView {
   private cursorKnots: CursorKnots
   private loopKnots: LoopKnots
   private cursorDraggable = false
+  private noteTaps = false
   private loopEditable = true
   private selectMode: LoopSelectMode = 'off'
   private tapAnchor: number | null = null
@@ -842,6 +848,14 @@ export class StripView {
     // Inert while off: no focus stop, no accessibility node (losing focus here is intended).
     this.cursorGrip.toggleAttribute('inert', !enabled)
     if (!enabled && this.cursorDrag) this.cancelCursorDrag()
+  }
+
+  /**
+   * A tap lands on the tapped bar's note nearest the finger (`onCursorSeek`, U177) instead of the
+   * bar's start (`onSeekRequest`). On while paused, Repeat mode included.
+   */
+  setNoteTaps(enabled: boolean): void {
+    this.noteTaps = enabled
   }
 
   /** Locks the handles and clear button (e.g. during a scored attempt). */
@@ -2349,7 +2363,7 @@ export class StripView {
     if (d && d.pointerId === e.pointerId) {
       d.clientX = e.clientX
       if (!d.moved) {
-        // A tap on the cursor still seeks to its bar; only past the slop does it become a drag.
+        // A tap on the cursor is still a tap (on its own note); only past the slop is it a drag.
         if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) <= TAP_SLOP) return
         d.moved = true
         d.free = this.browsing || this.back !== null
@@ -2435,7 +2449,7 @@ export class StripView {
     const g = this.gesture
     this.gesture = null
     if (!g || g.moved || canceled) return
-    this.tap(e.clientX)
+    this.tap(e.clientX, g.startTx)
   }
 
   /** Scrub notes beneath the fixed playhead, snapping to onsets; O(log onsets), no layout reads. */
@@ -2526,8 +2540,13 @@ export class StripView {
     this.edgeFrame = 0
   }
 
-  private tap(clientX: number): void {
-    const occ = this.occAt(clientX)
+  /**
+   * `tx`: the music's translate when the finger landed. Music that plays moves on before the lift,
+   * and the finger aimed at what was under it then (U177).
+   */
+  private tap(clientX: number, tx = this.tx): void {
+    const x = (clientX - this.root.getBoundingClientRect().left - tx) / this.shown
+    const occ = occAtX(this.layout.occurrences, x)
     if (occ < 0) return
     if (this.selectMode === 'tap') {
       const res = tapSelect(this.tapAnchor, occ)
@@ -2538,11 +2557,34 @@ export class StripView {
       if (res.done) this.setLoopSelectMode('off')
       return
     }
+    // While paused, a tap lands on the tapped note; while something plays, on the bar (U177).
+    if (this.noteTaps && this.tapNote(x, occ)) return
     // A tap is a seek the learner chose, often on a bar found by browsing: browsing ends so the
     // fixed cursor line shows the new position (as in the page view, U40). Seek first: the
     // session sets the new cursor in its frame, before this view's, so the music moves once.
     this.opts.onSeekRequest?.(occ)
     this.returnToCurrent()
+  }
+
+  /**
+   * A tap while paused at layout x `x`: the cursor goes to the tapped bar's note nearest it, as a
+   * drag of the playhead there would land (U23), and the music glides it under the line like any
+   * seek. False when the bar has no note of the hands: the tap seeks to the bar.
+   */
+  private tapNote(x: number, occ: number): boolean {
+    const bar = this.layout.occurrences[occ]
+    const seek = this.opts.onCursorSeek
+    if (!bar || !seek) return false
+    const K = this.cursorKnots
+    const k = knotInBar(K, bar, x)
+    if (k < 0) return false
+    if (seek(K.exact[k]!) !== false) this.cursorX = this.path.smoothAt(K.pos[k]!)
+    // It glides, also after the session's echo (`setCursor`, `smooth: false` with an accompaniment)
+    // and after a refused seek that still moved the cursor (to a Repeat loop's start).
+    this.instant = false
+    this.returnToCurrent()
+    this.schedule()
+    return true
   }
 
   private wheel(e: WheelEvent): void {

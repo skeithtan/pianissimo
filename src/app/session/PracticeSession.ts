@@ -5531,13 +5531,17 @@ export class PracticeSession {
     // Follow covers the whole piece: no repeat button (P12).
     const cursorAction = !this.#repeat && this.#mode !== 'follow' && (!playing || this.#chromeRevealed)
     const draggable = !this.#repeat && !playing
-    const key = `${editable}|${browse}|${cursorAction}|${draggable}`
+    // A tap lands on its note whenever nothing plays, Repeat mode included (U177): there a note
+    // other than the loop start is a lead-in from it, as a tapped bar is.
+    const noteTaps = !playing
+    const key = `${editable}|${browse}|${cursorAction}|${draggable}|${noteTaps}`
     if (key === this.#lockState) return
     this.#lockState = key
     strip.setLoopEditable(editable)
     strip.setBrowseEnabled(browse)
     strip.setCursorAction(cursorAction)
     strip.setCursorDraggable(draggable)
+    strip.setNoteTaps(noteTaps)
   }
 
   /** The practice place: Listen and Follow never move it (U72). */
