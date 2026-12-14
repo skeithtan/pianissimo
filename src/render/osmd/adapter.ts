@@ -494,7 +494,11 @@ export function measureAnchors(m: RawMeasure, duration: number): [number, number
   return anchors
 }
 
-export function labelUnits(input: RenderInput, ex: Extraction, mapping: NoteMapping): LabelUnitInput[] {
+export function labelUnits(
+  input: RenderInput,
+  ex: Pick<Extraction, 'graphics'>,
+  mapping: NoteMapping,
+): LabelUnitInput[] {
   return mapping.units.map((notes) => {
     const graphics = notes.map((n) => ex.graphics[mapping.graphicOf[n]!]!)
     const first = input.notes[notes[0]!]!

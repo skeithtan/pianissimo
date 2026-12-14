@@ -110,7 +110,9 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   notehead bbox, staff-entry x); measure x ranges + onset anchors; staff lines; ottava brackets
   (VexFlow draws them as loose `text`/`path` siblings — found from `VexFlowOctaveShift` start/stop
   notes); clef/key/time glyph groups; label obstacles = every SVG leaf except staff lines, long
-  curves/beams sampled along their outline.
+  curves/beams sampled along their outline. For disconnected strokes, `sampleRanges` uses each
+  segment's control points to bound both its position and its distance along the path. Only
+  samples that could reach the query need a native lookup. Other SVG commands keep the full scan.
 - **Mapping** (`mapping.ts`, pure): strict key (occ, staff, voice, onset, midi, grace), then
   relaxed passes (no voice, no staff, occ+onset+pitch, microtone fractional pitch) counted in
   `report.relaxedMatches`; a unison engraved once is shared (one label unit).
@@ -298,11 +300,15 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
 - **Prepare** (`preparePage`, dispatched from `OsmdRenderer.prepare`): OSMD engraves a normal
   endless page (`renderSingleHorizontalStaffline: false`) in a hidden container `pageWidth` wide,
   page margins 1 / 2.5 OSMD units (room right of a system's last notes for their labels).
-  `extractPage` reads the strip's per-note / per-measure / ottava geometry plus each system's
-  staves, `g.staffline` groups (braces go to the nearest system), bar range and its own label
-  obstacles. The measure number is placed (R6) for the bar opening each system only; labels are
-  reserved per system with the same `layoutLabels`, against that system's marks. For persistent
-  labels, `labels/spacing.ts` also measures note/label envelopes at shared onset columns.
+  VexFlow measures repeated octave marks once per SVG backend for each text, measurement mode
+  and set of attributes except y. WebKit's measured width can depend on x.
+  `readPageMeasures` reads noteheads and the bar range of each system. For persistent labels,
+  `labels/spacing.ts` checks gaps at shared onset columns. If they force another engraving,
+  skip the remaining SVG measurements and placement and record `null` for that pass in
+  `stats.labelFailuresPerIteration`. Otherwise `extractPage` reads the staves, ottavas,
+  `g.staffline` groups (braces go to the nearest system) and label obstacles. The last pass
+  always places bar numbers (R6, opening bars only) and reserves labels against each system's
+  marks with `layoutLabels`.
   Up to three passes widen voice spacing so bars wrap. If a bar already alone on a system is
   still crowded, the canvas widens too, preserving full-size notes and labels. Off stays at
   one compact engraving. Cache keys use the requested width; params record the actual width.
@@ -325,7 +331,9 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   system's onsets); 180 ms glide per seek, per-frame while following, a jump at a system change.
   The repeat button rides on it. **Follow**: when the system changes, and on a seek / wrap /
   return, the sheet scrolls so that system's staves sit in the middle (U146; the opening systems stay until one is past it; one `scrollTop` write plus
-  a 300 ms Web Animations FLIP glide in `--ease-standard`; reduced motion: instant). Wider
+  a 300 ms Web Animations FLIP glide in `--ease-standard`; reduced motion: instant).
+  Long jumps animate only the last viewport of travel. The renderer mounts every system
+  that can appear in the glide within the normal window around the destination. Wider
   systems also pan horizontally as the cursor approaches the right third, keeping read-ahead
   visible. Both axes are captured in respacing frames. Following stops while browsing (a scroll the view did not write, with browsing enabled →
   `onBrowse(true)`, Return button). A tap, accepted playhead drag, or accepted keyboard seek ends

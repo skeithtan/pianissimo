@@ -275,8 +275,8 @@ export interface LayoutStats {
   readonly svgNodes: number
   /** Sum of serialized segment SVG lengths (UTF-16 code units ≈ bytes for this ASCII text). */
   readonly segmentBytes: number
-  /** Labels that needed a callout, per engraving iteration. */
-  readonly labelFailuresPerIteration: readonly number[]
+  /** Callouts per engraving. Null when the onset gaps already required a wider page layout. */
+  readonly labelFailuresPerIteration: readonly (number | null)[]
   readonly placements: Readonly<Record<LabelPlacement, number>>
 }
 

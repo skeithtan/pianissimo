@@ -219,7 +219,7 @@ export class PageView {
   private spotBar: { system: number; x0: number; x1: number } | null = null
   private cursorAction = false
   /** The page should bring the current system to its resting place in the next frame. */
-  private followRequest: 'smooth' | 'instant' | 'rewind' | null = 'instant'
+  private followRequest: 'smooth' | 'instant' | null = 'instant'
   private followXRequest = true
   private lastSystem = -1
   private readonly reducedMotion =
@@ -239,7 +239,7 @@ export class PageView {
   private writtenY = 0
   private writtenX = 0
   /** A follow scroll gliding (Web Animations FLIP on the sheet) until `until`. */
-  private glide: { from: number; to: number; fromX: number; toX: number; until: number } | null = null
+  private glide: { dx: number; dy: number; until: number } | null = null
   private glideAnim: Animation | null = null
   private instant = true
   private applied = {
@@ -532,7 +532,7 @@ export class PageView {
       this.root.classList.remove('pn-follow')
     }
     this.instant = !opts.rewind || this.reducedMotion
-    this.followRequest = opts.rewind ? 'rewind' : 'smooth'
+    this.followRequest = 'smooth'
     this.followXRequest = true
     this.schedule()
   }
@@ -995,8 +995,8 @@ export class PageView {
     // animation carries the visible music there. Keep respacing on that visible frame too.
     const progress = this.glide ? this.glideAnim?.effect?.getComputedTiming().progress : null
     const remaining = progress == null ? 0 : 1 - progress
-    const offset = this.glide ? (this.glide.to - this.glide.from) * remaining : 0
-    const offsetX = this.glide ? (this.glide.toX - this.glide.fromX) * remaining : 0
+    const offset = (this.glide?.dy ?? 0) * remaining
+    const offsetX = (this.glide?.dx ?? 0) * remaining
     return {
       scale: s,
       dx: this.applied.gx - this.scrollX + offsetX,
@@ -1255,21 +1255,22 @@ export class PageView {
     this.applied.position = this.cursorPos
     this.lastSystem = system
 
-    // Mounting: the visible range (and, while gliding, where the glide started) ± one viewport.
+    // Keep overscan around the destination. The glide uses that same window, and its
+    // entire path is required even if overscan or the optional mount budget is zero.
     const toY = (sy: number): number => (sy - PAGE_PAD_TOP) / s + L.top
-    let vy0 = toY(this.scrollY)
-    let vy1 = toY(this.scrollY + this.hostH)
-    const glide = this.glide && performance.now() < this.glide.until ? this.glide : null
-    if (glide) {
-      vy0 = Math.min(vy0, toY(glide.from))
-      vy1 = Math.max(vy1, toY(glide.from + this.hostH))
-      this.schedule()
-    } else this.glide = null
+    const vy0 = toY(this.scrollY)
+    const vy1 = toY(this.scrollY + this.hostH)
+    if (this.glide && performance.now() < this.glide.until) this.schedule()
+    else this.glide = null
+    // The animation moves with the sheet if the learner scrolls before it ends.
+    const travel = (this.glide?.dy ?? 0) / s
+    const start = vy0 - Math.max(0, travel)
+    const end = vy1 - Math.min(0, travel)
     this.respace?.follow(this.screenFrame())
     const over = (this.opts.overscan ?? 1) * (this.hostH / s)
     const focus = (vy0 + vy1) / 2
-    const required = new Set(this.store.wanted(vy0, vy1, focus))
-    const wanted = this.store.wanted(vy0 - over, vy1 + over, focus)
+    const required = new Set(this.store.wanted(start, end, focus))
+    const wanted = this.store.wanted(Math.min(start, vy0 - over), Math.max(end, vy1 + over), focus)
     const done = this.store.sync(wanted, required, this.opts.mountBudget ?? 1)
 
     this.applyNotes()
@@ -1279,9 +1280,7 @@ export class PageView {
     this.applyLoop(gx)
     if (this.pendingReminders) this.applyReminders()
     if (this.pendingCorrections) this.applyCorrections()
-    const visY0 = toY(this.scrollY)
-    const visY1 = toY(this.scrollY + this.hostH)
-    this.applyOttava(gx, visY0, visY1)
+    this.applyOttava(gx, vy0, vy1)
     this.reportVisibleLabels()
     this.labelsChanged = false
     if (!done || this.respace) this.schedule()
@@ -1291,7 +1290,7 @@ export class PageView {
   private follow(
     system: number,
     changed: boolean,
-    request: 'smooth' | 'instant' | 'rewind' | null,
+    request: 'smooth' | 'instant' | null,
     requestX: boolean,
     sheetH: number,
   ): void {
@@ -1308,7 +1307,7 @@ export class PageView {
       const targetX = changed || requestX ? this.followScrollX(true) : this.scrollX
       // The cursor already belongs to the next system. Panning from the previous system's
       // right edge would carry that new cursor offscreen, so only the vertical axis glides.
-      this.scrollTo(target, animate, targetX, !changed, request === 'rewind')
+      this.scrollTo(target, animate, targetX, !changed)
     } else if (this.cursorPos !== this.applied.position) {
       // Per-frame playback advances the scroll directly, alongside the cursor, without a
       // delayed animation that would trail it. An existing vertical glide remains intact.
@@ -1325,13 +1324,13 @@ export class PageView {
   }
 
   /** Scrolls the page in both axes, animated as a FLIP glide of the sheet. */
-  private scrollTo(y: number, animate: boolean, x = this.scrollX, animateX = true, rewind = false): void {
+  private scrollTo(y: number, animate: boolean, x = this.scrollX, animateX = true): void {
     if (Math.abs(y - this.scrollY) < 1 && Math.abs(x - this.scrollX) < 1) return
     const frame = this.screenFrame()
     const visibleY = PAGE_PAD_TOP - this.layout.top * this.scale - frame.dy
-    // For a long rewind, glide through the opening systems without mounting the entire score.
-    const from = rewind ? Math.min(visibleY, y + this.hostH * 1.5) : visibleY
-    const fromX = animateX ? this.applied.gx - frame.dx : x
+    // A long seek or loop wrap glides through the last viewport in the direction of travel.
+    const dy = Math.max(-this.hostH, Math.min(y - visibleY, this.hostH))
+    const dx = animateX ? x - (this.applied.gx - frame.dx) : 0
     this.panTo(x)
     this.writtenY = y
     this.scrollY = y
@@ -1342,9 +1341,9 @@ export class PageView {
       this.glide = null
       return
     }
-    this.glide = { from, to: y, fromX, toX: x, until: performance.now() + SCROLL_MS + 40 }
+    this.glide = { dx, dy, until: performance.now() + SCROLL_MS + 40 }
     this.glideAnim = this.sheet.animate(
-      [{ transform: `translate3d(${r2(x - fromX)}px, ${r2(y - from)}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+      [{ transform: `translate3d(${r2(dx)}px, ${r2(dy)}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
       { duration: SCROLL_MS, easing: this.ease },
     )
     // A canceled glide rejects `finished`; nothing waits for it.

@@ -698,12 +698,19 @@ plays), and any other key stops it before being handled as usual.
   Portrait page mode (U40): `render/page/PageView` implements the same strip contract over a
   page layout (`PrepareOptions.mode: 'page'`, one segment per system); `views/practice/useOrientation`
   picks the view, and a rotation re-prepares and recreates it at the current position.
-  Portrait label spacing (U65): `labels/spacing.ts` reserves adjacent-label envelopes at shared
-  onset columns before collision placement. Up to three passes widen voice spacing to wrap
+  Portrait engraving reuses SVG text widths across systems at the same x within one pass
+  (`osmd/scoreFonts.ts`, PF16). Portrait label spacing (U65, PF15) uses `labels/spacing.ts` to
+  check adjacent labels at shared onset columns before extracting the remaining marks.
+  Clef collisions use bounds on individual strokes to skip unreachable samples (PF17).
+  If the gaps alone require another engraving,
+  `stats.labelFailuresPerIteration` records `null` for the skipped placement pass. The last entry
+  always counts actual callouts. Up to three passes widen voice spacing to wrap
   bars, then widen the canvas when an isolated bar still cannot fit. Off stays compact.
   The requested width remains the cache key, with actual engraving width in layout params.
   Wider pages support horizontal browsing and cursor following, included in both-axis
   respacing, pointer geometry, loop edge scrolling, and visible-label assistance tracking.
+  A portrait jump animates up to one viewport of travel (PF14). The renderer mounts the full
+  animated path and keeps the usual overscan around the destination.
   Page loop handles snap across systems using global passage bounds, wrap at horizontal edges,
   and scroll vertically near viewport edges (U59). Pointer capture and cancellation keep edits
   local until release, when `onLoopChange` commits the range.

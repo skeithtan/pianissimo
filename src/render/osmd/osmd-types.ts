@@ -95,8 +95,21 @@ export interface OsmdEngravingRules {
   [key: string]: unknown
 }
 
+/** OSMD 2.2.1's bundled VexFlow only reads the width of SVG text measurements. */
+interface OsmdSvgContext {
+  readonly attributes: Readonly<Record<string, string | number>>
+  measureText(text: string, useTextLength?: boolean): { width: number }
+}
+
 export interface OsmdInstance {
   load(content: string): Promise<unknown>
+  createBackend(
+    type: number,
+    page: OsmdGraphicSheet['MusicPages'][number],
+    idOverride?: string,
+  ): {
+    getContext(): OsmdSvgContext
+  }
   render(): void
   clear(): void
   readonly GraphicSheet: OsmdGraphicSheet

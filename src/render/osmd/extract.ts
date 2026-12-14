@@ -139,13 +139,8 @@ export interface PageExtraction extends Extraction {
   readonly systemOfOcc: readonly number[]
 }
 
-/**
- * Page mode: the same per-note, per-measure and ottava geometry as `extract`, for an engraving
- * wrapped into systems. `staves` are the first system's; `measureEls` / `glyphs` keep the
- * [staff][occ] shape by concatenating the systems' measure groups. Root marks outside the
- * stafflines (braces) go to the system whose staves are nearest.
- */
-export function extractPage(osmd: OsmdInstance, host: HTMLElement, occurrenceCount: number): PageExtraction {
+/** Only noteheads and the bar ranges of systems are needed to decide whether to widen the page. */
+export function readPageMeasures(osmd: OsmdInstance, host: HTMLElement, occurrenceCount: number) {
   const svg = host.querySelector('svg')
   if (!svg) throw new Error(msg('OSMD produced no SVG'))
   substituteScoreFonts(svg)
@@ -174,7 +169,22 @@ export function extractPage(osmd: OsmdInstance, host: HTMLElement, occurrenceCou
     if (systemOfOcc[o]! < systemOfOcc[o - 1]!) throw new Error(msg('OSMD systems are not in bar order'))
   }
 
-  const { graphics, headEls, noteGroupEls, measures } = readMeasures(sheet)
+  let end = 0
+  const ranges = systems.map((_, index) => {
+    const occStart = end
+    while (systemOfOcc[end] === index) end++
+    return { index, occStart, occEnd: end }
+  })
+  return { svg, ...readMeasures(sheet), systems, ranges, systemOfOcc }
+}
+
+/**
+ * Finish the page only when it needs labels. Keep the strip's [staff][occ] shape by
+ * concatenating measure groups. Root marks (braces) go to the nearest system.
+ */
+export function extractPage(page: ReturnType<typeof readPageMeasures>): PageExtraction {
+  const { svg, graphics, headEls, noteGroupEls, measures, systems, ranges, systemOfOcc } = page
+  const staffCount = systems[0]!.StaffLines.length
   const stafflineEls = [...svg.children].filter((c) => c.classList.contains('staffline'))
   if (stafflineEls.length !== systems.length * staffCount)
     throw new Error(msg('Expected {0} stafflines, found {1}', systems.length * staffCount, stafflineEls.length))
@@ -193,14 +203,8 @@ export function extractPage(osmd: OsmdInstance, host: HTMLElement, occurrenceCou
   const ottavas: RawOttava[] = []
   const raw = systems.map((sys, k) => {
     sys.StaffLines.forEach((sl, staff) => readOttavas(sl, staff, stafflineEls[k * staffCount + staff], ottavas))
-    const first = systemOfOcc.indexOf(k)
-    const occStart = first < 0 ? 0 : first
-    let occEnd = occStart
-    while (occEnd < systemOfOcc.length && systemOfOcc[occEnd] === k) occEnd++
     return {
-      index: k,
-      occStart,
-      occEnd,
+      ...ranges[k]!,
       staves: staffGeometry(sys.StaffLines),
       elements: stafflineEls.slice(k * staffCount, (k + 1) * staffCount),
     }
@@ -414,31 +418,99 @@ function isStaffLine(el: Element, b: Box): boolean {
   return el.tagName === 'path' && b.h < 0.6 && b.w > 20 && el.parentElement?.classList.contains('vf-measure') === true
 }
 
+interface SampleRange {
+  readonly bounds: Box
+  readonly from: number
+  readonly to: number
+}
+
+/**
+ * A clef can jump between strokes without adding any length. Bound each drawn segment
+ * separately. A cubic stays within its control points' box and its length lies between
+ * the chord and the control polygon lengths. Allow for rounding at every segment.
+ * Only recognize VexFlow's explicit absolute M, L and C commands. Other paths keep
+ * the complete native sampling pass.
+ */
+function sampleRanges(commands: string, length: number, step: number, pad: number): SampleRange[] | null {
+  const ranges: SampleRange[] = []
+  let x = 0
+  let y = 0
+  let lower = 0
+  let upper = 0
+  for (const command of commands.split(/(?=[a-zA-Z])/)) {
+    const kind = command[0]
+    if (kind !== 'M' && kind !== 'L' && kind !== 'C') return null
+    const values = command
+      .slice(1)
+      .split(/[ ,]/)
+      .map((token) => (token ? Number(token) : NaN))
+    if (values.length !== (kind === 'C' ? 6 : 2) || !values.every(Number.isFinite)) return null
+    if (kind === 'M') {
+      x = values[0]!
+      y = values[1]!
+      continue
+    }
+    const from = lower
+    lower += Math.hypot(values.at(-2)! - x, values.at(-1)! - y) - pad
+    const points = [{ x, y, w: 0, h: 0 }]
+    for (let i = 0; i < values.length; i += 2) {
+      const px = values[i]!
+      const py = values[i + 1]!
+      upper += Math.hypot(px - x, py - y)
+      x = px
+      y = py
+      points.push({ x, y, w: 0, h: 0 })
+    }
+    upper += pad
+    ranges.push({ bounds: inflate(unionAll(points)!, step / 2 + pad), from, to: upper })
+  }
+  return length >= lower && length <= upper ? ranges : null
+}
+
 function sampleOutline(path: SVGPathElement, bounds: Box, out: Obstacle[]): void {
-  const len = path.getTotalLength()
   const step = 4
-  const n = Math.max(2, Math.ceil(len / step))
-  const sample = (i: number): Box => {
-    const p = path.getPointAtLength((len * i) / n)
+  const commands = path.getAttribute('d') ?? ''
+  const sample = (distance: number): Box => {
+    // VexFlow's absolute move gives the first point of the cubic in SVGPoint precision.
+    // Even getPointAtLength(0) can walk a whole clef in WebKit.
+    const move = distance === 0 && /^M(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)C/.exec(commands)
+    const p = move
+      ? { x: Math.fround(Number(move[1])), y: Math.fround(Number(move[2])) }
+      : path.getPointAtLength(distance)
     return { x: p.x - step / 2, y: p.y - step / 2, w: step, h: step }
   }
-  const commands = path.getAttribute('d') ?? ''
   if (!commands.includes('C')) {
-    for (let i = 0; i <= n; i++) out.push(sample(i))
+    const len = path.getTotalLength()
+    const n = Math.max(2, Math.ceil(len / step))
+    for (let i = 0; i <= n; i++) out.push(sample((len * i) / n))
     return
   }
   const cache: (Box | undefined)[] = []
-  const at = (i: number): Box => (cache[i] ??= sample(i))
+  let length: number | undefined
   // Geometry APIs return single-precision coordinates. Allow for rounding far along the score.
   const pad = Math.max(0.1, (Math.abs(bounds.x) + Math.abs(bounds.y) + bounds.w + bounds.h) * 1e-6)
   const continuous = commands.lastIndexOf('M') === 0 && !commands.includes('m')
+  let ranges: SampleRange[] | null | undefined
   out.push({
     ...inflate(bounds, step / 2 + pad),
     sampleHit(query, accept) {
       const hit = (b: Box): boolean => intersects(b, query) && (!accept || accept(b))
+      // The top of a treble clef is its first sample. Many bar numbers hit it immediately.
+      // Even measuring the rest of the curve is expensive on long pages in WebKit.
+      const start = (cache[0] ??= sample(0))
+      if (hit(start)) return true
+      const len = (length ??= path.getTotalLength())
+      const n = Math.max(2, Math.ceil(len / step))
+      const at = (i: number): Box => (cache[i] ??= sample((len * i) / n))
       if (!continuous) {
-        // Moves jump between subpaths at zero arc length. Only the complete path box bounds them.
-        for (let i = 0; i <= n; i++) if (hit(at(i))) return true
+        if (ranges === undefined) ranges = sampleRanges(commands, len, step, pad)
+        const candidates = ranges?.filter((r) => intersects(r.bounds, query))
+        if (candidates?.length === 0) return false
+        for (let i = 1; i <= n; i++) {
+          const distance = (len * i) / n
+          if (candidates && !candidates.some((r) => r.from <= distance && distance <= r.to)) continue
+          if (hit(at(i))) return true
+        }
         return false
       }
       const visit = (first: number, last: number): boolean => {
@@ -452,7 +524,7 @@ function sampleOutline(path: SVGPathElement, bounds: Box, out: Obstacle[]): void
         if (!intersects(inflate(box, radius), query)) return false
         return visit(first, mid - 1) || visit(mid + 1, last)
       }
-      return visit(0, n)
+      return visit(1, n)
     },
   })
 }

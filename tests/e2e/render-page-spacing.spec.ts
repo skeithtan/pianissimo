@@ -33,6 +33,11 @@ test.describe('portrait note-name spacing', () => {
       return { before, after, off, beforeWidth: beforeBar.x1 - beforeBar.x0, afterWidth: afterBar.x1 - afterBar.x0 }
     })
     expect(result.afterWidth).toBeGreaterThan(result.beforeWidth * 1.3)
+    // The tight engraving already needs wider onset gaps. Only the kept page needs
+    // collision checks, unless the number of callouts itself triggers another retry.
+    expect(result.after.stats.labelFailuresPerIteration[0]).toBeNull()
+    expect(result.after.stats.labelFailuresPerIteration.at(-1)).toBe(result.after.stats.placements.callout)
+    expect(result.before.stats.labelFailuresPerIteration).toEqual([result.before.stats.placements.callout])
     expect(result.after.params.labelFontPx).toBe(result.before.params.labelFontPx)
     expect(result.after.labels).toBe(result.before.labels)
     expect(result.after.report.unmappedNotes).toEqual([])
@@ -41,6 +46,7 @@ test.describe('portrait note-name spacing', () => {
     )
     expect(result.off.params.pageWidth).toBe(565)
     expect(result.off.params.iterations).toBe(1)
+    expect(result.off.stats.labelFailuresPerIteration).toEqual([result.off.stats.placements.callout])
   })
 
   test('a capped canvas never grows past the cap and the page fits a phone-wide host (R17)', async ({ page }) => {

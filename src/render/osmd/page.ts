@@ -1,16 +1,16 @@
 import { drawWavyGlissandos } from './glissando'
 import { loadEngravingScore } from './loadScore'
+import { cachePageTextWidths } from './scoreFonts'
 /**
  * Page-mode preparation (portrait; DECISIONS "Portrait page mode"). The same pipeline as the
  * strip's `OsmdRenderer.prepare`, for an engraving wrapped into systems of `pageWidth`:
  *  1. OSMD engraves a normal endless page (`renderSingleHorizontalStaffline: false`) in a hidden
- *     container of the page width;
- *  2. `extractPage` reads per-note, per-measure and per-system geometry, the label obstacles of
- *     each system and the system of every bar;
- *  3. measure numbers are placed at system starts only (R6 placement), labels are reserved per
- *     system against that system's own marks (the same `layoutLabels`), spacing widens like the
- *     strip's when too many labels need callouts;
- *  4. the systems are restacked with a fixed gap (`page/stack.ts`) so reserved labels never meet
+ *     container of the page width.
+ *  2. `readPageMeasures` reads the noteheads and the bar range of each system for onset spacing.
+ *  3. When spacing allows, `extractPage` reads the remaining marks for collision checks. Only
+ *     the opening bar on each system gets a number (R6). Place labels against that system's
+ *     marks and widen the spacing if too many need callouts.
+ *  4. The systems are restacked with a fixed gap (`page/stack.ts`) so reserved labels never meet
  *     the next system, every coordinate moves to page y, and each system becomes one segment.
  */
 import { round, roundBox, unionAll } from '../geom'
@@ -74,7 +74,7 @@ import {
   tagElements,
 } from './adapter'
 import { stageBoundary } from './boundary'
-import { extractPage, type PageExtraction } from './extract'
+import { extractPage, readPageMeasures, type PageExtraction } from './extract'
 import { loadOsmd } from './load'
 import type { OsmdInstance } from './osmd-types'
 
@@ -162,6 +162,7 @@ export async function preparePage(
     renderSingleHorizontalStaffline: false,
   })
   try {
+    cachePageTextWidths(osmd)
     progress('engraving', 0)
     const te = now()
     await loadEngravingScore(osmd, input.renderXml, mod)
@@ -170,7 +171,7 @@ export async function preparePage(
     let extractMs = 0
     let labelMs = 0
     let spacing = options.spacing ?? defaultSpacing(room)
-    const failuresPerIteration: number[] = []
+    const failuresPerIteration: (number | null)[] = []
 
     for (let iteration = 1; ; iteration++) {
       check()
@@ -191,8 +192,29 @@ export async function preparePage(
       progress('extracting', 0)
       await pause()
       const tx = now()
-      const ex = extractPage(osmd, container, input.occurrences.length)
-      const mapping = mapNotes(input.notes, ex.graphics)
+      const page = readPageMeasures(osmd, container, input.occurrences.length)
+      const mapping = mapNotes(input.notes, page.graphics)
+      const units = labelUnits(input, page, mapping)
+      // The onset gaps alone can force another engraving. Skip the remaining SVG
+      // measurements and label placement on a page we already know we will discard.
+      let canRetry = iteration < maxIterations
+      if (canRetry) {
+        const { factor, requiredWidth } = pageSpacing(units, page, label, pageWidth)
+        // A single bar wider than the canvas cap cannot be helped by wider spacing (R17).
+        canRetry = requiredWidth <= widthCap + 1
+        if (canRetry && factor > 1 + 1 / pageWidth) {
+          if (requiredWidth > pageWidth + 1) {
+            pageWidth = Math.ceil(Math.min(widthCap, pageWidth * 3, pageWidth + (requiredWidth - pageWidth) * 1.25))
+            container.style.width = `${pageWidth}px`
+          }
+          const growth = Math.min(3, 1 + (factor - 1) * 1.25)
+          spacing = { ...spacing, voiceSpacingMultiplier: round(spacing.voiceSpacingMultiplier * growth, 3) }
+          failuresPerIteration.push(null)
+          extractMs += now() - tx
+          continue
+        }
+      }
+      const ex = extractPage(page)
       const occurrences = pageOccurrences(input, ex, measureLabel, (text) => numberBoxWidth(text, measure, family))
       extractMs += now() - tx
       check()
@@ -200,53 +222,13 @@ export async function preparePage(
       progress('labels', 0)
       await pause()
       const tlab = now()
-      const units = labelUnits(input, ex, mapping)
       const result = layoutSystemLabels(units, ex, occurrences, label.w, label.h, fontPx, room)
       labelMs += now() - tlab
       failuresPerIteration.push(result.failures.length)
 
-      // A dense bar cannot wrap halfway through. Increasing voice spacing alone makes OSMD
-      // squeeze it back to the same page width, leaving labels in stacks with long leaders.
-      // Grow the canvas as well, preserving onset alignment and full-size notation. The view
-      // allows horizontal browsing/following only when this exceeds the available viewport.
-      const unitsBySystem: LabelUnitInput[][] = ex.systems.map(() => [])
-      for (const unit of units) unitsBySystem[ex.systemOfOcc[unit.occ] ?? 0]!.push(unit)
-      const demands =
-        room === 'all'
-          ? unitsBySystem.map((systemUnits) =>
-              labelSpacingDemand({
-                units: systemUnits,
-                labelW: label.w,
-                labelH: label.h,
-                width: pageWidth,
-              }),
-            )
-          : []
-      const spacingFactor = Math.max(1, ...demands.map((d) => d.factor))
-      // First let whole bars wrap to another line. Only a bar already alone on its system
-      // justifies making the page wider, otherwise ordinary passages would overflow too.
-      const requiredWidth = Math.max(
-        pageWidth,
-        ...demands.map((d, i) => (ex.systems[i]!.occEnd - ex.systems[i]!.occStart === 1 ? d.width : pageWidth)),
-      )
-      const crowded = spacingFactor > 1 + 1 / pageWidth
-      const tooMany = result.failures.length > Math.max(0, units.length * CALLOUT_TOLERANCE)
-      // A capped canvas (R17): a bar alone on its system that needs more than the cap cannot be
-      // helped by spacing (OSMD squeezes it back) and keeps its stacks and callouts; the
-      // engraving stands as it is rather than widening every other system for it.
-      const uncappable = requiredWidth > widthCap + 1
-      if ((crowded || tooMany) && !uncappable && iteration < maxIterations) {
-        const factor = crowded
-          ? Math.min(3, 1 + (spacingFactor - 1) * 1.25)
-          : Math.min(2, Math.max(1.15, result.spacingDemand))
-        if (requiredWidth > pageWidth + 1) {
-          pageWidth = Math.ceil(Math.min(widthCap, pageWidth * 3, pageWidth + (requiredWidth - pageWidth) * 1.25))
-          container.style.width = `${pageWidth}px`
-        }
-        spacing = {
-          voiceSpacingMultiplier: round(spacing.voiceSpacingMultiplier * factor, 3),
-          voiceSpacingAddend: spacing.voiceSpacingAddend,
-        }
+      if (canRetry && result.failures.length > units.length * CALLOUT_TOLERANCE) {
+        const factor = Math.min(2, Math.max(1.15, result.spacingDemand))
+        spacing = { ...spacing, voiceSpacingMultiplier: round(spacing.voiceSpacingMultiplier * factor, 3) }
         continue
       }
 
@@ -389,6 +371,25 @@ export async function preparePage(
     osmd = undefined
     container.remove()
   }
+}
+
+/** Let whole bars wrap first. Only a bar already alone on its system can widen the canvas. */
+function pageSpacing(
+  units: readonly LabelUnitInput[],
+  ex: ReturnType<typeof readPageMeasures>,
+  label: { w: number; h: number },
+  width: number,
+): { factor: number; requiredWidth: number } {
+  const bySystem: LabelUnitInput[][] = ex.ranges.map(() => [])
+  for (const unit of units) bySystem[ex.systemOfOcc[unit.occ] ?? 0]!.push(unit)
+  let factor = 1
+  let requiredWidth = width
+  for (const system of ex.ranges) {
+    const demand = labelSpacingDemand({ units: bySystem[system.index]!, labelW: label.w, labelH: label.h, width })
+    factor = Math.max(factor, demand.factor)
+    if (system.occEnd - system.occStart === 1) requiredWidth = Math.max(requiredWidth, demand.width)
+  }
+  return { factor, requiredWidth }
 }
 
 /**

@@ -1,6 +1,34 @@
+import type { OsmdInstance } from './osmd-types'
+
 /** Engraved prose and digits. Music symbols use the engraver's music glyphs. */
 const fallback = ['Palatino', 'Palatino Linotype', 'Book Antiqua', 'DejaVu Serif', 'Helvetica', 'Arial', 'sans-serif']
 export const SCORE_SERIF = fallback.join(', ')
+
+/**
+ * VexFlow measures each part of an octave mark by inserting SVG text and calling getBBox().
+ * That can force layout of the growing page on every system. Reuse widths within one SVG
+ * backend only (a fresh one per pass). Keep x in the key: WebKit rounds glyph widths
+ * differently at different horizontal positions. Only the baseline y can vary freely.
+ */
+export function cachePageTextWidths(osmd: Pick<OsmdInstance, 'createBackend'>): void {
+  const create = osmd.createBackend.bind(osmd)
+  osmd.createBackend = (...args) => {
+    const backend = create(...args)
+    const context = backend.getContext()
+    const measure = context.measureText.bind(context)
+    const widths = new Map<string, number>()
+    context.measureText = (text, useTextLength = false) => {
+      const { y: _, ...attributes } = context.attributes
+      const key = JSON.stringify([text, useTextLength, attributes])
+      const width = widths.get(key)
+      if (width !== undefined) return { width }
+      const result = measure(text, useTextLength)
+      widths.set(key, result.width)
+      return result
+    }
+    return backend
+  }
+}
 
 function familyName(name: string): string {
   return name

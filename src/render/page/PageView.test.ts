@@ -313,22 +313,34 @@ describe('PageView', () => {
     expect(bottom).toBeLessThanOrEqual(top)
   })
 
-  it('glides back to the first system without mounting the full score during a long rewind', () => {
-    const { v, root } = view(500)
-    v.setCursor(499)
-    v.flushNow()
-    expect(scroller(root).scrollTop).toBeGreaterThan(VIEW_H * 10)
-
+  it('keeps the whole glide filled for long seeks, loop wraps and rewinds without mounting the intervening score', () => {
+    const { v, root, layout } = view(500, { overscan: 0, mountBudget: 0 })
     const sheet = root.querySelector<HTMLElement>('.pn-page-sheet')!
-    const animate = vi.fn(() => ({ cancel: vi.fn() }))
+    const animate = vi.fn((_frames: Keyframe[]) => ({ cancel: vi.fn() }))
     Object.defineProperty(sheet, 'animate', { value: animate })
-    v.wrapTo(0, { rewind: true })
-    v.flushNow()
+    const expectGlide = (system: number, travel: number) => {
+      v.flushNow()
+      expect(v.currentSystem()).toBe(system)
+      const target = scroller(root).scrollTop
+      expect(target).toBe(Math.max(0, restAt(system * (SYSTEM_H + GAP))))
+      expect(animate).toHaveBeenCalledOnce()
+      expect(animate.mock.calls[0]![0][0]!.transform).toBe(`translate3d(0px, ${travel}px, 0)`)
+      animate.mockClear()
+      const top = Math.min(target, target - travel) - PAGE_PAD_TOP
+      const bottom = Math.max(target, target - travel) + VIEW_H - PAGE_PAD_TOP
+      const expected = layout.systems!.filter((s) => s.y1 >= top && s.y0 <= bottom).map((s) => s.index)
+      const mounted = [...root.querySelectorAll<HTMLElement>('.pn-seg')].map((el) => Number(el.dataset['system']))
+      expect(mounted.sort((a, b) => a - b)).toEqual(expected)
+    }
 
-    expect(v.currentSystem()).toBe(0)
-    expect(scroller(root).scrollTop).toBe(0)
-    expect(animate).toHaveBeenCalledOnce()
-    expect(v.stats().mountedSegments).toBeLessThan(12)
+    v.setCursor(400)
+    expectGlide(100, VIEW_H)
+    v.setCursor(120)
+    expectGlide(30, -VIEW_H)
+    v.wrapTo(40)
+    expectGlide(10, -VIEW_H)
+    v.wrapTo(0, { rewind: true })
+    expectGlide(0, -VIEW_H)
   })
 
   it('hands off a spacing change from the visible position during a system-follow glide', () => {
@@ -556,7 +568,8 @@ describe('PageView', () => {
       views.push(v)
       v.flushNow()
       const number = () => [...host.querySelectorAll('.pn-mnum')].find((t) => t.textContent?.startsWith('5'))
-      expect(number()?.textContent).toBe('5 (pass 2)')
+      const original = number()
+      expect(original?.textContent).toBe('5 (pass 2)')
       messages.value = { language: 'fr-FR', strings: { '{0} (pass {1})': '{0} (passage {1})' } }
       expect(number()?.textContent).toBe('5 (passage 2)')
       v.setCursor(40, { smooth: false })
@@ -568,10 +581,10 @@ describe('PageView', () => {
       v.flushNow()
       expect(number()).toBeUndefined()
       messages.value = { language: 'en-US', strings: {} }
-      const parsed = v.stats().parsedSegments
       v.setCursor(4, { smooth: false })
       v.flushNow()
-      expect(v.stats().parsedSegments).toBe(parsed)
+      // The return can parse neighbors skipped on the way out. This number must come from the cache.
+      expect(number()).toBe(original)
       expect(number()?.textContent).toBe('5 (pass 2)')
     } finally {
       readMessagesWith(() => ({ language: 'en-US', strings: {} }))
