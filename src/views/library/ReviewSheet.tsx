@@ -132,6 +132,7 @@ function ReviewForm({
         )}
       </Notice>
       <ImportSummaryView
+        model={pkg.model}
         summary={summary}
         draft={draft}
         gate={gate}

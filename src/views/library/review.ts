@@ -131,28 +131,30 @@ export interface ImportIssues {
   readonly warnings: ImportSummary['diagnostics']['list']
   readonly unsupported: ImportSummary['unsupported']
   readonly timingIssues: ImportSummary['timingIssues']
-  readonly tempoConflicts: boolean
   readonly any: boolean
 }
 
 export function importIssues(summary: ImportSummary): ImportIssues {
-  // Hand and tempo questions have dedicated controls in the review.
+  // Hand and tempo questions have dedicated controls in the review. Each unsupported passage
+  // also has a warning; the passage list already reports it.
   const warnings = summary.diagnostics.list.filter(
-    (d) => d.severity === 'warning' && d.code !== 'tempo-missing' && d.code !== 'hand-ambiguous',
+    (d) =>
+      d.severity === 'warning' &&
+      d.code !== 'tempo-missing' &&
+      d.code !== 'hand-ambiguous' &&
+      !d.code.startsWith('unsupported'),
   )
   const { unsupported, timingIssues } = summary
-  const tempoConflicts = summary.tempo.conflicts > 0
   return {
     warnings,
     unsupported,
     timingIssues,
-    tempoConflicts,
-    any: warnings.length > 0 || unsupported.length > 0 || timingIssues.length > 0 || tempoConflicts,
+    any: warnings.length > 0 || unsupported.length > 0 || timingIssues.length > 0,
   }
 }
 
 /**
- * Nothing in the review needs an answer or a look (DECISIONS L12): the score states its tempo and
+ * Nothing in the review needs an answer or a look (DECISIONS L12, L16): a solo score states its tempo and
  * hands, has no import errors and nothing the review would warn about.
  */
 export function needsNoAnswer(summary: ImportSummary, draft: ReviewDraft): boolean {

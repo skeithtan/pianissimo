@@ -355,7 +355,7 @@
   white-space: nowrap;
 }
 .tag[data-tone='warning'] {
-  background: var(--warning-bg);
+  background: color-mix(in srgb, var(--warning-bg) 52%, var(--bg-elevated));
   color: var(--warning);
 }
 .tag[data-tone='success'] {
@@ -366,42 +366,17 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
-.diagList {
-  margin: var(--space-2) 0 0;
-  padding-left: var(--space-5);
-  font-size: var(--text-s);
-}
-
 /* ---------------------------------------------------------------- summary */
 
 .summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
   gap: var(--space-4);
 }
 .summaryHead h3 {
   font-size: var(--text-xl);
   overflow-wrap: anywhere;
-}
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-}
-.fact {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-m);
-  background: var(--bg-sunken);
-}
-.fact dt {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-}
-.fact dd {
-  margin: 0;
-  font-size: var(--text-l);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .section {
   display: grid;
@@ -412,11 +387,7 @@
   border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
 }
 .section[data-state='needs'] {
-  border-color: var(--warning);
-  box-shadow: inset 4px 0 0 var(--warning);
-}
-.section[data-state='ok'] {
-  box-shadow: inset 4px 0 0 var(--success);
+  background: color-mix(in srgb, var(--bg-sunken) 32%, var(--bg-elevated));
 }
 .sectionHead {
   display: flex;
@@ -428,70 +399,6 @@
 .sectionHead h4 {
   margin: 0;
   font-size: var(--text-m);
-}
-.handLines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-1);
-}
-.handLines li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-}
-.handLines strong {
-  color: var(--fg);
-}
-.handLines li[data-hand='R'] strong {
-  color: var(--color-right-hand);
-}
-.handLines li[data-hand='L'] strong {
-  color: var(--color-left-hand);
-}
-.handLines span {
-  color: var(--fg-muted);
-}
-.voices {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-.voice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
-}
-.voice:last-child {
-  border-bottom: 0;
-}
-.voice > div:first-child {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.voice small {
-  color: var(--fg-muted);
-}
-.tempoLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-l);
-  font-weight: 700;
-}
-.tempoIcon {
-  height: 1.25em;
-  width: auto;
 }
 .tempoEntry {
   display: grid;
@@ -520,55 +427,28 @@
   font-size: var(--text-s);
   margin: 0;
 }
-.checks {
-  display: grid;
-  gap: var(--space-2);
-}
-.check {
-  border: 1px solid var(--border);
-  /* Concentric with the tag in its corner (U174): half the tag's height (about 21 px) plus the
-     summary's 12 px padding and the border. */
-  border-radius: 24px;
-  background: var(--bg-elevated);
-}
-.check summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch);
-  padding: 0 var(--space-3);
-  cursor: pointer;
-  list-style: none;
-}
-.check summary::-webkit-details-marker {
-  display: none;
-}
-.check summary > span:first-of-type {
-  flex: 1;
-  font-weight: 600;
-}
-.check[open] summary .chevron {
-  transform: rotate(90deg);
-}
-.checkBody {
-  padding: 0 var(--space-4) var(--space-3);
-  font-size: var(--text-s);
-}
-.checkBody ul {
-  margin: 0;
-  padding-left: var(--space-5);
-}
 .blockers {
   margin: 0;
   padding-left: var(--space-5);
 }
+.summary[data-compact] {
+  gap: var(--space-3);
+}
+
+.summary[data-compact] .section {
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 .footer {
   position: sticky;
   bottom: calc(-1 * var(--space-5));
   margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
   padding: var(--space-3) var(--space-5) var(--space-4);
   background: var(--bg-elevated);
-  border-top: 1px solid var(--border);
+  z-index: 1;
   display: grid;
   gap: var(--space-2);
 }

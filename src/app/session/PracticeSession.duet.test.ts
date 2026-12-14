@@ -16,7 +16,17 @@ describe('duet rehearsal', async () => {
     expect(h.backend.ons().map((n) => n.note)).toContain(59)
     h.step(900)
     h.tap(79)
-    expect(h.attempts[0]?.context.duet).toEqual({ piano: 1, partner: true })
+    const recorded = h.attempts[0]!
+    expect(recorded.context.duet).toEqual({ piano: 1, partner: true })
+    // A pass played from memory belongs to this part and mix, even after changing pianos.
+    h.session.seedMemoryMap([{ ...recorded, context: { ...recorded.context, memory: true } }])
+    expect(h.session.memoryMap.get().states[0]).toBeTruthy()
+    h.session.setDuet({ piano: 2, partner: true })
+    h.frames.flush()
+    expect(h.session.memoryMap.get().states[0]).toBe(0)
+    h.session.setDuet({ piano: 1, partner: true })
+    h.frames.flush()
+    expect(h.session.memoryMap.get().states[0]).toBeTruthy()
   })
   it('switches targets without reopening the piece and removes automatic sound while muted', async () => {
     const h = harness(model)

@@ -1,26 +1,30 @@
 import { settings } from '../../app/state'
 import { importMessage } from '../../i18n/importMessage'
-import { msg } from '../../i18n/messages'
+import { messageLanguage, msg } from '../../i18n/messages'
 /**
  * Import summary (spec "MusicXML score import": selected piano parts, hand assignments,
  * numerical tempo, and any missing or unsupported information; the checks before scored
  * practice). The two things the user must settle — hands and tempo — come first; the score
- * check follows as expandable rows with counts so nothing is silently dropped.
+ * check groups the individual findings in a grid.
  *
- * No score preview here: it would need the notation engine (spec "Deferred assets"); the
- * piece's notation appears in Practice (DECISIONS L4).
+ * A duet supplies a piano picker with a shared excerpt (DECISIONS L16).
  */
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
+import { useId, useState } from 'preact/hooks'
+import { useFadePresence } from '../../ui/fade'
+import { ImportDetails, Reveal, ScoreContents, TempoProfile } from './ReviewPanels'
+import { ScoreChecks } from './ScoreChecks'
+import review from './review.module.css'
 import type { ImportSummary as Summary, SummaryVoice } from '../../core/import/summary'
-import type { Hand } from '../../core/model/score'
+import type { Hand, ScoreModel } from '../../core/model/score'
 import { BeatUnitIcon } from '../../ui/BeatUnitIcon'
-import { Button, Notice, Segmented } from '../../ui/controls'
+import { ImportNotice } from './ImportNotice'
+import { Button, Segmented } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
 import { formatBpm } from '../../ui/speed'
 import {
   BEAT_UNIT_CHOICES,
-  describeCrossStaff,
+  staffName,
   describeStaffUse,
   handLines,
   importIssues,
@@ -39,6 +43,7 @@ const HAND_OPTIONS = [
 ] as const
 
 export function ImportSummaryView({
+  model,
   summary,
   draft,
   gate,
@@ -48,6 +53,7 @@ export function ImportSummaryView({
   compact = false,
   children,
 }: {
+  model: ScoreModel
   summary: Summary
   draft: ReviewDraft
   gate: ReviewGate
@@ -61,66 +67,50 @@ export function ImportSummaryView({
   children?: ComponentChildren
 }) {
   const c = summary.counts
-  const bars = c.occurrences === c.measures ? `${c.measures}` : msg('{0} ({1} played)', c.measures, c.occurrences)
   const needsHands = !summary.handsConfirmed
   const assignedHands = handLines(summary.voices, draft.hands).filter((line) => line.notes > 0)
-  const facts = (
-    <dl class={styles.facts} aria-label={msg('Score contents')}>
-      <Fact label={msg('Bars')} value={bars} />
-      <Fact label={msg('Notes')} value={String(c.performedNotes)} />
-      <Fact label={msg('Chords')} value={String(c.chords)} />
-      <Fact label={msg('Voices')} value={String(c.voices)} />
-      <Fact label={msg('Ties')} value={String(c.tiedContinuations)} />
-      <Fact label={msg('Tuplet notes')} value={String(c.tupletNotes)} />
-    </dl>
-  )
+  const facts = <ScoreContents counts={c} />
   const hands = <HandsSection summary={summary} draft={draft} onDraft={onDraft} editHands={editHands} />
-  const tempo = <TempoSection summary={summary} draft={draft} gate={gate} onDraft={onDraft} tempoEntry={tempoEntry} />
+  const tempo = (
+    <TempoSection model={model} summary={summary} draft={draft} gate={gate} onDraft={onDraft} tempoEntry={tempoEntry} />
+  )
   return (
-    <div class={styles.summary}>
-      <header class={styles.summaryHead}>
-        <h3>{summary.title}</h3>
-        {summary.composer ? <p class={styles.composer}>{summary.composer}</p> : null}
-        {children ? null : (
-          <p class={styles.muted}>
-            {summary.parts
-              .map((p) => `${p.name} (${p.staffCount} ${p.staffCount === 1 ? msg('staff') : msg('staves')})`)
-              .join(' + ')}
-          </p>
-        )}
-      </header>
-      {children}
-
-      {compact ? (
-        <>
-          {summary.diagnostics.errors > 0 ? (
-            <Notice tone="danger">
-              <strong>{msg('This score needs a correction before it can be added.')}</strong>
-              <ul class={importStyles.issues}>
-                {summary.diagnostics.list
-                  .filter((d) => d.severity === 'error')
-                  .map((d, i) => (
-                    <li key={i}>
-                      {d.measure ? msg('Bar {0}: ', d.measure) : ''}
-                      {formatDiagnostic(d, settings.value.naming)}
-                    </li>
-                  ))}
-              </ul>
-            </Notice>
-          ) : null}
-          {needsHands ? hands : null}
-          {tempoEntry ? tempo : null}
-          {gate.canSave && !children ? (
-            <p class={importStyles.ready}>
-              <Icon name="check" size={18} />
-              {msg('Ready to open')}
+    <div class={styles.summary} data-compact={compact || undefined}>
+      <header class={compact ? importStyles.masthead : styles.summaryHead}>
+        <div>
+          <h3>{summary.title}</h3>
+          {summary.composer ? <p class={styles.composer}>{summary.composer}</p> : null}
+          {children ? null : (
+            <p class={styles.muted}>
+              {summary.parts
+                .map((p) => `${p.name} (${p.staffCount} ${p.staffCount === 1 ? msg('staff') : msg('staves')})`)
+                .join(' + ')}
             </p>
-          ) : null}
+          )}
+        </div>
+        {compact ? (
           <dl class={importStyles.overview}>
             {!needsHands ? (
               <div>
                 <dt>{msg('Hands')}</dt>
                 <dd>
+                  {draft.duet ? (
+                    <svg
+                      width="26"
+                      height="22"
+                      viewBox="0 0 28 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="10" cy="8" r="3.6" />
+                      <path d="M3 20v-1a7 5 0 0 1 14 0v1M18 5a3.5 3.5 0 0 1 0 7m2 2c3 .5 5 2 5 5v1" />
+                    </svg>
+                  ) : (
+                    <Icon name="hand" size={20} />
+                  )}
                   {draft.duet
                     ? msg('Four hands')
                     : assignedHands.length === 2
@@ -131,8 +121,27 @@ export function ImportSummaryView({
                 </dd>
               </div>
             ) : null}
+            <div>
+              <dt>{msg('Bars')}</dt>
+              <dd>
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 5v14M21 5v14M18 5v14M3 5h18M3 19h18" />
+                  <path d="M3 8.5h15M3 12h15M3 15.5h15" stroke-width="1" />
+                </svg>
+                {c.measures === 1 ? msg('1 bar') : msg('{0} bars', c.measures)}
+              </dd>
+            </div>
             {!tempoEntry && summary.tempo.initial ? (
-              <div>
+              <div title={msg('Tempo from the score')}>
                 <dt>{msg('Tempo from the score')}</dt>
                 <dd
                   class={importStyles.tempo}
@@ -144,16 +153,39 @@ export function ImportSummaryView({
               </div>
             ) : null}
           </dl>
+        ) : null}
+      </header>
+      {children}
+
+      {compact ? (
+        <>
+          {summary.diagnostics.errors > 0 ? (
+            <ImportNotice blocking title={msg('This score needs a correction before it can be added.')}>
+              <ul>
+                {summary.diagnostics.list
+                  .filter((d) => d.severity === 'error')
+                  .map((d, i) => (
+                    <li key={i}>{formatDiagnostic(d, settings.value.naming)}</li>
+                  ))}
+              </ul>
+            </ImportNotice>
+          ) : null}
+          {needsHands ? hands : null}
+          {tempoEntry ? tempo : null}
+          {gate.canSave && !children ? (
+            <p class={importStyles.ready}>
+              <Icon name="check" size={18} />
+              {msg('Ready to open')}
+            </p>
+          ) : null}
           <ImportIssues summary={summary} />
-          <details class={importStyles.details}>
-            <summary>{msg('Import details')}</summary>
-            <div class={importStyles.detailsBody}>
-              {!needsHands ? hands : null}
-              {!tempoEntry ? tempo : null}
-              {facts}
-              <ScoreChecks summary={summary} />
-            </div>
-          </details>
+          <ImportDetails>
+            {!needsHands ? hands : null}
+            {/* The header already gives a single tempo. */}
+            {!tempoEntry && summary.tempo.segments > 1 ? tempo : null}
+            {facts}
+            <ScoreChecks summary={summary} compact />
+          </ImportDetails>
         </>
       ) : (
         <>
@@ -169,49 +201,50 @@ export function ImportSummaryView({
 
 /** Report anything that changes what the player can practice before the optional technical report. */
 function ImportIssues({ summary }: { summary: Summary }) {
-  const { warnings, unsupported, timingIssues, tempoConflicts, any } = importIssues(summary)
+  const { warnings, unsupported, timingIssues, any } = importIssues(summary)
   if (!any) return null
-  const timingBars = [...new Set(timingIssues.map((issue) => issue.bar))]
+  const bars = [...new Set(timingIssues.map((issue) => issue.bar))]
+  const fermata = bars.length === 1 && timingIssues.every((issue) => issue.kind === 'fermata')
   return (
-    <Notice tone="warning">
-      <strong>{msg('Before you play')}</strong>
-      <ul class={importStyles.issues}>
+    <ImportNotice title={msg('Before you play')}>
+      <ul>
         {unsupported.map((passage, i) => (
           <li key={`unsupported-${i}`}>
-            {passage.bars.includes('–') ? msg('Bars') : msg('Bar')} {passage.bars}: {importMessage(passage.message)}{' '}
-            {msg('You can view this passage, but it cannot be scored.')}
+            <span class={importStyles.location}>
+              {passage.bars.includes('–') ? msg('Bars') : msg('Bar')} {passage.bars}
+            </span>
+            {importMessage(passage.message)}
           </li>
         ))}
-        {timingIssues.length ? (
+        {unsupported.length ? (
+          <li>
+            {unsupported.length === 1
+              ? msg('You can view this passage, but it cannot be scored.')
+              : msg('You can view these passages, but they cannot be scored.')}
+          </li>
+        ) : null}
+        {fermata ? (
+          <li>
+            <span class={importStyles.location}>{msg('Bar {0}', bars[0]!)}</span>{' '}
+            {msg(
+              'Hold the fermata as long as you like. Pianissimo checks your notes and skips timing across the pause.',
+            )}
+          </li>
+        ) : bars.length ? (
           <li>
             {msg(
-              timingBars.length === 1
+              bars.length === 1
                 ? 'Timing is not scored across the timing mark in bar {0}.'
                 : 'Timing is not scored across the timing marks in bars {0}.',
-              timingBars.join(', '),
+              bars.join(', '),
             )}
           </li>
         ) : null}
-        {tempoConflicts ? (
-          <li>{msg('Some playback tempos differ from the printed marks. The printed tempos are used.')}</li>
-        ) : null}
         {warnings.map((warning, i) => (
-          <li key={`warning-${i}`}>
-            {warning.measure ? msg('Bar {0}: ', warning.measure) : ''}
-            {formatDiagnostic(warning, settings.value.naming)}
-          </li>
+          <li key={`warning-${i}`}>{formatDiagnostic(warning, settings.value.naming)}</li>
         ))}
       </ul>
-    </Notice>
-  )
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div class={styles.fact}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
+    </ImportNotice>
   )
 }
 
@@ -226,6 +259,70 @@ function StateTag({ ok, okText, needsText }: { ok: boolean; okText: string; need
 
 function voiceTitle(v: SummaryVoice, multiPart: boolean): string {
   return multiPart ? msg('Voice {0} · {1}', v.voice, v.partName) : msg('Voice {0}', v.voice)
+}
+
+/** Draw the home and destination staves. The arrow shows direction, never a particular pitch. */
+function StaffCrossing({
+  voice: v,
+  staffCount,
+  multiPart,
+}: {
+  voice: SummaryVoice
+  staffCount: number
+  multiPart: boolean
+}) {
+  const away = Object.entries(v.notesPerStaff).filter(([staff, count]) => Number(staff) !== v.homeStaff && count > 0)
+  const staves = [v.homeStaff, ...away.map(([staff]) => Number(staff))].sort((a, b) => a - b)
+  const y = (staff: number) => 10 + staves.indexOf(staff) * 23
+  const start = y(v.homeStaff)
+  const bars = v.crossStaffBars
+  return (
+    <div class={review.crossing}>
+      <svg viewBox={'0 0 62 ' + (staves.length * 23 - 3)} width="62" aria-hidden="true">
+        {staves.map((staff) => (
+          <path
+            key={staff}
+            d={[-8, -4, 0, 4, 8].map((offset) => 'M1 ' + (y(staff) + offset) + 'h60').join('')}
+            stroke="currentColor"
+            opacity=".36"
+            stroke-width=".85"
+          />
+        ))}
+        <ellipse cx="9" cy={start} rx="4.3" ry="3" fill="currentColor" />
+        {away.map(([staff]) => {
+          const end = y(Number(staff))
+          return (
+            <g key={staff}>
+              <path
+                d={'M15 ' + start + 'C30 ' + start + ' 29 ' + end + ' 44 ' + end + 'm-4 -4 4 4 -4 4'}
+                stroke="currentColor"
+                stroke-width="1.8"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <ellipse cx="54" cy={end} rx="4.3" ry="3" fill="currentColor" />
+            </g>
+          )
+        })}
+      </svg>
+      <div>
+        <strong>{voiceTitle(v, multiPart)}</strong>
+        {away.map(([staff, count]) => (
+          <span key={staff}>
+            {msg(count === 1 ? '{0} note on {1}' : '{0} notes on {1}', count, staffName(Number(staff), staffCount))}
+          </span>
+        ))}
+        <span class={review.bars} title={bars.join(', ')}>
+          {bars.length === 1 ? msg('Bar') : msg('Bars')}
+          {bars.slice(0, 6).map((b) => (
+            <b key={b}>{b}</b>
+          ))}
+          {bars.length > 6 ? msg('…and {0} more', bars.length - 6) : null}
+        </span>
+      </div>
+    </div>
+  )
 }
 
 function HandsSection({
@@ -244,14 +341,36 @@ function HandsSection({
   const staffCount = summary.counts.staves
   const crossStaff = summary.voices.filter((v) => v.crossStaffBars.length > 0 && !v.ambiguous)
   const [opened, setOpened] = useState(false)
-  const editing = editHands || opened
-  const expanded = !draft.handsConfirmed || editing
+  const expanded = !draft.handsConfirmed || editHands || opened
+  const id = useId()
+  const changed = summary.voices.some((v) => (draft.hands[v.key] ?? v.hand) !== v.hand)
   const setHand = (key: string, hand: Hand) => onDraft({ ...draft, hands: { ...draft.hands, [key]: hand } })
+  const number = new Intl.NumberFormat(messageLanguage())
+  const presence = useFadePresence(expanded, 300)
   return (
-    <section class={styles.section} data-state={draft.handsConfirmed ? 'ok' : 'needs'} aria-labelledby="import-hands">
-      <div class={styles.sectionHead}>
+    <section class={review.hands} aria-labelledby="import-hands">
+      <div class={review.heading}>
         <h4 id="import-hands">{msg('Hands')}</h4>
-        <StateTag ok={draft.handsConfirmed} okText={msg('From the score')} needsText={msg('Needs your confirmation')} />
+        {draft.handsConfirmed ? (
+          <span class={review.origin}>
+            <Icon name="check" size={14} />
+            {changed ? msg('Hands reassigned') : msg('From the score')}
+          </span>
+        ) : null}
+        {!draft.handsConfirmed ? (
+          <StateTag ok={false} okText="" needsText={msg('Needs your confirmation')} />
+        ) : !editHands ? (
+          <button
+            type="button"
+            class={review.edit}
+            aria-controls={id}
+            aria-expanded={opened}
+            onClick={() => setOpened(!opened)}
+          >
+            <Icon name={opened ? 'check' : 'pencil'} size={17} />
+            {opened ? msg('Done') : msg('Change hands')}
+          </button>
+        ) : null}
       </div>
       {!draft.handsConfirmed ? (
         <p class={styles.muted}>
@@ -263,81 +382,72 @@ function HandsSection({
                 'Some voices have notes on both staves in similar numbers, so the file does not say which hand plays them. Choose a hand, then confirm.',
               )}
         </p>
-      ) : (
-        <ul class={styles.handLines} aria-label={msg('Hands')}>
-          {handLines(summary.voices, draft.hands).map((line) => (
-            <li key={line.hand} data-hand={line.hand}>
-              <strong>{line.hand === 'R' ? msg('Right hand') : msg('Left hand')}</strong>
-              <span>
-                {line.voices ? `${line.voices[0]!.toUpperCase()}${line.voices.slice(1)}` : msg('No voices')}
-                {line.notes ? msg(' · {0} notes', line.notes) : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {draft.handsConfirmed && !editing && crossStaff.length > 0 ? (
-        <p class={styles.muted}>
-          {crossStaff
-            .map((v) => msg('{0} stays one hand: {1}.', voiceTitle(v, multiPart), describeCrossStaff(v, staffCount)))
-            .join(' ')}
-        </p>
       ) : null}
-      {expanded ? (
-        <ul class={styles.voices}>
-          {summary.voices.map((v) => (
-            <li key={v.key} class={styles.voice}>
-              <div>
-                <span>
-                  <strong>{voiceTitle(v, multiPart)}</strong>{' '}
+      <ul class={review.handPair} aria-label={msg('Hands')}>
+        {handLines(summary.voices, draft.hands).map((line) => (
+          <li key={line.hand} data-hand={line.hand}>
+            <div class={review.handTitle}>
+              <Icon name={line.hand === 'R' ? 'hand' : 'handLeft'} size={22} />
+              <strong>{line.hand === 'R' ? msg('Right hand') : msg('Left hand')}</strong>
+              <span>{msg(line.notes === 1 ? '{0} note' : '{0} notes', number.format(line.notes))}</span>
+            </div>
+            <span class={review.assigned} aria-live="polite">
+              {line.voices ? line.voices[0]!.toUpperCase() + line.voices.slice(1) : msg('No voices')}
+            </span>
+            {crossStaff
+              .filter((v) => (draft.hands[v.key] ?? v.hand) === line.hand)
+              .map((v) => (
+                <StaffCrossing key={v.key} voice={v} staffCount={staffCount} multiPart={multiPart} />
+              ))}
+          </li>
+        ))}
+      </ul>
+      <Reveal open={expanded} id={id}>
+        {expanded || presence.mounted ? (
+          <ul class={review.voices}>
+            {summary.voices.map((v) => (
+              <li key={v.key} class={review.voice} data-hand={draft.hands[v.key] ?? v.hand}>
+                <div>
+                  <strong>{voiceTitle(v, multiPart)}</strong>
                   {v.ambiguous ? (
                     <span class={styles.tag} data-tone="warning">
                       {msg('Split between staves')}
                     </span>
                   ) : null}
-                </span>
-                <small>
-                  {msg('Notes:')} {describeStaffUse(v.notesPerStaff, staffCount) || msg('none')}
-                  {v.crossStaffBars.length > 0 && !v.ambiguous ? ` (${describeCrossStaff(v, staffCount)})` : ''}
-                </small>
-              </div>
-              <Segmented
-                compact
-                label={msg('Hand for {0}', voiceTitle(v, multiPart))}
-                value={draft.hands[v.key] ?? v.hand}
-                options={HAND_OPTIONS.map((o) => ({ ...o, label: msg(o.label) }))}
-                onChange={(hand) => setHand(v.key, hand)}
-              />
-            </li>
-          ))}
-        </ul>
+                  <small>
+                    {msg('Notes:')} {describeStaffUse(v.notesPerStaff, staffCount) || msg('none')}
+                  </small>
+                </div>
+                <Segmented
+                  compact
+                  label={msg('Hand for {0}', voiceTitle(v, multiPart))}
+                  value={draft.hands[v.key] ?? v.hand}
+                  options={HAND_OPTIONS.map((o) => ({ ...o, label: msg(o.label) }))}
+                  onChange={(hand) => setHand(v.key, hand)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Reveal>
+      {!draft.handsConfirmed ? (
+        <Button variant="primary" icon="check" onClick={() => onDraft({ ...draft, handsConfirmed: true })}>
+          {msg('Confirm hands')}
+        </Button>
       ) : null}
-      <div>
-        {!draft.handsConfirmed ? (
-          <Button variant="primary" icon="check" onClick={() => onDraft({ ...draft, handsConfirmed: true })}>
-            {msg('Confirm hands')}
-          </Button>
-        ) : editHands ? null : opened ? (
-          <Button icon="check" onClick={() => setOpened(false)}>
-            {msg('Done')}
-          </Button>
-        ) : (
-          <Button icon="hand" onClick={() => setOpened(true)}>
-            {msg('Change hands')}
-          </Button>
-        )}
-      </div>
     </section>
   )
 }
 
 function TempoSection({
+  model,
   summary,
   draft,
   gate,
   onDraft,
   tempoEntry,
 }: {
+  model: ScoreModel
   summary: Summary
   draft: ReviewDraft
   gate: ReviewGate
@@ -346,40 +456,16 @@ function TempoSection({
 }) {
   const t = summary.tempo
   if (!tempoEntry && t.present && t.initial) {
-    const changes = t.segments - 1
     return (
-      <section class={styles.section} data-state="ok" aria-labelledby="import-tempo">
-        <div class={styles.sectionHead}>
+      <section aria-labelledby="import-tempo">
+        <div class={review.heading}>
           <h4 id="import-tempo">{msg('Tempo')}</h4>
-          <StateTag ok okText={msg('From the score')} needsText="" />
+          <span class={review.origin}>
+            <Icon name="check" size={14} />
+            {msg('From the score')}
+          </span>
         </div>
-        <p class={styles.tempoLine} aria-label={`${msg(t.initial.beatUnitName)} = ${formatBpm(t.initial.beatBpm)}`}>
-          <BeatUnitIcon unit={t.initial.beatUnit} class={styles.tempoIcon} />
-          <span>= {formatBpm(t.initial.beatBpm)}</span>
-        </p>
-        <p class={styles.muted}>
-          {changes > 0
-            ? msg(
-                '{0} tempo change{1} (quarter note {2}–{3} per minute).',
-                changes,
-                changes === 1 ? '' : 's',
-                formatBpm(t.minQuarterBpm ?? 0),
-                formatBpm(t.maxQuarterBpm ?? 0),
-              )
-            : msg('One tempo throughout.')}{' '}
-          {msg('You can practice at any speed. This is the reference tempo.')}
-        </p>
-        {t.conflicts > 0 ? (
-          <p class={styles.muted}>
-            <span class={styles.tag} data-tone="warning">
-              {msg('Review')}
-            </span>{' '}
-            {t.conflicts === 1 ? msg('One place states') : msg('{0} places state', t.conflicts)}{' '}
-            {msg(
-              'a playback tempo that disagrees with the printed metronome mark. The printed mark is used (see the warnings below).',
-            )}
-          </p>
-        ) : null}
+        <TempoProfile tempo={t} model={model} />
       </section>
     )
   }
@@ -430,222 +516,6 @@ function TempoSection({
           </p>
         ) : null}
       </div>
-    </section>
-  )
-}
-
-function Check({
-  title,
-  count,
-  tone,
-  children,
-}: {
-  title: string
-  count: string
-  tone?: 'warning' | 'danger'
-  children: ComponentChildren
-}) {
-  return (
-    <details class={styles.check}>
-      <summary>
-        <span class={styles.chevron} aria-hidden="true">
-          ›
-        </span>
-        <span>{title}</span>
-        <span class={styles.tag} data-tone={tone}>
-          {count}
-        </span>
-      </summary>
-      <div class={styles.checkBody}>{children}</div>
-    </details>
-  )
-}
-
-function ScoreChecks({ summary }: { summary: Summary }) {
-  const d = summary.diagnostics
-  const errors = d.list.filter((x) => x.severity === 'error')
-  const warnings = d.list.filter((x) => x.severity === 'warning')
-  const infos = d.list.filter((x) => x.severity === 'info')
-  const where = (m: { measure?: string }) => (m.measure ? msg('Bar {0}: ', m.measure) : '')
-  const r = summary.repeats
-  const ch = summary.changes
-  return (
-    <section class={styles.checks} aria-labelledby="import-checks">
-      <h4 id="import-checks" class={styles.sectionHead}>
-        {msg('Score check')}
-      </h4>
-      {errors.length > 0 ? (
-        <Check title={msg('Errors')} count={String(errors.length)} tone="danger">
-          <ul>
-            {errors.map((x, i) => (
-              <li key={i}>{where(x) + formatDiagnostic(x, settings.value.naming)}</li>
-            ))}
-          </ul>
-        </Check>
-      ) : null}
-      <Check
-        title={msg('Unsupported passages')}
-        count={summary.unsupported.length ? String(summary.unsupported.length) : msg('None found')}
-        {...(summary.unsupported.length ? { tone: 'warning' as const } : {})}
-      >
-        {summary.unsupported.length ? (
-          <>
-            <p class={styles.muted}>
-              {msg('You can view these bars, but they are left out of scored practice. No notes are dropped.')}
-            </p>
-            <ul>
-              {summary.unsupported.map((u, i) => (
-                <li key={i}>
-                  {u.bars.includes('–') ? msg('Bars') : msg('Bar')} {u.bars}: {importMessage(u.message)}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p class={styles.muted}>{msg('Everything in the selected parts can be scored.')}</p>
-        )}
-      </Check>
-      <Check
-        title={msg('Timing issues')}
-        count={summary.timingIssues.length ? String(summary.timingIssues.length) : msg('None found')}
-        {...(summary.timingIssues.length ? { tone: 'warning' as const } : {})}
-      >
-        {summary.timingIssues.length ? (
-          <>
-            <p class={styles.muted}>
-              {msg('Fermatas, rit. and similar marks have no exact duration, so timing is not scored across them.')}
-            </p>
-            <ul>
-              {summary.timingIssues.map((t, i) => (
-                <li key={i}>
-                  {msg('Bar')} {t.bar}: {importMessage(t.text)}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p class={styles.muted}>{msg('No fermatas or verbal tempo changes.')}</p>
-        )}
-      </Check>
-      <Check
-        title={msg('Ottava lines')}
-        count={summary.ottavas.length ? String(summary.ottavas.length) : msg('None found')}
-      >
-        {summary.ottavas.length ? (
-          <ul>
-            {summary.ottavas.map((o) => (
-              <li key={o.index}>
-                {msg(
-                  o.staff === 0 ? '{0} on the upper staff, {1} ({2})' : '{0} on the lower staff, {1} ({2})',
-                  o.label,
-                  o.fromBar === o.toBar ? msg('bar {0}', o.fromBar) : msg('bars {0}–{1}', o.fromBar, o.toBar),
-                  msg(o.notes === 1 ? '{0} note' : '{0} notes', o.notes),
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class={styles.muted}>{msg('No 8va, 8vb or 15ma lines.')}</p>
-        )}
-      </Check>
-      <Check
-        title={msg('Rolled chords')}
-        count={summary.rolls.length ? String(summary.rolls.length) : msg('None found')}
-      >
-        {summary.rolls.length ? (
-          <ul>
-            {summary.rolls.map((g) => (
-              <li key={g.index}>
-                {msg('Bar')} {g.bar}: {g.pitches} {msg('notes, rolled')} {msg(g.direction)}
-                {g.directionDefaulted ? msg(' (direction not marked)') : ''}
-                {g.crossStaff ? msg(', across both staves') : ''}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class={styles.muted}>{msg('No arpeggiated chords.')}</p>
-        )}
-      </Check>
-      <Check
-        title={msg('Repeats')}
-        count={r.unfolded ? msg('{0} bars repeat', r.repeatedBars.length) : msg('None found')}
-      >
-        {r.unfolded ? (
-          <>
-            <p class={styles.muted}>
-              {msg('Repeats are played out in order. A repeated bar shows as, for example, “12 (pass 2)”.')}
-            </p>
-            <ul>
-              {r.repeatedBars.slice(0, 12).map((b) => (
-                <li key={b.bar}>
-                  {msg('Bar')} {b.bar}: {b.passes} {msg('passes')}
-                </li>
-              ))}
-              {r.repeatedBars.length > 12 ? <li>{msg('…and {0} more', r.repeatedBars.length - 12)}</li> : null}
-            </ul>
-            {r.endings.length ? (
-              <p class={styles.muted}>
-                {msg('Endings:')} {r.endings.join(', ')}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p class={styles.muted}>{msg('The score plays straight through.')}</p>
-        )}
-      </Check>
-      <Check title={msg('Key, meter and clef changes')} count={String(ch.keys + ch.meters + ch.clefs)}>
-        <ul>
-          <li>
-            {msg('Key changes:')} {ch.keys}
-          </li>
-          <li>
-            {msg('Meter changes:')} {ch.meters}
-          </li>
-          <li>
-            {msg('Clef changes:')} {ch.clefs}
-          </li>
-          <li>
-            {msg('Pedal marks:')} {summary.counts.pedalMarks}
-          </li>
-          <li>
-            {msg('Dynamics:')} {summary.counts.dynamicMarks}
-          </li>
-          {summary.counts.graceNotes ? (
-            <li>
-              {msg('Grace notes:')} {summary.counts.graceNotes}
-            </li>
-          ) : null}
-          {summary.counts.cueNotes ? (
-            <li>
-              {msg('Cue notes (not played):')} {summary.counts.cueNotes}
-            </li>
-          ) : null}
-        </ul>
-      </Check>
-      <Check
-        title={msg('Warnings')}
-        count={warnings.length ? String(warnings.length) : msg('None found')}
-        {...(warnings.length ? { tone: 'warning' as const } : {})}
-      >
-        {warnings.length ? (
-          <ul>
-            {warnings.map((x, i) => (
-              <li key={i}>{where(x) + formatDiagnostic(x, settings.value.naming)}</li>
-            ))}
-          </ul>
-        ) : (
-          <p class={styles.muted}>{msg('No warnings.')}</p>
-        )}
-      </Check>
-      {infos.length ? (
-        <Check title={msg('Notes from the importer')} count={String(infos.length)}>
-          <ul>
-            {infos.map((x, i) => (
-              <li key={i}>{where(x) + formatDiagnostic(x, settings.value.naming)}</li>
-            ))}
-          </ul>
-        </Check>
-      ) : null}
     </section>
   )
 }

@@ -113,8 +113,8 @@ export interface ComparisonContext {
 }
 
 /** Keep legacy solo keys stable, including scores imported before duet support. */
-function handsKey(c: Pick<ComparisonContext, 'hands' | 'duet'>): string {
-  return c.duet ? [c.hands, c.duet.piano, c.duet.partner ? 'on' : 'off'].join(':') : c.hands
+export function handsKey(hands: HandSelection, duet?: DuetSelection): string {
+  return duet ? [hands, duet.piano, duet.partner ? 'on' : 'off'].join(':') : hands
 }
 
 export function contextKey(c: ComparisonContext): string {
@@ -122,7 +122,7 @@ export function contextKey(c: ComparisonContext): string {
     c.scoreVersionId,
     // "from-to" for whole bars (unchanged keys); exact edges append "@start..end" (U21).
     passageKey(c.passage),
-    handsKey(c),
+    handsKey(c.hands, c.duet),
     c.handsId,
     c.tempoMapId,
     c.multiplier.toFixed(4),
@@ -155,7 +155,7 @@ export function handAssignmentId(a: HandAssignment): string {
 export function measureContextKey(c: Omit<ComparisonContext, 'passage'>): string {
   return [
     c.scoreVersionId,
-    handsKey(c),
+    handsKey(c.hands, c.duet),
     c.handsId,
     c.tempoMapId,
     c.multiplier.toFixed(4),

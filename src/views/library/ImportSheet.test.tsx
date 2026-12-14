@@ -36,7 +36,10 @@ const review = (): Extract<FlowPhase, { kind: 'review' }> => {
   return phase
 }
 const button = (root: ParentNode, label: string) => byLabel(root, label) as HTMLButtonElement
-const details = (root: ParentNode) => byText(root, 'Import details', 'summary')?.parentElement as HTMLDetailsElement
+function details(root: ParentNode) {
+  const id = button(root, 'Import details').getAttribute('aria-controls')
+  return $(root, '[id="' + id + '"]')!
+}
 
 async function open(name = 'two-hands.musicxml', onOpenExisting = vi.fn()) {
   await showReview(flow, deps.client, file(name))
@@ -50,9 +53,17 @@ describe('Import review', () => {
     const root = await open()
     expect(root.textContent).toContain('Ready to open')
     expect(button(root, 'Add and open').disabled).toBe(false)
-    expect(details(root).open).toBe(false)
-    expect(byText(root, 'Notes', 'dt')?.closest('details')).toBe(details(root))
-    expect(button(root, 'Change hands').closest('details')).toBe(details(root))
+    const trigger = button(root, 'Import details')
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(details(root).contains(byText(root, 'Notes', 'dt'))).toBe(true)
+    expect(details(root).contains(button(root, 'Change hands'))).toBe(true)
+    expect(byText(root, 'Warnings')).toBeNull()
+    expect(byText(root, 'Score check')).toBeNull()
+    expect(byText(root, 'Tuplet notes')).toBeNull()
+    click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(existingAudioContext()).toBeNull()
     await act(async () => {
       click(button(root, 'Add and open'))
@@ -64,9 +75,9 @@ describe('Import review', () => {
   it('keeps missing tempo and beat unit visible and blocks saving until valid', async () => {
     const root = await open('no-tempo.musicxml')
     const tempo = byLabel(root, 'Beats per minute')
-    expect(tempo?.closest('details')).toBeNull()
+    expect(details(root).contains(tempo!)).toBe(false)
     expect(root.textContent).not.toContain('Before you play')
-    expect(byLabel(root, 'Beat unit')?.closest('details')).toBeNull()
+    expect(details(root).contains(byLabel(root, 'Beat unit')!)).toBe(false)
     expect(button(root, 'Add and open').disabled).toBe(true)
     type(tempo, '12')
     expect(button(root, 'Add and open').disabled).toBe(true)
@@ -77,18 +88,29 @@ describe('Import review', () => {
   it('keeps an ambiguous hand assignment above the optional report until confirmed', async () => {
     const root = await open('split-voice.musicxml')
     const confirm = button(root, 'Confirm hands')
-    expect(confirm.closest('details')).toBeNull()
+    expect(details(root).contains(confirm!)).toBe(false)
     expect(button(root, 'Add and open').disabled).toBe(true)
     click(confirm)
     expect(button(root, 'Add and open').disabled).toBe(false)
   })
 
-  it('shows consequential warnings without opening the technical report', async () => {
+  it('keeps consequential warnings above Import details without repeating them in it', async () => {
     const root = await open('timing-marks.musicxml')
     const issue = $$(root, 'li').find((item) => item.textContent?.startsWith('Timing is not scored across'))
     expect(issue).toBeDefined()
-    expect(issue?.closest('details')).toBeNull()
-    expect(details(root).open).toBe(false)
+    expect(details(root).contains(issue!)).toBe(false)
+    expect(byText(root, 'Timing issues')).toBeNull()
+  })
+
+  it('lists each unsupported passage once, with one explanation', async () => {
+    const root = await open('unsupported.musicxml')
+    const notice = byText(root, 'Before you play')!.closest('[role="status"]')!
+    const items = $$(notice, 'li').map((li) => li.textContent ?? '')
+    expect(items.filter((text) => text.includes('Grace notes'))).toHaveLength(1)
+    expect(items.filter((text) => text.includes('cannot be scored'))).toEqual([
+      'You can view these passages, but they cannot be scored.',
+    ])
+    expect(byText(root, 'Unsupported passages')).toBeNull()
   })
 
   it('keeps import errors visible and refuses to add the score', async () => {
@@ -110,7 +132,7 @@ describe('Import review', () => {
     }
     view = mount(<ImportSheet flow={flow} pieces={[]} onClose={() => flow.close()} />)
     const root = view.container
-    expect(byText(root, 'A note could not be read.', 'li')?.closest('details')).toBeNull()
+    expect(details(root).contains(byText(root, 'A note could not be read.', 'li')!)).toBe(false)
     expect(button(root, 'Add and open').disabled).toBe(true)
   })
 
@@ -222,6 +244,19 @@ describe('the score check in other languages', () => {
     }
   })
 
+  it('only expands a check with findings and closes the previous one', async () => {
+    const root = await openFull()
+    const notes = byText(root, 'Notes from the importer')!.closest('button')!
+    const repeats = byText(root, 'Repeats')!.closest('button')!
+    click(notes)
+    expect(notes.getAttribute('aria-expanded')).toBe('true')
+    click(repeats)
+    expect(repeats.getAttribute('aria-expanded')).toBe('true')
+    expect(notes.getAttribute('aria-expanded')).toBe('false')
+    click(repeats)
+    expect(repeats.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('shows no text that bypasses the catalogs when every check has entries', async () => {
     const restore = usePseudoCatalog()
     try {
@@ -235,23 +270,20 @@ describe('the score check in other languages', () => {
   })
 
   it.each([
-    ['en-US', 'Tempo set', 'None found'],
-    ['es-ES', 'Definido', 'Sin resultados'],
-    ['fr-FR', 'Réglé', 'Aucun résultat'],
-  ] as const)(
-    '%s: a typed tempo reads as a state, and an empty check agrees with any noun',
-    async (language, set, none) => {
-      const restore = useCatalog(language)
-      try {
-        const root = await open('no-tempo.musicxml')
-        type(byLabel(root, msg('Beats per minute')), '84')
-        const tempo = $(root, '[aria-labelledby="import-tempo"]')!
-        expect(tempo.querySelector('[data-tone="success"]')?.textContent).toBe(set)
-        const ottavas = $$(root, 'summary').find((s) => s.textContent?.includes(msg('Ottava lines')))
-        expect(ottavas?.lastElementChild?.textContent).toBe(none)
-      } finally {
-        restore()
-      }
-    },
-  )
+    ['en-US', 'Tempo set'],
+    ['es-ES', 'Definido'],
+    ['fr-FR', 'Réglé'],
+  ] as const)('%s: entering a tempo does not leave redundant warning or empty cards', async (language, set) => {
+    const restore = useCatalog(language)
+    try {
+      const root = await open('no-tempo.musicxml')
+      type(byLabel(root, msg('Beats per minute')), '84')
+      const tempo = $(root, '[aria-labelledby="import-tempo"]')!
+      expect(tempo.querySelector('[data-tone="success"]')?.textContent).toBe(set)
+      expect(byText(root, msg('Ottava lines'))).toBeNull()
+      expect(byText(root, msg('Warnings'))).toBeNull()
+    } finally {
+      restore()
+    }
+  })
 })

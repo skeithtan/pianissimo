@@ -78,7 +78,7 @@ import `core/import/{client,hands,rolls,summary,limits,errors}` directly, never 
   Connect takes the only piano, lists several, or says what is missing; the first key ends it.
 - **Import sheet**: Add score shows progress/cancel, movement or part choices when needed. A score
   that needs no answer (`needsNoAnswer` in `review.ts`, no choice offered, not stored yet) is then
-  saved and opened at once (L12; a failed save shows the review). Otherwise it asks in a compact piece/hands/tempo summary. Import details holds counts and successful checks.
+  saved and opened at once (L12; a failed save shows the review). Otherwise it asks in a compact piece/hands/tempo summary. Import details starts open with the hands, a changing tempo, nonzero counts and the checks the notices do not already list.
   Genuine blockers and consequential warnings remain visible; hand/tempo review is retained.
   **Add and open** commits the ready piece, closes the sheet, and opens Practice paused.
   The subsequent Start or Play owns audio unlocking and microphone permission.
@@ -98,7 +98,9 @@ import `core/import/{client,hands,rolls,summary,limits,errors}` directly, never 
 | `search.ts`, `SearchField.tsx` | Pure `searchWords` / `matchesSearch` (title and composer, no case or diacritics) and the header's field (L13). |
 | `selection.ts` | Pure: when to ask for the score/parts (`needsChoice`), `selectionProblem` (mirror of I8), `togglePart`. |
 | `review.ts` | Pure: `ReviewDraft` (hands per voice, confirmation, typed tempo + beat unit), `reviewGate` (what blocks saving; `tempoEntry` when the tempo is typed), `finalizeImport` (`applyHandAssignment` + `withUserTempo`, re-checked with `summarizeImport`), `defaultBeatUnit` from the meter. Stored pieces: `storedDraft`, `storedReviewChanges`, `finalizeStoredReview`. |
-| `ImportSummary.tsx` | The summary: facts (bars, notes, chords, voices, ties, tuplets), **Hands** ("Right hand: voices …" lines from the score with cross-staff notes; Change hands opens per-voice L/R; a split voice is tagged and needs Confirm hands; `editHands` shows the controls from the start for the stored-piece review), **Tempo** (from the score with beat unit, changes and conflicts; or a required practice tempo entry), **Score check** (compact import keeps successful checks under Import details; errors, unsupported passages, timing issues, ottavas, rolls, repeats, key/meter/clef changes, warnings, importer notes). |
+| `ImportSummary.tsx` | Score and part names, hand assignments with staff-crossing diagrams, and required tempo entry. Change hands edits entire voices. Ambiguous voices require confirmation. Stored reviews show the controls immediately. |
+| `ReviewPanels.tsx` | Reversible disclosures, aligned score counts, repeat totals and a chart of quarter-note tempo against unfolded position. |
+| `ScoreChecks.tsx` | Expandable findings for errors, unsupported passages, timing, octave lines, rolled chords, repeats, signature changes, warnings and importer notes. |
 | `ImportSheet.tsx` | Phase rendering; `StorageStatusLine`. |
 | `ConnectPianoCard.tsx` | `ConnectPianoCard` (nothing without Web MIDI) around `ConnectPiano({ service })`, the first-time piano card (U149). |
 | `ReviewSheet.tsx` | "Hands and tempo of “title”" for a stored piece (L5): loads the package, shows `ImportSummaryView` with every voice's hand editable and, when the user entered the tempo at import, that practice tempo; Save changes only when something changed and the L1 gate passes. |

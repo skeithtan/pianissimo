@@ -22,7 +22,10 @@ export function occAtPosition(
 }
 
 /** x of a performance position, interpolated between onset anchors of its measure. */
-export function positionToX(occurrences: readonly OccurrenceGeometry[], pos: number): number {
+export function positionToX(
+  occurrences: readonly Pick<OccurrenceGeometry, 'start' | 'duration' | 'anchors' | 'x1'>[],
+  pos: number,
+): number {
   const i = occAtPosition(occurrences, pos)
   const o = occurrences[i]
   if (!o) return 0

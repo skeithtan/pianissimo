@@ -79,6 +79,7 @@ import {
 import {
   contextKey,
   handAssignmentId,
+  handsKey,
   waitsForNotes,
   type AttemptRecord,
   type InterruptReason,
@@ -361,6 +362,7 @@ const INTERRUPT_TEXT: Readonly<Record<InterruptReason, string>> = {
 }
 
 interface SeedSlice {
+  readonly duet: DuetSelection | undefined
   readonly hands: LearnerHands
   readonly passage: PassageRange | null
   readonly records: AttemptRecord[]
@@ -494,7 +496,7 @@ export class PracticeSession {
   /** Recent passes of one comparison context, oldest first (repeated mistakes, P24). */
   #recentPasses: PassRecord[] = []
   /** Mistake memory by place in the score (scored passes), lazily created per hand selection. */
-  readonly #spots = new Map<LearnerHands, SpotMemory>()
+  readonly #spots = new Map<string, SpotMemory>()
   /** Scored records waiting to be folded into `#spots` outside the MIDI input path. */
   readonly #spotQueue: { readonly record: AttemptRecord; readonly timeline: Timeline }[] = []
   /** True after `#foldSpots` added something until `#syncGuard` updates the engine. */
@@ -632,7 +634,7 @@ export class PracticeSession {
   /** Memorize: traversals of bars replayed while shown after a step back (U175), never stored. */
   readonly #replayedTraversals = new WeakSet<MeasureTraversal>()
   /** The hand selection the map was last published for. */
-  #mapHands: LearnerHands | null = null
+  #mapHands: string | null = null
   readonly #unsubs: (() => void)[] = []
 
   constructor(options: SessionOptions, deps: SessionDeps) {
@@ -689,10 +691,10 @@ export class PracticeSession {
     )
     this.#maps = new MemoryMapBook(this.#model.occurrences.length)
     this.memoryMap = new Store<MemoryMap>(
-      { states: this.#maps.states(this.#sel.hands), changed: null },
+      { states: this.#maps.states(handsKey(this.#sel.hands, this.#model.duet)), changed: null },
       (a, b) => a === b,
     )
-    this.#mapHands = this.#sel.hands
+    this.#mapHands = handsKey(this.#sel.hands, this.#model.duet)
 
     this.#unsubs.push(deps.midi.subscribe((ev) => this.#onMidi(ev)))
     this.#unsubs.push(deps.midi.onRoute((ev) => this.#onRoute(ev)))
@@ -1074,11 +1076,18 @@ export class PracticeSession {
    * Practice these bars (U148): Repeat over a suggestion's bars with its hands and speed, in `mode`,
    * paused at their start. It starts nothing.
    */
-  practiceBars(passage: PassageRange, hands: LearnerHands, multiplier: number, mode: PracticeMode): void {
+  practiceBars(
+    passage: PassageRange,
+    hands: LearnerHands,
+    multiplier: number,
+    mode: PracticeMode,
+    duet?: DuetSelection,
+  ): void {
     const loop = clampPassage(this.#model, passage)
     if (this.#disposed || !loop) return
     // Also a Start still loading sounds.
     this.pause()
+    if (duet) this.setDuet(duet)
     this.setMode(mode)
     const here = this.#repeat && samePassage(loop, this.#loop)
     if (this.#ladder && Math.abs(multiplier - this.#sel.multiplier) > 1e-9)
@@ -2757,10 +2766,10 @@ export class PracticeSession {
     const byKey = new Map<string, SeedSlice>()
     for (const record of eligible) {
       const hands = record.context.hands as LearnerHands
-      const k = `${hands}|${passageKey(record.context.passage)}`
+      const k = `${handsKey(hands, record.context.duet)}|${passageKey(record.context.passage)}`
       let slice = byKey.get(k)
       if (!slice) {
-        slice = { hands, passage: record.context.passage, records: [] }
+        slice = { hands, duet: record.context.duet, passage: record.context.passage, records: [] }
         byKey.set(k, slice)
         this.#seedQueue.push(slice)
       }
@@ -3020,7 +3029,9 @@ export class PracticeSession {
   setDuet(duet: DuetSelection): void {
     const current = this.#model.duet
     if (!current || (current.piano === duet.piano && current.partner === duet.partner)) return
+    if (this.#mapPending.length) this.#publishMemoryMap()
     this.#model = { ...this.#model, duet }
+    this.#allOnsets = null
     this.#snaps = null
     this.#deps.piece.save({ duet }, true)
     const { hands, multiplier } = this.#sel
@@ -4055,15 +4066,16 @@ export class PracticeSession {
     if (recent.length > REPEATED_MISTAKE_HISTORY) recent.shift()
   }
 
-  #spotsFor(hands: LearnerHands): SpotMemory {
-    let mem = this.#spots.get(hands)
+  #spotsFor(hands: LearnerHands, duet: DuetSelection | undefined): SpotMemory {
+    const key = handsKey(hands, duet)
+    let mem = this.#spots.get(key)
     if (!mem) {
       mem = new SpotMemory({
         scoreVersionId: this.#model.scoreVersionId,
         handsId: handAssignmentId(this.#model.hands),
         hands,
       })
-      this.#spots.set(hands, mem)
+      this.#spots.set(key, mem)
     }
     return mem
   }
@@ -4076,7 +4088,7 @@ export class PracticeSession {
     if (record.kind === 'run') return runVisits(this.#resultRecords, record)
     const out = new Map<number, readonly SpotVisit[]>()
     if (record.kind !== 'scored') return out
-    const mem = this.#spots.get(timeline.hands)
+    const mem = this.#spots.get(handsKey(timeline.hands, timeline.model.duet))
     if (!mem) return out
     for (let i = 0; i < timeline.groups.length; i++) {
       const group = timeline.groups[i]!
@@ -4092,7 +4104,8 @@ export class PracticeSession {
 
   /** Groups `record` played clean whose visit before it was not ("Fixed this pass"). */
   #fixedBy(record: PassRecord, timeline: Timeline, spots: ReadonlyMap<number, readonly SpotVisit[]>): number[] {
-    if (record.kind === 'scored') return this.#spots.get(timeline.hands)?.fixedBy(record, timeline) ?? []
+    if (record.kind === 'scored')
+      return this.#spots.get(handsKey(timeline.hands, timeline.model.duet))?.fixedBy(record, timeline) ?? []
     const out: number[] = []
     for (const [group, visits] of spots) {
       const last = visits.at(-1)
@@ -4107,7 +4120,7 @@ export class PracticeSession {
     let folded = false
     for (const { record, timeline } of this.#spotQueue.splice(0)) {
       if (record.context.hands === 'none') continue
-      if (this.#spotsFor(record.context.hands).fold(record, timeline, true)) folded = true
+      if (this.#spotsFor(record.context.hands, record.context.duet).fold(record, timeline, true)) folded = true
     }
     if (folded) {
       this.#spotsDirty = true
@@ -4126,7 +4139,7 @@ export class PracticeSession {
     if (!this.#spotsDirty && tl === this.#guardTimeline) return
     this.#spotsDirty = false
     this.#guardTimeline = tl
-    const mem = this.#spots.get(tl.hands)
+    const mem = this.#spots.get(handsKey(tl.hands, tl.model.duet))
     this.#engine.setGuard(mem ? mem.guardFor(tl) : null, tl)
   }
 
@@ -4140,12 +4153,13 @@ export class PracticeSession {
       if (slice) {
         let timeline: Timeline | null = null
         try {
-          timeline = buildTimeline(this.#model, { hands: slice.hands, range: slice.passage, multiplier: 1 })
+          const model = slice.duet ? { ...this.#model, duet: slice.duet } : this.#model
+          timeline = buildTimeline(model, { hands: slice.hands, range: slice.passage, multiplier: 1 })
         } catch {
           timeline = null
         }
         if (timeline) {
-          const mem = this.#spotsFor(slice.hands)
+          const mem = this.#spotsFor(slice.hands, slice.duet)
           for (const record of slice.records) this.#seedFolds.push({ record, mem, timeline })
         }
         // Every slice built: the folds go oldest first, across passages.
@@ -4249,7 +4263,11 @@ export class PracticeSession {
     const visit = this.#visit
     if (record.interruptReason !== 'tempo-change') this.#visit++
     if (record.kind !== 'reading' || !this.#reading()) return
-    if (record.context.hands !== this.#sel.hands || record.completion === 'abandoned') return
+    if (
+      handsKey(record.context.hands, record.context.duet) !== handsKey(this.#sel.hands, this.#model.duet) ||
+      record.completion === 'abandoned'
+    )
+      return
     this.#run = addTraversal(this.#run, record, visit)
     if (record.completion === 'completed') this.#finishRun()
   }
@@ -4961,7 +4979,7 @@ export class PracticeSession {
 
   /** Memorize's map: the bars closed since the last frame, or the whole map for other hands. O(changed bars). */
   #publishMemoryMap(): void {
-    const hands = this.#sel.hands
+    const hands = handsKey(this.#sel.hands, this.#model.duet)
     const changed: number[] = []
     for (const t of this.#mapPending.splice(0)) if (this.#maps.traversed(hands, t)) changed.push(t.occ)
     if (hands !== this.#mapHands) {
@@ -4988,8 +5006,12 @@ export class PracticeSession {
       )
       .sort((a, b) => a.createdAt - b.createdAt)
     let changed = false
-    for (const r of mine) for (const t of r.measures) if (this.#maps.seed(r.context.hands, t)) changed = true
-    if (changed) this.memoryMap.set({ states: this.#maps.states(this.#sel.hands), changed: null })
+    for (const r of mine) {
+      const hands = handsKey(r.context.hands, r.context.duet)
+      for (const t of r.measures) if (this.#maps.seed(hands, t)) changed = true
+    }
+    if (changed)
+      this.memoryMap.set({ states: this.#maps.states(handsKey(this.#sel.hands, this.#model.duet)), changed: null })
   }
 
   /** The first onset of either hand after `position` (the next column: a peek's end). */
@@ -5572,7 +5594,7 @@ export class PracticeSession {
 
   /** At most 24 reminders from `SpotMemory.hotSpots`, `firm` first then score order. */
   #reminderMarks(tl: Timeline): ReminderMark[] {
-    const mem = this.#spots.get(tl.hands)
+    const mem = this.#spots.get(handsKey(tl.hands, tl.model.duet))
     if (!mem) return []
     const hot = mem.hotSpots(tl)
     if (hot.length === 0) return []

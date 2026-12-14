@@ -11,14 +11,16 @@ import { msg, messageLanguage } from '../../i18n/messages'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { openPractice } from '../../app/navigation'
 import type { PieceRecord } from '../../core/storage/records'
-import { Button, Notice, Sheet } from '../../ui/controls'
+import { ImportNotice } from './ImportNotice'
+import { Button, Sheet } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
 import { useLibraryDeps } from './deps'
 import { FileButton, SCORE_ACCEPT } from './FileButton'
 import { formatBytes, formatDiagnostic } from './format'
 import { ImportSummaryView } from './ImportSummary'
 import { STAGE_TEXT, isSaving, type FlowPhase, type ImportFlow, type StorageStatus } from './importFlow'
-import { initialDraft, reviewGate, type ReviewDraft } from './review'
+import { withUserTempo } from '../../core/import/rolls'
+import { initialDraft, parsePracticeBpm, unitFor, reviewGate, type ReviewDraft } from './review'
 import { candidateTitle, describePart, playableParts } from './selection'
 import styles from './library.module.css'
 import importStyles from './import.module.css'
@@ -46,7 +48,7 @@ export function ImportSheet({
     onClose()
   }
   return (
-    <Sheet title={msg('Add score')} open={open} onClose={closeUnlessSaving} wide>
+    <Sheet title={msg('Add score')} open={open} onClose={closeUnlessSaving} wide className={importStyles.importSheet}>
       {flow ? (
         <FlowBody
           flow={flow}
@@ -201,7 +203,7 @@ function Choose({ flow, phase }: { flow: ImportFlow; phase: Extract<FlowPhase, {
           </label>
         ))}
       </fieldset>
-      {problem ? <Notice tone="danger">{problem}</Notice> : null}
+      {problem ? <ImportNotice blocking>{problem}</ImportNotice> : null}
       <div class={styles.flowActions}>
         <Button onClick={() => flow.cancel()}>{msg('Cancel')}</Button>
         <Button variant="primary" type="submit" icon="forward">
@@ -229,6 +231,11 @@ function Review({
   // A new build (other parts) starts a new draft.
   useEffect(() => setDraft(initialDraft(summary, pkg.model)), [phase.result])
   const gate = useMemo(() => reviewGate(summary, draft, triedSave), [summary, draft, triedSave, messageLanguage()])
+  const previewModel = useMemo(() => {
+    if (!pkg.model.duet || summary.tempo.present) return pkg.model
+    const bpm = parsePracticeBpm(draft.bpmText)
+    return typeof bpm === 'number' ? withUserTempo(pkg.model, bpm, unitFor(draft.beatUnit)) : pkg.model
+  }, [pkg.model, summary.tempo.present, draft.bpmText, draft.beatUnit])
   const duplicate = pieces.find((p) => p.scoreVersionId === pkg.model.scoreVersionId)
   const save = () => {
     setTriedSave(true)
@@ -244,9 +251,13 @@ function Review({
           {duplicate.composer ? <p class={styles.composer}>{duplicate.composer}</p> : null}
           <p>{msg('Open the piece you already have to keep your place and practice history.')}</p>
         </div>
-        {phase.saveError ? <Notice tone="danger">{importMessage(phase.saveError)}</Notice> : null}
+        {phase.saveError ? <ImportNotice blocking>{importMessage(phase.saveError)}</ImportNotice> : null}
         <details class={importStyles.details}>
-          <summary>{msg('Add a separate library entry')}</summary>
+          <summary>
+            <Icon name="plus" size={19} />
+            <span>{msg('Add a separate library entry')}</span>
+            <Icon name="forward" size={17} />
+          </summary>
           <div class={importStyles.detailsBody}>
             <p class={styles.muted}>
               {msg('Another copy starts with fresh practice history and shares this score’s hands and tempo.')}
@@ -271,17 +282,20 @@ function Review({
   }
   return (
     <div class={styles.flow}>
-      <ImportSummaryView summary={summary} draft={draft} gate={gate} onDraft={setDraft} compact>
+      <ImportSummaryView model={pkg.model} summary={summary} draft={draft} gate={gate} onDraft={setDraft} compact>
         {draft.duet ? (
-          <section class={importStyles.duet}>
-            <h4>{msg('Choose your piano')}</h4>
-            <p>{msg('You can switch parts anytime in Practice.')}</p>
-            <DuetPicker model={pkg.model} value={draft.duet} onChange={(duet) => setDraft({ ...draft, duet })} />
-          </section>
+          <DuetPicker
+            importing
+            active={!phase.saving}
+            model={previewModel}
+            renderXml={pkg.renderXml}
+            value={draft.duet}
+            onChange={(duet) => setDraft({ ...draft, duet })}
+          />
         ) : null}
       </ImportSummaryView>
       <div class={styles.footer}>
-        {phase.saveError ? <Notice tone="danger">{importMessage(phase.saveError)}</Notice> : null}
+        {phase.saveError ? <ImportNotice blocking>{importMessage(phase.saveError)}</ImportNotice> : null}
         <div class={styles.flowActions}>
           {phase.choiceOffered ? (
             <Button onClick={() => flow.backToChoice()} disabled={phase.saving}>
@@ -342,18 +356,16 @@ function Failed({
   return (
     <div class={styles.flow}>
       {phase.fileName ? <p class={styles.fileName}>{phase.fileName}</p> : null}
-      <Notice tone="danger">
-        <strong>{msg('This file could not be imported.')}</strong> {importMessage(phase.message)}
+      <ImportNotice blocking title={msg('This file could not be imported.')}>
+        <span>{importMessage(phase.message)}</span>
         {details.length ? (
-          <ul class={styles.diagList}>
+          <ul>
             {details.slice(0, 8).map((d, i) => (
-              <li key={i}>
-                {(d.measure ? msg('Bar {0}: ', d.measure) : '') + formatDiagnostic(d, settings.value.naming)}
-              </li>
+              <li key={i}>{formatDiagnostic(d, settings.value.naming)}</li>
             ))}
           </ul>
         ) : null}
-      </Notice>
+      </ImportNotice>
       <p class={styles.muted}>
         {msg(
           'Pianissimo imports MusicXML: .musicxml, compressed .mxl, or .xml files that contain a MusicXML score. Most notation programs can export it (File → Export → MusicXML).',

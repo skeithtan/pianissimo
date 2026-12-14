@@ -66,9 +66,21 @@ the page. Details: `src/app/session/README.md` and `src/render/README.md`.
   the learner’s selected hands supply required pitches. An audible partner adds automatic
   events, including when both learner hands are on. Listen follows the audible parts.
 - `ComparisonContext.duet` is part of both practice and measure keys. Solo keys stay unchanged.
-  Resume, Results and suggestions keep the selected role. `PieceRecord.showPartnerNotes`
-  is a separate display preference shared by every mode.
+  Resume, Results, mistake reminders, Memorize maps and suggestions keep the selected role
+  and sound choice. `PieceRecord.showPartnerNotes` is a separate display preference shared
+  by every mode.
   These optional fields round-trip in the existing backup format.
+- `views/shared/DuetPicker` loads `render/osmd/duetPreview` on demand at duet review or
+  when changing pianos in Practice. It takes up to four contiguous bars with the active
+  clefs, key, meter and octave lines from the unfolded XML. The page renderer wraps at
+  the measured width. Both rows use the first system at the same scale, so barlines line
+  up even when one piano rests. The Library and solo review stay lightweight.
+- `views/shared/useDuetPlayback` starts browser sound on an explicit Play gesture. A
+  separate transport plays the chosen piano solo with the score tempo map and dynamics.
+  `ScoreOverview` seeks in unfolded order. The score cursor interpolates the same onset
+  anchors as Practice. Only bar and system changes need component updates. Keep the
+  current engraving and prefetch the following one during playback. Closing the chooser
+  releases the preview without saving a practice position or changing MIDI routing.
 - `PrepareOptions.onlyPiano` separates the two single-piano layouts from the full layout in
   memory and IndexedDB. On a cache miss, `render/duet.ts` isolates the grand staff in the
   unfolded XML. Mapping matches visible notes against local staff numbers but keeps all
@@ -434,7 +446,7 @@ sound (CC 123, app channel only) covers its notes.
 `views/connection`: three step cards (piano = access + input; playback = output + test notes
 that double as the echo probe + accompaniment options; hint pedal) and a frame-throttled live
 panel (`LiveMonitor`, O(1) per event).
-`views/library` (bundled, first screen; never imports OSMD, samples or the `core/import` index):
+`views/library` (bundled, first screen, no eager imports of OSMD, samples or the `core/import` index):
 `LibraryModel` (piece list from `listPieces`, open → `openPractice`, delete, clear history,
 export, restore + settings reload) and `ImportFlow` (read → `inspect` → score/part choice when
 needed → `build` → summary review, skipped when `needsNoAnswer` (L12) → `commitImport` → `requestPersistentStorage` once). Each async

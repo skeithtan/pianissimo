@@ -778,7 +778,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
     closeProgress()
     // As a suggestion opens from the Library, except that Wait and Keep time always stay.
     const mode = isPractice(ui.mode) ? ui.mode : openingMode({ mode: ui.mode, lastHands: ui.hands }, openingEnv(), true)
-    session.practiceBars(s.passage, learnerHands(s.hands), s.multiplier, mode)
+    session.practiceBars(s.passage, learnerHands(s.hands), s.multiplier, mode, s.context.duet)
   }
 
   // Seed the session's mistake memory from the piece's recent attempts once the first layout is
@@ -1231,8 +1231,14 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       )}
 
       {ui.duet ? (
-        <Sheet title={msg('Choose your piano')} open={duetOpen} onClose={() => setDuetOpen(false)} floating>
+        <Sheet title={msg('Choose your piano')} wide open={duetOpen} onClose={() => setDuetOpen(false)} floating>
           <DuetPicker
+            renderXml={pkg.renderXml}
+            active={duetOpen}
+            onPreview={() => {
+              session.stopSnippet()
+              session.pause()
+            }}
             value={ui.duet}
             model={model}
             followingMic={ui.metronomeMuted}
