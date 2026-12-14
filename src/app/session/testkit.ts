@@ -9,6 +9,7 @@ import type { AbandonEvent, AttemptRecord, PassageRange, TimingDirection } from 
 import type { ScoreModel } from '../../core/model/score'
 import type { Rational } from '../../core/music/rational'
 import { DEFAULT_SETTINGS } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { FakeOutput } from '../../core/midi/fakeWebMidi'
 import { ManualClock, RecordingBackend } from '../../core/playback/testkit'
 import { PracticeSession, type SessionOptions } from './PracticeSession'
@@ -246,7 +247,7 @@ export class FakeMidiBackend extends RecordingBackend implements MidiBackendLike
 export function testSettings(patch: Partial<SessionSettings> = {}): SessionSettings {
   const d = DEFAULT_SETTINGS
   return {
-    naming: d.naming,
+    naming: LETTER_NAMING,
     labels: d.labels,
     hints: d.hints,
     pedal: d.pedal,

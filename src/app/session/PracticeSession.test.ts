@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CHORD_SLIP_MS } from '../../core/engine'
 import { buildScore } from '../../core/engine/testkit'
 import { DEFAULT_SETTINGS } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { sharedAudioContext, type BrowserAudioModule } from '../../core/playback'
 import { FakeAudioContext } from '../../core/playback/fakeWebAudio'
 import { resetSharedAudioContext } from '../../core/playback/webaudio/context'
@@ -540,7 +541,7 @@ describe('PracticeSession: accidental correction', () => {
 
     // In G major with key-implied accidentals hidden the label reads "F4"; the cue still shows ♯.
     const settings = testSettings({
-      naming: { ...DEFAULT_SETTINGS.naming, alwaysShowEffectiveAccidentals: false, system: 'fixed-do' },
+      naming: { ...LETTER_NAMING, alwaysShowEffectiveAccidentals: false, system: 'fixed-do' },
     })
     const g = harness(respell(sharp, {}, 1), {}, { settings })
     await g.session.start()
@@ -1913,7 +1914,7 @@ describe('PracticeSession: hints and labels', () => {
     const h = harness(melody, { range: { fromOcc: 0, toOcc: 1 } })
     await h.session.start()
     h.tap(60)
-    h.session.updateSettings(testSettings({ naming: { ...DEFAULT_SETTINGS.naming, system: 'fixed-do' } }))
+    h.session.updateSettings(testSettings({ naming: { ...LETTER_NAMING, system: 'fixed-do' } }))
     expect(h.strip.texts.get(1)).toBe('re4')
     expect(h.attempts).toHaveLength(0)
   })

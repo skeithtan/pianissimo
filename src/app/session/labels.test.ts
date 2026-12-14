@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildScore } from '../../core/engine/testkit'
 import { DEFAULT_SETTINGS, DISABLED_RULE, TREBLE_PRESET } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { PersistentLabels, labelSnapshot, mergeOpacity, sameOpacity } from './labels'
 
 const score = buildScore({
@@ -11,7 +12,7 @@ const score = buildScore({
   ],
   bars: 1,
 })
-const naming = DEFAULT_SETTINGS.naming
+const naming = LETTER_NAMING
 const off = DEFAULT_SETTINGS.labels
 const conditional = {
   mode: 'conditional' as const,

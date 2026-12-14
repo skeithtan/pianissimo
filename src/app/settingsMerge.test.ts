@@ -7,9 +7,9 @@ describe('mergeSettings', () => {
   it('merges nested objects without mutating the base', () => {
     const base = structuredClone(DEFAULT_SETTINGS)
     const frozen = JSON.stringify(base)
-    const next = mergeSettings(base, { naming: { showOctave: false }, hints: { fadeMs: 150 } })
-    expect(next.naming.showOctave).toBe(false)
-    expect(next.naming.system).toBe('letter') // sibling kept
+    const next = mergeSettings(base, { naming: { showOctave: true }, hints: { fadeMs: 150 } })
+    expect(next.naming.showOctave).toBe(true)
+    expect(next.naming.system).toBe('fixed-do') // sibling kept
     expect(next.hints).toEqual({
       autoThreshold: 1,
       lifetime: 30,
@@ -22,7 +22,7 @@ describe('mergeSettings', () => {
   })
 
   it('keeps the identity of untouched branches', () => {
-    const next = mergeSettings(DEFAULT_SETTINGS, { naming: { showOctave: false } })
+    const next = mergeSettings(DEFAULT_SETTINGS, { naming: { showOctave: true } })
     expect(next.hints).toBe(DEFAULT_SETTINGS.hints)
     expect(next.labels).toBe(DEFAULT_SETTINGS.labels)
     expect(next.naming).not.toBe(DEFAULT_SETTINGS.naming)
@@ -30,7 +30,7 @@ describe('mergeSettings', () => {
 
   it('returns the base itself when nothing changes', () => {
     expect(mergeSettings(DEFAULT_SETTINGS, {})).toBe(DEFAULT_SETTINGS)
-    expect(mergeSettings(DEFAULT_SETTINGS, { naming: { system: 'letter' } })).toBe(DEFAULT_SETTINGS)
+    expect(mergeSettings(DEFAULT_SETTINGS, { naming: { system: 'fixed-do' } })).toBe(DEFAULT_SETTINGS)
     expect(mergeSettings(DEFAULT_SETTINGS, { hints: { fadeMs: undefined } })).toBe(DEFAULT_SETTINGS)
   })
 
@@ -124,10 +124,10 @@ describe('normalizeSettings', () => {
 
 describe('settingsFromStored', () => {
   it('fills settings added in later versions from the defaults', () => {
-    const stored = { naming: { system: 'fixed-do' } }
+    const stored = { naming: { system: 'letter' } }
     const loaded = settingsFromStored(stored)
-    expect(loaded.naming.system).toBe('fixed-do')
-    expect(loaded.naming.showOctave).toBe(true)
+    expect(loaded.naming.system).toBe('letter')
+    expect(loaded.naming.showOctave).toBe(false)
     expect(loaded.metronome).toEqual(DEFAULT_SETTINGS.metronome)
     expect(loaded.rhythm).toEqual(DEFAULT_SETTINGS.rhythm)
   })

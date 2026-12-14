@@ -167,7 +167,7 @@ async function playLongPass(page: Page, midis: readonly number[]): Promise<void>
   throw new Error('the pass never completed')
 }
 
-const REPEATED = 'D♭ instead of D♮ in bar 1, three passes running'
+const REPEATED = 're♭ instead of re♮ in bar 1, three passes running'
 
 /**
  * The seeded Two Hands piece looped (bars 1–2) and played three times, a C♯ pressed 300 ms after

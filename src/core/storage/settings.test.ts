@@ -100,8 +100,8 @@ describe('normalizeSettings', () => {
   })
 
   it('merges within sections: a missing field takes its default, present ones are kept', () => {
-    const loaded = normalizeSettings({ naming: { system: 'fixed-do' }, hints: { fadeMs: 500 } })
-    expect(loaded.naming).toEqual({ ...DEFAULT_SETTINGS.naming, system: 'fixed-do' })
+    const loaded = normalizeSettings({ naming: { system: 'letter' }, hints: { fadeMs: 500 } })
+    expect(loaded.naming).toEqual({ ...DEFAULT_SETTINGS.naming, system: 'letter' })
     expect(loaded.hints).toEqual({ ...DEFAULT_SETTINGS.hints, fadeMs: 500 })
   })
 

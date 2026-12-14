@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { EngineDriver, buildScore, type NoteSpec } from '../../core/engine/testkit'
 import { buildTimeline, type Timeline } from '../../core/engine'
 import { SpotMemory, type SpotVisit } from '../../core/history'
-import { DEFAULT_SETTINGS, type NamingSettings } from '../../core/model/settings'
+import type { NamingSettings } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { handAssignmentId, type AttemptRecord } from '../../core/model/practice'
 import type { ScoreModel } from '../../core/model/score'
 import en from '../../i18n/locales/en-US.json'
@@ -22,7 +23,7 @@ import {
 
 afterEach(() => readMessagesWith(() => ({ language: 'en-US', strings: {} })))
 
-const naming = DEFAULT_SETTINGS.naming
+const naming = LETTER_NAMING
 const C4 = 60
 const D4 = 62
 const E4 = 64

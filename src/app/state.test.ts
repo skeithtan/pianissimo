@@ -56,12 +56,12 @@ describe('updateSettings', () => {
   it('merges immutably and notifies once per real change', () => {
     const seen: AppSettings[] = []
     const stop = settings.subscribe((s) => seen.push(s))
-    updateSettings({ naming: { showOctave: false } })
-    updateSettings({ naming: { showOctave: false } }) // no change
+    updateSettings({ naming: { showOctave: true } })
+    updateSettings({ naming: { showOctave: true } }) // no change
     stop()
     expect(seen).toHaveLength(2) // initial + one change
-    expect(settings.value.naming.showOctave).toBe(false)
-    expect(DEFAULT_SETTINGS.naming.showOctave).toBe(true)
+    expect(settings.value.naming.showOctave).toBe(true)
+    expect(DEFAULT_SETTINGS.naming.showOctave).toBe(false)
   })
 
   it('merges per-clef rules per key and leaves other clefs alone', () => {
@@ -92,11 +92,11 @@ describe('settings persistence', () => {
   })
 
   it('loads saved settings over the defaults', async () => {
-    const store = memoryStore({ naming: { system: 'fixed-do', seventh: 'ti' } })
+    const store = memoryStore({ naming: { system: 'letter', seventh: 'ti' } })
     await setSettingsPersistence(store)
-    expect(settings.value.naming.system).toBe('fixed-do')
+    expect(settings.value.naming.system).toBe('letter')
     expect(settings.value.naming.seventh).toBe('ti')
-    expect(settings.value.naming.showOctave).toBe(true)
+    expect(settings.value.naming.showOctave).toBe(false)
     expect(store.saves).toHaveLength(0) // loading does not write back
   })
 
@@ -218,20 +218,20 @@ describe('settings persistence', () => {
   it('replays each kind of change made before stored settings load over the stored values', async () => {
     beginSettingsLoad()
     // Nested fields merge, nullable fields and arrays are replaced whole, label rules merge per clef.
-    updateSettings({ naming: { showOctave: false } })
+    updateSettings({ naming: { showOctave: true } })
     updateSettings({ metronome: { outputId: null } })
     updateSettings({ pedal: { observedControllers: [67] } })
     updateSettings({
       labels: { rules: { F4: { below: { enabled: true, threshold: { step: 'E', alter: 0, octave: 2 } } } } },
     })
     const store = memoryStore({
-      naming: { system: 'fixed-do' },
+      naming: { system: 'letter' },
       metronome: { outputId: 'usb-piano', volume: 0.4 },
       pedal: { observedControllers: [64, 66] },
       labels: { mode: 'conditional' },
     })
     await setSettingsPersistence(store)
-    expect(settings.value.naming).toMatchObject({ system: 'fixed-do', showOctave: false })
+    expect(settings.value.naming).toMatchObject({ system: 'letter', showOctave: true })
     expect(settings.value.metronome).toMatchObject({ outputId: null, volume: 0.4 })
     expect(settings.value.pedal.observedControllers).toEqual([67])
     expect(settings.value.labels.mode).toBe('conditional')

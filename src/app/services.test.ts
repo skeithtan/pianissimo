@@ -129,10 +129,10 @@ describe('connectSettingsStorage', () => {
 
   it('loads stored settings and saves later changes to IndexedDB', async () => {
     const storage = await freshStorage()
-    await storage.saveSettings({ ...DEFAULT_SETTINGS, naming: { ...DEFAULT_SETTINGS.naming, system: 'fixed-do' } })
+    await storage.saveSettings({ ...DEFAULT_SETTINGS, naming: { ...DEFAULT_SETTINGS.naming, system: 'letter' } })
     resetServicesForTests({ openStorage: () => Promise.resolve(storage) })
     expect(await connectSettingsStorage()).toBe(true)
-    expect(settings.value.naming.system).toBe('fixed-do')
+    expect(settings.value.naming.system).toBe('letter')
     updateSettings({ route: { accompanimentLevel: 0.5 } })
     await flushSettings()
     expect((await storage.loadSettings()).route.accompanimentLevel).toBe(0.5)

@@ -6,6 +6,7 @@ import { Store } from '../../app/session/store'
 import type { Language } from '../../core/model/language'
 import type { PassageRange } from '../../core/model/practice'
 import { DEFAULT_SETTINGS } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import en from '../../i18n/locales/en-US.json'
 import fr from '../../i18n/locales/fr-FR.json'
 import ja from '../../i18n/locales/ja-JP.json'
@@ -102,7 +103,7 @@ function result(ui: Partial<SessionUi>, extra: Partial<AttemptResultProps> = {})
     <AttemptResult
       ui={{ ...UI, ...ui }}
       model={{ notes: [], occurrences: [] }}
-      naming={DEFAULT_SETTINGS.naming}
+      naming={LETTER_NAMING}
       details={(_, actions) => <div data-testid="details-body">The details{actions}</div>}
       onRestart={noop}
       onDismiss={noop}

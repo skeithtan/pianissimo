@@ -187,8 +187,8 @@ describe('Piano step: input and live test (spec "MIDI input, output, and pedal c
     await rig.play([0x90, 60, 100])
     const key = $(rig.root, '[data-midi="60"]')
     expect(key?.hasAttribute('data-held')).toBe(true)
-    expect($(rig.root, 'svg[role="img"]')?.getAttribute('aria-label')).toBe('Held keys: C4')
-    expect(byText(rig.root, 'C4 (60)')).not.toBeNull()
+    expect($(rig.root, 'svg[role="img"]')?.getAttribute('aria-label')).toBe('Held keys: do4')
+    expect(byText(rig.root, 'do4 (60)')).not.toBeNull()
     expect(byText(rig.root, 'vel 100')).not.toBeNull()
     // Note On velocity 0 is a release; a sustained key is outlined, not held.
     await rig.play([0xb0, 64, 127])
@@ -431,7 +431,7 @@ describe('Route memory', () => {
 
 describe('translation coverage', () => {
   // Device names and makers, MIDI abbreviations and note names are literal data.
-  const literal = ['Digital Piano', 'Fake', /\bCC\b/u, /\b[A-G][♯♭]?-?\d\b/u]
+  const literal = ['Digital Piano', 'Fake', /\bCC\b/u, /\b([A-G]|do|re|mi|fa|sol|la|si|ti)[♯♭]?-?\d\b/u]
 
   it('shows no text that bypasses the catalogs in any step', async () => {
     const restore = usePseudoCatalog()

@@ -187,10 +187,10 @@ describe('Settings overlay shell', () => {
   })
 
   it('shows the settings that are currently applied', () => {
-    updateSettings({ naming: { system: 'fixed-do' } })
+    updateSettings({ naming: { system: 'letter' } })
     const root = open()
     const names = openTab(root, 'Reading help')
-    expect(radio(names, 'Naming system', 'Fixed do').getAttribute('aria-checked')).toBe('true')
+    expect(radio(names, 'Naming system', 'Letter names').getAttribute('aria-checked')).toBe('true')
   })
 })
 
@@ -199,7 +199,7 @@ describe('translation coverage', () => {
   // API names are literal data.
   const literal = [
     /\b[A-G][♯♭𝄪𝄫]?-?\d?\b/u,
-    /\b(Do|Re|Mi|Fa|Sol|La|Si|Ti)\b/u,
+    /\b(do|re|mi|fa|sol|la|si|ti)[♯♭𝄪𝄫]?-?\d?\b/iu,
     /^(English|Español|Français|Filipino|日本語)( \(.+\))?$/u,
     'iPad:',
     'MusicXML',

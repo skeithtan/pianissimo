@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { describeGuide } from './describe'
 import { keyName } from './landmarks'
 import { buildLayout } from './layout'
@@ -75,7 +75,7 @@ describe('describeGuide and keyName', () => {
   })
 
   it('always includes the octave in landmarks and follows fixed do', () => {
-    const naming = DEFAULT_SETTINGS.naming
+    const naming = LETTER_NAMING
     expect(keyName(60, { ...naming, showOctave: false })).toBe('C4')
     expect(keyName(21, naming)).toBe('A0')
     expect(keyName(71, { ...naming, system: 'fixed-do', seventh: 'ti' })).toBe('ti4')

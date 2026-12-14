@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { importFixture, inspectFixture } from '../../../tests/unit/import/fixtures'
-import { DEFAULT_SETTINGS } from '../model/settings'
+import { LETTER_NAMING } from '../naming/testkit'
 import { labelText } from '../naming/label'
 import { rat } from '../music/rational'
 import { IMPORTER_VERSION, ROLL_POLICY_VERSION, type ScoreModel } from '../model/score'
@@ -193,10 +193,9 @@ describe('C♯ major with B♯4 and carried accidentals', async () => {
 
   it('names B♯4 as C♮5 with contextual accidentals and simplification (spec: Hint preference combinations)', () => {
     const naming = {
-      ...DEFAULT_SETTINGS.naming,
+      ...LETTER_NAMING,
       alwaysShowEffectiveAccidentals: false,
       simplifyEnharmonics: true,
-      showOctave: true,
     }
     expect(labelText(upper[0]!, naming)).toBe('C♮5')
     expect(labelText(upper[3]!, naming)).toBe('F4')

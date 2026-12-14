@@ -585,13 +585,13 @@ test.describe('the result details open in place (U99)', () => {
     await expect(first).toHaveAttribute('data-occ', '0')
     await expect(first).toHaveAttribute('data-level', 'repeated')
     await expect(first).toContainText('Same wrong key three passes running')
-    await expect(first).toContainText('You pressed D♭ where D♮ is written (three passes running)')
-    await expect(first).toContainText('You pressed E♭ where E♮ is written (twice now)')
+    await expect(first).toContainText('You pressed re♭ where re♮ is written (three passes running)')
+    await expect(first).toContainText('You pressed mi♭ where mi♮ is written (twice now)')
     // Bar 2: this pass only, two keys at the chord and the wrong octave.
     const second = excerpts.nth(1)
     await expect(second).toHaveAttribute('data-occ', '1')
     await expect(second).toContainText('it is not in the score here')
-    await expect(second).toContainText('You pressed C4; the note is C3')
+    await expect(second).toContainText('You pressed do4; the note is do3')
     // The music: rings with their labels and crossed ghost heads, on the notation itself.
     for (const ex of [first, second]) {
       const music = ex.getByTestId('excerpt-music')
@@ -1123,8 +1123,8 @@ test.describe('review wording and Once more cue', () => {
 
     await expect(page.getByTestId('attempt-result')).toContainText('2 wrong notes')
     await toggle(page).click()
-    await expect(details(page)).toContainText('You also pressed D♭ with D♮')
-    await expect(details(page)).toContainText('You pressed E♭ where E♮ is written')
+    await expect(details(page)).toContainText('You also pressed re♭ with re♮')
+    await expect(details(page)).toContainText('You pressed mi♭ where mi♮ is written')
     await toggle(page).click()
 
     // Pass 2: repeat lone E♭ (63) at group 2 -> "Try again", first E4 taken back -> "Once more", second E4 completes.

@@ -214,10 +214,11 @@ export const DISABLED_RULE: ClefLabelRule = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   version: SETTINGS_VERSION,
+  // Fixed do without octave numbers, not the spec's letter names (DECISIONS U180).
   naming: {
-    system: 'letter',
+    system: 'fixed-do',
     seventh: 'si',
-    showOctave: true,
+    showOctave: false,
     alwaysShowEffectiveAccidentals: true,
     simplifyEnharmonics: false,
   },

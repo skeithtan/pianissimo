@@ -6,8 +6,8 @@ import '../../src/ui/global.css'
 import './theme.css'
 import { buildScorePackage, inspectSource } from '../../src/core/import'
 import type { ScorePackage } from '../../src/core/model/score'
-import { DEFAULT_SETTINGS } from '../../src/core/model/settings'
 import { labelForMidi, labelText } from '../../src/core/naming'
+import { LETTER_NAMING } from '../../src/core/naming/testkit'
 import { PageView } from '../../src/render/page/PageView'
 import { isPreparedLayout } from '../../src/render/cache'
 import { OsmdRenderer } from '../../src/render/osmd/adapter'
@@ -199,14 +199,14 @@ function mount(
   return strip.stats()
 }
 
-/** Label text for every note (default naming), as the session would supply from core/naming. */
+/** Label text for every note (letter names with octaves, the widest), as the session would supply from core/naming. */
 function labelTexts(): Map<number, string> {
   const texts = new Map<number, string>()
   const pkg = lastPackage
   if (pkg && input?.scoreVersionId === pkg.model.scoreVersionId) {
-    for (const n of pkg.model.notes) texts.set(n.index, labelText(n, DEFAULT_SETTINGS.naming))
+    for (const n of pkg.model.notes) texts.set(n.index, labelText(n, LETTER_NAMING))
   } else {
-    for (const n of input?.notes ?? []) texts.set(n.index, labelForMidi(n.midi, DEFAULT_SETTINGS.naming).text)
+    for (const n of input?.notes ?? []) texts.set(n.index, labelForMidi(n.midi, LETTER_NAMING).text)
   }
   return texts
 }

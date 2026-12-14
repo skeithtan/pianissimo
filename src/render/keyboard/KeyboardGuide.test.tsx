@@ -3,6 +3,7 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { KeyboardGuide } from './KeyboardGuide'
 import { ROLL_GAP, boardHeight, keysHeight } from './metrics'
 import type { GuideKey, KeyboardGuideProps } from './types'
@@ -137,7 +138,7 @@ describe('KeyboardGuide', () => {
     expect([...host.querySelectorAll('[data-part="landmark"]')].map((t) => t.textContent)).toEqual(['do4'])
     render(null, host)
     setPanelWidth(1150)
-    await mount({ keys: [] })
+    await mount({ keys: [], naming: LETTER_NAMING })
     expect([...host.querySelectorAll('[data-part="landmark"]')].map((t) => t.textContent)).toEqual([
       'C1',
       'C2',

@@ -137,12 +137,12 @@ test.describe('settings survive a reload', () => {
     await expect(page.getByRole('heading', { name: 'Ode to Joy', exact: true })).toBeVisible()
     await openSettings(page)
 
-    // Naming style: fixed do with ti, no octave numbers.
+    // Naming style: fixed do with ti and octave numbers.
     await sheet(page).getByRole('radio', { name: 'Fixed do' }).click()
     await sheet(page).getByRole('radio', { name: 'ti', exact: true }).click()
     await sheet(page)
       .getByRole('switch', { name: /Show octave number/ })
-      .uncheck()
+      .check()
     const examples = sheet(page).getByLabel('Example names')
     await expect(examples).toContainText('do')
     const exampleTexts = await examples.locator('strong').allTextContents()
@@ -158,14 +158,14 @@ test.describe('settings survive a reload', () => {
         const s = await storedSettings(page)
         return s ? [s['naming'].system, s['naming'].seventh, s['naming'].showOctave, s['view'].theme] : null
       })
-      .toEqual(['fixed-do', 'ti', false, 'dark'])
+      .toEqual(['fixed-do', 'ti', true, 'dark'])
 
     await page.reload() // Settings is part of the URL (#/?settings), so a reload reopens it
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(sheet(page)).toBeVisible()
     await expect(sheet(page).getByRole('radio', { name: 'Fixed do' })).toHaveAttribute('aria-checked', 'true')
     await expect(sheet(page).getByRole('radio', { name: 'ti', exact: true })).toHaveAttribute('aria-checked', 'true')
-    await expect(sheet(page).getByRole('switch', { name: /Show octave number/ })).not.toBeChecked()
+    await expect(sheet(page).getByRole('switch', { name: /Show octave number/ })).toBeChecked()
     expect(await sheet(page).getByLabel('Example names').locator('strong').allTextContents()).toEqual(exampleTexts)
     await sheet(page).getByRole('tab', { name: 'App' }).click()
     await expect(sheet(page).getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')

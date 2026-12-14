@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { CHORD_SLIP_MS, STRIKE_GAP_MS } from '../../core/engine'
 import { buildScore } from '../../core/engine/testkit'
-import { DEFAULT_SETTINGS } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { repeatedMistakeLine } from './mistakes'
 import { rankMistakes } from './ranking'
 import { harness, type Harness } from './testkit'
@@ -117,7 +117,7 @@ describe('repeated mistakes in the result summary (P24)', () => {
     expect(result.repeatedMistakes).toMatchObject([
       { group: 1, occ: 0, bar: '1', expectedPitch: 62, wrongPitch: 61, passes: 3 },
     ])
-    expect(repeatedMistakeLine(result.repeatedMistakes![0]!, score, DEFAULT_SETTINGS.naming)).toBe(
+    expect(repeatedMistakeLine(result.repeatedMistakes![0]!, score, LETTER_NAMING)).toBe(
       'D♭ instead of D♮ in bar 1, three passes running',
     )
     // A clean pass at that note: nothing repeated any more.

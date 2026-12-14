@@ -14,6 +14,7 @@ import { buildScore } from '../../core/engine/testkit'
 import { attemptRecord, noAssistance, occurrences } from '../../core/history/testkit'
 import type { Language } from '../../core/model/language'
 import { DEFAULT_SETTINGS } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { makePackage, makePiece } from '../../core/storage/testkit'
 import en from '../../i18n/locales/en-US.json'
 import fr from '../../i18n/locales/fr-FR.json'
@@ -123,7 +124,7 @@ function render(
       session={session}
       result={result}
       model={opts.model ?? model}
-      naming={DEFAULT_SETTINGS.naming}
+      naming={LETTER_NAMING}
       pieceId="p"
       layout={opts.layout ?? null}
       goal={goal}

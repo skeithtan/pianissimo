@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AccidentalContext } from '../model/score'
 import type { NamingSettings } from '../model/settings'
-import { DEFAULT_SETTINGS } from '../model/settings'
+import { LETTER_NAMING } from './testkit'
 import type { Step } from '../music/pitch'
 import { spellingToMidi } from '../music/pitch'
 import type { LabelableNote } from './label'
@@ -20,7 +20,7 @@ function note(
 }
 
 const naming = (overrides: Partial<NamingSettings> = {}): NamingSettings => ({
-  ...DEFAULT_SETTINGS.naming,
+  ...LETTER_NAMING,
   ...overrides,
 })
 const ON = { alwaysShowEffectiveAccidentals: true } as const

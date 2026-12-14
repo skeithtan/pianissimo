@@ -31,48 +31,47 @@ const example = (panel: HTMLElement, id: string) => $(panel, `[data-testid="exam
 describe('Naming style', () => {
   it('shows the spec examples under the default naming', () => {
     const panel = openSection(open(), 'Reading help', 'Naming style')
-    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('B♯4')
-    expect(example(panel, 'c-sharp-d-major')).toBe('C♯4')
-    expect(example(panel, 'f-double-sharp')).toBe('F𝄪4')
-    expect(example(panel, 'b-flat-f-major')).toBe('B♭4')
+    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('si♯')
+    expect(example(panel, 'c-sharp-d-major')).toBe('do♯')
+    expect(example(panel, 'f-double-sharp')).toBe('fa𝄪')
+    expect(example(panel, 'b-flat-f-major')).toBe('si♭')
   })
 
-  it('defaults: effective accidentals on, simplify off, octave on, letter names', () => {
+  it('defaults: effective accidentals on, simplify off, octave off, fixed do', () => {
     const panel = openSection(open(), 'Reading help', 'Naming style')
     expect(toggle(panel, 'Always show effective accidentals').checked).toBe(true)
     expect(toggle(panel, 'Simplify enharmonic names').checked).toBe(false)
-    expect(toggle(panel, 'Show octave number').checked).toBe(true)
-    expect(radio(panel, 'Naming system', 'Letter names').getAttribute('aria-checked')).toBe('true')
+    expect(toggle(panel, 'Show octave number').checked).toBe(false)
+    expect(radio(panel, 'Naming system', 'Fixed do').getAttribute('aria-checked')).toBe('true')
   })
 
   it('updates the examples at once as options change, and applies them to settings immediately', () => {
     const panel = openSection(open(), 'Reading help', 'Naming style')
     click(toggle(panel, 'Simplify enharmonic names'))
     expect(settings.value.naming.simplifyEnharmonics).toBe(true)
-    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('C5')
-    expect(example(panel, 'f-double-sharp')).toBe('G4')
-    expect(example(panel, 'c-sharp-d-major')).toBe('C♯4') // ordinary spellings stay
+    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('do')
+    expect(example(panel, 'f-double-sharp')).toBe('sol')
+    expect(example(panel, 'c-sharp-d-major')).toBe('do♯') // ordinary spellings stay
 
     click(toggle(panel, 'Always show effective accidentals'))
-    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('C♮5') // the spec's contextual case
-    expect(example(panel, 'c-sharp-d-major')).toBe('C4') // sharp implied by the key signature
+    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('do♮') // the spec's contextual case
+    expect(example(panel, 'c-sharp-d-major')).toBe('do') // sharp implied by the key signature
 
     click(toggle(panel, 'Simplify enharmonic names'))
-    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('B4')
+    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('si')
   })
 
-  it('switches to fixed do with a si/ti choice and hides octaves on request', () => {
+  it('offers si or ti for fixed do only, switches to letter names and shows octaves on request', () => {
     const panel = openSection(open(), 'Reading help', 'Naming style')
-    expect($$(panel, '[role="radiogroup"]').some((g) => g.getAttribute('aria-label') === 'Seventh note')).toBe(false)
-    click(radio(panel, 'Naming system', 'Fixed do'))
-    expect(settings.value.naming.system).toBe('fixed-do')
-    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('si♯4')
     click(radio(panel, 'Seventh note', 'ti'))
-    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('ti♯4')
-    expect(example(panel, 'c-sharp-d-major')).toBe('do♯4')
+    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('ti♯')
     click(toggle(panel, 'Show octave number'))
-    expect(example(panel, 'c-sharp-d-major')).toBe('do♯')
-    expect(settings.value.naming.showOctave).toBe(false)
+    expect(example(panel, 'c-sharp-d-major')).toBe('do♯4')
+    expect(settings.value.naming.showOctave).toBe(true)
+    click(radio(panel, 'Naming system', 'Letter names'))
+    expect(settings.value.naming.system).toBe('letter')
+    expect(example(panel, 'b-sharp-c-sharp-major')).toBe('B♯4')
+    expect($$(panel, '[role="radiogroup"]').some((g) => g.getAttribute('aria-label') === 'Seventh note')).toBe(false)
   })
 
   it('does not touch label rules or interrupt anything', () => {

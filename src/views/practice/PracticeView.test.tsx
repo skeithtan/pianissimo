@@ -141,6 +141,7 @@ describe('PracticeView', () => {
   })
 
   it('names the target with its accidental emphasized for a key a semitone off on the same letter', async () => {
+    updateSettings({ naming: { system: 'letter', showOctave: true } })
     const r = await rig()
     practiceRequest.value = { pieceId: r.pieceId }
     view = mount(<PracticeViewWith env={r.env} />)
@@ -318,12 +319,12 @@ describe('PracticeView', () => {
     expect($(view.container, '[data-testid="attempt-result"]')).not.toBeNull()
     expect(note()).toBeNull()
     await pass(true)
-    expect(note()).toBe('D♭ instead of D♮ in bar 1, three passes running')
+    expect(note()).toBe('re♭ instead of re♮ in bar 1, three passes running')
     // A naming change rewords the line on the card already shown.
     act(() => {
-      settings.value = { ...settings.value, naming: { ...settings.value.naming, system: 'fixed-do' } }
+      settings.value = { ...settings.value, naming: { ...settings.value.naming, system: 'letter' } }
     })
-    expect(note()).toBe('re♭ instead of re♮ in bar 1, three passes running')
+    expect(note()).toBe('D♭ instead of D♮ in bar 1, three passes running')
   })
 
   it('no focus mode while the loop is reviewed after a pass; the next pass’s first correct note brings it (U102)', async () => {

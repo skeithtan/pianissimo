@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { MidiSnapshot } from '../../app/services'
 import { DEFAULT_SETTINGS, type MidiRouteSettings } from '../../core/model/settings'
+import { LETTER_NAMING } from '../../core/naming/testkit'
 import { accessStatus, inputStatus, pedalStatus, pianoStatus, playbackStatus } from './status'
 import { eventRow, meterBehavior, pedalName } from './format'
 import { velocityOpacity } from './MiniKeyboard'
@@ -82,7 +83,7 @@ describe('step statuses', () => {
 
 describe('live test text', () => {
   it('formats events and controller behavior', () => {
-    const naming = DEFAULT_SETTINGS.naming
+    const naming = LETTER_NAMING
     expect(
       eventRow({ kind: 'noteon', seq: 1, channel: 0, note: 61, velocity: 87, time: 0, portId: '' }, naming),
     ).toEqual({
