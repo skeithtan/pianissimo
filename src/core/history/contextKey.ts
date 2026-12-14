@@ -10,6 +10,7 @@ export function toMeasureContext(c: ComparisonContext | MeasureContext): Measure
   return {
     scoreVersionId: c.scoreVersionId,
     hands: c.hands,
+    ...(c.duet ? { duet: c.duet } : {}),
     handsId: c.handsId,
     tempoMapId: c.tempoMapId,
     multiplier: c.multiplier,
@@ -41,7 +42,8 @@ export function parseMeasureContextKey(key: string): MeasureContext | null {
   const multiplierText = parts.pop()
   const tempoMapId = parts.pop()
   const handsId = parts.pop()
-  const hands = parts.pop()
+  const [hands, piano, partner] = (parts.pop() ?? '').split(':')
+  const selected = piano === '1' ? 1 : piano === '2' ? 2 : undefined
   const scoreVersionId = parts.join('|')
   if (
     matchingRules === undefined ||
@@ -61,6 +63,7 @@ export function parseMeasureContextKey(key: string): MeasureContext | null {
   const context: MeasureContext = {
     scoreVersionId,
     hands: hands as HandSelection,
+    ...(selected ? { duet: { piano: selected, partner: partner === 'on' } } : {}),
     handsId,
     tempoMapId,
     multiplier,

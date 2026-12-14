@@ -1,0 +1,48 @@
+/* One silhouette for the MIDI connection, app notices and practice status. Longer messages
+   can wrap without rounding the ends into the text. Each host owns positioning and motion. */
+.capsule {
+  --tone: var(--fg-muted);
+  display: flex;
+  align-items: center;
+  column-gap: 10px;
+  max-width: 100%;
+  padding: 5px 20px 5px 5px;
+  border-radius: 24px;
+  background: var(--practice-surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg);
+}
+.capsule[data-kind='success'] {
+  --tone: var(--success);
+}
+.capsule[data-kind='warning'] {
+  --tone: var(--warning);
+}
+.capsule[data-kind='error'] {
+  --tone: var(--danger);
+}
+.chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 18%, var(--practice-surface));
+  color: color-mix(in srgb, var(--tone) 88%, var(--fg));
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.title {
+  font-size: var(--text-s);
+  font-weight: 650;
+}
+.detail {
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}

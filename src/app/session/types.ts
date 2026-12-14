@@ -13,7 +13,7 @@ import type {
   PracticeMode,
   TimingDirection,
 } from '../../core/model/practice'
-import type { LearnerHands, ScoreModel } from '../../core/model/score'
+import type { DuetSelection, LearnerHands, ScoreModel } from '../../core/model/score'
 import type { Rational } from '../../core/music/rational'
 import type { AppSettings } from '../../core/model/settings'
 import type { Phase, Timeline } from '../../core/engine'
@@ -134,6 +134,8 @@ export interface HistorySink {
 /** What the session persists on the piece (throttled by the caller; never per MIDI event). */
 export interface PiecePatch {
   readonly mode?: PracticeMode
+  readonly duet?: DuetSelection
+  readonly showPartnerNotes?: boolean
   readonly lastMultiplier?: number
   readonly lastHands?: LearnerHands
   readonly lastPassage?: PassageRange | null
@@ -357,6 +359,8 @@ export interface OtherHandSound {
 
 /** Coarse state for the Preact view; changes on phase/selection/feedback-status changes only. */
 export interface SessionUi {
+  readonly duet?: DuetSelection
+  readonly showPartnerNotes?: boolean
   readonly activity: Activity
   readonly phase: Phase | null
   /** Start/Pause button state. */

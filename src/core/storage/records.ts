@@ -3,7 +3,7 @@
  * bytes, so records survive structured clone, IndexedDB and export/restore unchanged.
  */
 import type { PassageRange, PracticeMode } from '../model/practice'
-import type { HandSelection, LearnerHands, ScorePackage } from '../model/score'
+import type { DuetSelection, HandSelection, LearnerHands, ScorePackage } from '../model/score'
 import type { Rational } from '../music/rational'
 import type { AbandonEvent } from '../model/practice'
 /** Per-group outcomes stored on scored `AttemptRecord`s (optional, additive). */
@@ -59,6 +59,9 @@ export interface PieceRecord {
   readonly lastHands: HandSelection
   /** The learner's mode on the score screen; absent (older records) = derived (`openingMode`). */
   readonly mode?: PracticeMode
+  readonly duet?: DuetSelection
+  /** Independent of accompaniment. Omitted until the user chooses a view. */
+  readonly showPartnerNotes?: boolean
   readonly resume: ResumePosition | null
   readonly lastPassage: PassageRange | null
   /** Consecutive-pass target for Repeat; null = unlimited. */
@@ -89,6 +92,7 @@ export function newPieceRecord(pkg: ScorePackage, options: NewPieceOptions = {})
     lastOpenedAt: now,
     lastMultiplier: 1,
     lastHands: 'both',
+    ...(pkg.model.duet ? { duet: pkg.model.duet } : {}),
     resume: null,
     lastPassage: null,
     repeatTarget: null,

@@ -8,6 +8,7 @@
  * disagreements, then a fractional microtone pitch are counted), and a note whose unison twin in
  * another voice already owns the only drawn notehead shares it (one label per shared notehead).
  */
+import { pianoForStaff } from '../core/model/score'
 import { key as ratKey, toNumber, type Rational } from '../core/music/rational'
 import type { Box, MappingNote, MappingReport, RenderInput } from './types'
 
@@ -54,8 +55,13 @@ export function describeGraphic(g: GraphicNote): string {
   return `${g.occ}:${g.staff}:${g.voice}:${ratKey(g.onset)}:${g.midi}`
 }
 
-export function mapNotes(notes: RenderInput['notes'], graphics: readonly GraphicNote[]): NoteMapping {
-  const graphicOf = new Array<number>(notes.length).fill(-1)
+export function mapNotes(all: RenderInput['notes'], graphics: readonly GraphicNote[], onlyPiano?: 1 | 2): NoteMapping {
+  // OSMD numbers the visible pair 0 and 1. Hidden notes keep empty slots in the
+  // index arrays and must never win a loose match against a visible unison.
+  const notes = onlyPiano
+    ? all.filter((n) => pianoForStaff(n.staff) === onlyPiano).map((n) => ({ ...n, staff: n.staff % 2 }))
+    : all
+  const graphicOf = new Array<number>(all.length).fill(-1)
   const used = new Uint8Array(graphics.length)
   let relaxed = 0
 
@@ -140,7 +146,7 @@ function labelUnits(
   graphics: readonly GraphicNote[],
   graphicOf: readonly number[],
 ): { units: number[][]; unitOf: number[] } {
-  const unitOf = new Array<number>(notes.length).fill(-1)
+  const unitOf = new Array<number>(graphicOf.length).fill(-1)
   const units: number[][] = []
   const unitHeads: { staff: number; occ: number; head: Box }[] = []
   const byGraphic = new Map<number, number>()

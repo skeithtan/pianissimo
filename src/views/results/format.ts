@@ -96,5 +96,8 @@ export function modeText(c: ComparisonContext): string {
 
 /** "Right hand at 0.75×" */
 export function handsAndSpeed(c: ComparisonContext): string {
-  return msg('{0} at {1}', msg(HANDS[c.hands]), speedText(c.multiplier))
+  const label = msg('{0} at {1}', msg(HANDS[c.hands]), speedText(c.multiplier))
+  return c.duet
+    ? [msg('Piano {0}', c.duet.piano), label, c.duet.partner ? msg('Duet') : msg('Solo')].join(' · ')
+    : label
 }

@@ -103,7 +103,7 @@ export function passageText(labeler: BarLabeler, context: ComparisonContext, wor
   if (isWholeBars(p)) return bars
   if (words && p.toOcc < words.occurrences.length) {
     try {
-      return describePassage(words, p, context.hands)
+      return describePassage(context.duet ? { ...words, duet: context.duet } : words, p, context.hands)
     } catch {
       // A passage that no longer fits the score: fall back to its bars.
     }

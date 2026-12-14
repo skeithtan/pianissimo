@@ -179,13 +179,13 @@ export function ResultDetails(p: ResultDetailsProps) {
   const details = useMemo(() => {
     const current = p.session.resultDetails()
     return current?.attemptId === p.result.id ? current : null
-  }, [p.session, p.result.id])
+  }, [p.session, p.result.id, p.naming, messageLanguage()])
   const mistakes = useMemo(
     () =>
       details
         ? (p.rank ?? rankMistakes)(details.records.at(-1), details.timeline, p.model, details.marks, details.spots)
         : [],
-    [details, p.model, p.rank, messageLanguage()],
+    [details, p.model, p.rank],
   )
   const timing = useMemo(
     () => (details && p.result.timing ? buildTimingReview(details) : null),

@@ -1,5 +1,6 @@
 import { RecordingsSheet } from '../recordings/RecordingsSheet'
 import { useRecordingDialog } from '../recordings/useRecordingDialog'
+import { DuetPicker } from '../shared/DuetPicker'
 import { msg, messageLanguage } from '../../i18n/messages'
 /**
  * The score screen (spec "Practice screen"; DECISIONS U1–U14, U141): one screen per piece, in the
@@ -209,10 +210,11 @@ export interface LayoutParamsKey {
   readonly room: LabelRoom
   /** The page is capped at its requested width and fitted to the stage (every page, R17). */
   readonly fit: boolean
+  readonly onlyPiano?: 1 | 2
 }
 
 function paramsId(k: LayoutParamsKey): string {
-  return `${k.maxChars}|${k.mode}|${k.pageWidth}|${k.room}|${k.fit ? 'fit' : ''}`
+  return `${k.maxChars}|${k.mode}|${k.pageWidth}|${k.room}|${k.fit ? 'fit' : ''}|${k.onlyPiano ?? 'all'}`
 }
 
 export function sameParams(a: LayoutParamsKey, b: LayoutParamsKey): boolean {
@@ -221,6 +223,7 @@ export function sameParams(a: LayoutParamsKey, b: LayoutParamsKey): boolean {
     a.mode === b.mode &&
     a.pageWidth === b.pageWidth &&
     a.room === b.room &&
+    a.onlyPiano === b.onlyPiano &&
     a.fit === b.fit
   )
 }
@@ -228,8 +231,9 @@ export function sameParams(a: LayoutParamsKey, b: LayoutParamsKey): boolean {
 /** The prepare options a layout key means (R17: a fitted page never grows past its width). */
 export function prepareOptionsFor(
   key: LayoutParamsKey,
-): Pick<PrepareOptions, 'labels' | 'mode' | 'pageWidth' | 'pageMaxWidth'> {
+): Pick<PrepareOptions, 'labels' | 'mode' | 'pageWidth' | 'pageMaxWidth' | 'onlyPiano'> {
   return {
+    ...(key.onlyPiano ? { onlyPiano: key.onlyPiano } : {}),
     labels: { maxChars: key.maxChars, room: key.room },
     ...(key.mode === 'page'
       ? { mode: key.mode, pageWidth: key.pageWidth, ...(key.fit ? { pageMaxWidth: key.pageWidth } : {}) }
@@ -272,7 +276,11 @@ function openingEnv(): OpeningEnv {
 }
 
 export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }: PracticeScreenProps) {
-  const model = useMemo(() => practiceModel(pkg.model, piece.userTempo), [pkg, piece.userTempo])
+  const phone = usePhone()
+  const model = useMemo(
+    () => practiceModel(pkg.model, piece.userTempo, preset?.duet ?? piece.duet),
+    [pkg, piece.userTempo, preset?.duet, piece.duet],
+  )
   const [saver] = useState<PieceSaver>(() =>
     createPieceSaver(async (patch) => (await env.storage()).updatePiece(piece.id, patch), env.timers),
   )
@@ -289,6 +297,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
     const created = new PracticeSession(
       {
         pieceId: piece.id,
+        showPartnerNotes: piece.showPartnerNotes ?? !phone,
         model,
         mode,
         selection: {
@@ -328,6 +337,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         {
           lastPassage: created.loop,
           lastHands: created.selection.hands,
+          ...(model.duet ? { duet: model.duet } : {}),
           lastMultiplier: created.selection.multiplier,
           repeatOpen: presetRange !== null,
           ...(mode === 'wait' ? { mode } : {}),
@@ -341,15 +351,16 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const [progressOpen] = useState(() => signal(false))
   const [recordingsOpen] = useState(() => signal(false))
   const recorder = useRecordingDialog(ui.playing, progressOpen.value || recordingsOpen.value)
+  const onlyPiano = ui.showPartnerNotes === false ? ui.duet?.piano : undefined
   const appSettings = settings.value
   const [prep, setPrep] = useState<Prep>({ state: 'preparing', fraction: 0 })
   const [tempoOpen, setTempoOpen] = useState(false)
+  const [duetOpen, setDuetOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [modeOpen, setModeOpen] = useState(false)
   /** The start that waits for where the other hand should sound (U149); the sheet is open meanwhile. */
   const [askedStart] = useState(() => signal<(() => void) | null>(null))
   // A phone-size screen: one top bar and a menu sheet instead of the header and footer (U80).
-  const phone = usePhone()
   const sideways = usePhoneLandscape()
   const host = useRef<HTMLDivElement>(null)
   const stripRef = useRef<StripHandle | null>(null)
@@ -518,7 +529,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   useEffect(() => {
     const el = host.current
     if (!el) return
-    const key: LayoutParamsKey = { maxChars, mode, pageWidth, room, fit }
+    const key: LayoutParamsKey = { maxChars, mode, pageWidth, room, fit, ...(onlyPiano ? { onlyPiano } : {}) }
     const was = stripRef.current ? shown.current : null
     if (was && sameParams(was, key)) {
       // Back to what is shown (a quick Off → on → Off): nothing to prepare.
@@ -630,7 +641,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       // A run still in flight goes back to the runs prepared ahead, under their rule (below).
       if (adopted) adopted.adopted = false
     }
-  }, [session, maxChars, mode, pageWidth, room, fit, phonePage])
+  }, [session, maxChars, mode, pageWidth, room, fit, phonePage, onlyPiano])
 
   // Prepare the other label room ahead once nothing has played for a moment, so the first switch
   // of Labels Off ↔ on glides at once instead of waiting for an engraving (user). Its engraving is
@@ -639,7 +650,14 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   // parameters it was started for no longer apply (it stops at the adapter's next stage
   // boundary), and starts again after the next idle period (longer each time, `prepareAheadDelay`).
   useEffect(() => {
-    const other: LayoutParamsKey = { maxChars, mode, pageWidth, room: room === 'all' ? 'hints' : 'all', fit }
+    const other: LayoutParamsKey = {
+      maxChars,
+      mode,
+      pageWidth,
+      room: room === 'all' ? 'hints' : 'all',
+      fit,
+      ...(onlyPiano ? { onlyPiano } : {}),
+    }
     const id = paramsId(other)
     for (const [runId, run] of [...ahead.running]) if (!run.adopted && (ui.playing || runId !== id)) cancelAhead(runId)
     if (prep.state !== 'ready' || ui.playing) return
@@ -668,7 +686,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       if (timer !== undefined) env.timers.clearTimeout(timer)
       if (rearmAhead.current === arm) rearmAhead.current = null
     }
-  }, [session, prep.state, ui.playing, maxChars, mode, pageWidth, room, fit])
+  }, [session, prep.state, ui.playing, maxChars, mode, pageWidth, room, fit, onlyPiano])
 
   // The learner's intent cancels a run not adopted at once, in the same task as the input: waiting
   // for `ui.playing` (the session's async start, its frame, a render, the effect flush) let whole
@@ -871,6 +889,30 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       </svg>
     </button>
   )
+  const compactPiano = phone && !sideways
+  const pianoButton = ui.duet ? (
+    <button
+      class={styles.pianoButton}
+      type="button"
+      aria-label={msg('Piano {0}', ui.duet.piano)}
+      aria-haspopup="dialog"
+      aria-expanded={duetOpen}
+      onClick={() => setDuetOpen(true)}
+    >
+      {compactPiano ? (
+        <>
+          <Icon name="keys" size={18} />
+          {ui.duet.piano}
+        </>
+      ) : (
+        <>
+          {phone ? null : <Icon name={ui.duet.partner && !ui.metronomeMuted ? 'sound' : 'mute'} size={18} />}
+          {msg('Piano {0}', ui.duet.piano)}
+        </>
+      )}
+      <Icon name="down" size={14} />
+    </button>
+  ) : null
   const titleText = (
     <div class={styles.titleText}>
       <h1 class={styles.title}>{piece.title}</h1>
@@ -971,6 +1013,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
                     <ModeTitle {...modeButton} title={piece.title} class={`${styles.barTitle} ${styles.recedes}`} />
                   </>
                 )}
+                {pianoButton}
                 {hands}
                 {recorder.controls(openRecorder, sideways)}
                 <button
@@ -1034,6 +1077,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
               {fits.modes ? null : <ModeButton {...modeButton} />}
             </div>
             <div class={styles.headerTools} data-header-tools>
+              {pianoButton}
               {recorder.controls(openRecorder)}
               {/* A take has a piano: its status is not worth the room (U156). */}
               {recorder.busy ? null : <ConnectionChip dot={!fits.chip} plain />}
@@ -1064,7 +1108,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
           <div class={styles.repeatSlotClip}>
             <RepeatPanel
               session={session}
-              model={model}
+              model={session.model}
               loop={ui.range ?? lastRange.current}
               hands={ui.hands}
               repeatTarget={ui.repeatTarget}
@@ -1123,7 +1167,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
           {repeatPresence.mounted && !dockedRepeat ? (
             <RepeatPanel
               session={session}
-              model={model}
+              model={session.model}
               loop={ui.range ?? lastRange.current}
               hands={ui.hands}
               repeatTarget={ui.repeatTarget}
@@ -1186,6 +1230,16 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         />
       )}
 
+      {ui.duet ? (
+        <Sheet title={msg('Choose your piano')} open={duetOpen} onClose={() => setDuetOpen(false)} floating>
+          <DuetPicker
+            value={ui.duet}
+            model={model}
+            followingMic={ui.metronomeMuted}
+            onChange={(duet) => session.setDuet(duet)}
+          />
+        </Sheet>
+      ) : null}
       <Sheet
         title={msg('Repeat options')}
         floating

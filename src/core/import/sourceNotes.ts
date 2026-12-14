@@ -43,7 +43,7 @@ export function clefKeyOf(clef: ClefDef): ClefKey {
 
 /** Default clef when a staff never states one: treble for the top staff, bass below. */
 export function defaultClef(staffNumber: number): ClefDef {
-  return staffNumber === 1 ? { sign: 'G', line: 2, octaveChange: 0 } : { sign: 'F', line: 4, octaveChange: 0 }
+  return staffNumber % 2 === 1 ? { sign: 'G', line: 2, octaveChange: 0 } : { sign: 'F', line: 4, octaveChange: 0 }
 }
 
 /** Apply `<transpose>` (written → sounding) to a spelling. */
@@ -84,14 +84,19 @@ export function buildSourceNotes(skeleton: Skeleton, ottavas: OttavaLookup, diag
 
   for (const part of skeleton.parts) {
     const keys = new PosIndex<RawKey>(part.data.keys)
-    const dynamics = new PosIndex(part.data.dynamics)
+    // A direction within a grand staff applies to that piano. A part-wide
+    // direction in a four-staff part applies to both. Note velocities still win.
+    const dynamics = (part.staffCount === 4 ? [0, 1] : [0]).map(
+      (pair) =>
+        new PosIndex(part.data.dynamics.filter((d) => d.staff === undefined || Math.floor((d.staff - 1) / 2) === pair)),
+    )
     for (let s = 1; s <= part.staffCount; s++) {
       const list = part.data.clefs.filter((c) => c.staff === s)
       if (list.length === 0 || cmp(list[0]!.at, ZERO) > 0 || list[0]!.m > 0) {
         if (list.length === 0) {
           diag.warn(
             'clef-missing',
-            `Staff ${s} of “${part.name}” states no clef, so ${s === 1 ? 'treble' : 'bass'} is assumed.`,
+            `Staff ${s} of “${part.name}” states no clef, so ${s % 2 === 1 ? 'treble' : 'bass'} is assumed.`,
           )
         }
         list.unshift({ m: 0, at: ZERO, staff: s, clef: list[0]?.clef ?? defaultClef(s) })
@@ -175,7 +180,7 @@ export function buildSourceNotes(skeleton: Skeleton, ottavas: OttavaLookup, diag
       const velocity =
         n.dynamicsPct !== undefined
           ? clampVelocity(n.dynamicsPct * 0.9)
-          : (dynamics.at(n.m, n.at)?.velocity ?? DEFAULT_VELOCITY)
+          : (dynamics[Math.floor((n.staff - 1) / 2)]?.at(n.m, n.at)?.velocity ?? DEFAULT_VELOCITY)
       const note: { -readonly [K in keyof SourceNote]: SourceNote[K] } = {
         id: id++,
         measure: n.m,

@@ -7,6 +7,7 @@ import { msg } from '../i18n/messages'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import { useFadeList } from '../ui/fade'
 import { Icon, type IconName } from '../ui/icons'
+import notice from '../ui/notice.module.css'
 import { fadeDuration } from '../ui/motion'
 import { sheetOverlay, topSheet } from '../ui/sheetOverlay'
 import { dismissNotice, notices, type AppNotice, type NoticeKind } from './state'
@@ -61,17 +62,17 @@ function Toasts() {
         {brief.map(({ item, leaving }) => (
           <div
             key={item.id}
-            class={styles.brief}
+            class={`${notice.capsule} ${styles.brief}`}
             data-kind={item.kind}
             data-leaving={leaving || undefined}
             role="status"
           >
-            <span class={styles.chip}>
+            <span class={notice.chip}>
               <Icon name={item.icon ?? ICON[item.kind]} size={18} />
             </span>
-            <span class={styles.briefText}>
-              <span class={styles.briefTitle}>{msg(item.text)}</span>
-              {item.detail ? <span class={styles.briefDetail}>{item.detail}</span> : null}
+            <span class={notice.copy}>
+              <span class={notice.title}>{msg(item.text)}</span>
+              {item.detail ? <span class={`${notice.detail} ${styles.briefDetail}`}>{item.detail}</span> : null}
             </span>
           </div>
         ))}
@@ -115,7 +116,7 @@ function Toast({ item, leaving, duration }: { item: AppNotice; leaving: boolean;
   return (
     <div
       ref={ref}
-      class={styles.toast}
+      class={`${notice.capsule} ${styles.toast}`}
       data-kind={item.kind}
       data-leaving={leaving || undefined}
       role={item.kind === 'error' ? 'alert' : 'status'}
@@ -139,10 +140,10 @@ function Toast({ item, leaving, duration }: { item: AppNotice; leaving: boolean;
       onPointerUp={end}
       onPointerCancel={end}
     >
-      <span class={styles.chip}>
+      <span class={notice.chip}>
         <Icon name={item.icon ?? ICON[item.kind]} size={18} />
       </span>
-      <span class={styles.text}>{msg(item.text)}</span>
+      <span class={`${notice.title} ${styles.text}`}>{msg(item.text)}</span>
       {item.action ? (
         <button
           type="button"

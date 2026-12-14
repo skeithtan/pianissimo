@@ -318,6 +318,8 @@ export interface PreparedLayout {
 }
 
 export interface PrepareOptions {
+  /** Show only this grand staff of a duet, keeping the complete playback timeline. */
+  readonly onlyPiano?: 1 | 2
   readonly labels: LabelSizing
   /** Offscreen host to attach the engraving container to (default `document.body`). */
   readonly host?: HTMLElement

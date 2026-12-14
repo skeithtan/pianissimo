@@ -1,8 +1,8 @@
+import { duetLayout } from '../../core/import/duet'
 import { msg } from '../../i18n/messages'
 /**
  * Score / movement and piano-part choice before building (spec "MusicXML score import": if an
- * import contains several scores or movements, let the user select one; DECISIONS I8: one part
- * with one or two staves, or two one-staff parts). Pure. The importer validates the selection
+ * import contains several scores or movements, let the user select one; DECISIONS I8: solo piano or duet). Pure. The importer validates the selection
  * again in the worker (`validateSelection`); this mirror only keeps the button honest without
  * pulling the XML reader into the Library bundle.
  */
@@ -14,17 +14,11 @@ export { needsChoice, playableParts } from '../../core/import/choice'
 export function selectionProblem(candidate: ImportCandidate, partIds: readonly string[]): string | null {
   const chosen = candidate.parts.filter((p) => partIds.includes(p.id))
   if (chosen.length === 0) return msg('Choose the piano part to practice.')
-  if (chosen.length > 2)
-    return msg('Choose one two-staff piano part, or two one-staff parts (right hand, then left hand).')
-  if (chosen.length === 2 && chosen.some((p) => p.staves !== 1)) {
-    return msg('Two parts can be combined only when each has a single staff (right hand above, left hand below).')
-  }
-  if (chosen.length === 1 && chosen[0]!.staves > 2) {
-    return msg(
-      '“{0}” has {1} staves. Only one- or two-staff piano parts are supported.',
-      chosen[0]!.name,
-      chosen[0]!.staves,
-    )
+  if (!duetLayout(chosen)) {
+    if (chosen.length === 1 && chosen[0]!.staves > 2)
+      return msg('“{0}” has {1} staves. Choose one, two or four staves.', chosen[0]!.name, chosen[0]!.staves)
+    if (chosen.length > 2 || (chosen.length === 2 && chosen.some((p) => p.staves !== 1)))
+      return msg('Choose one or two staves for a solo, or four staves for a duet.')
   }
   if (chosen.every((p) => p.notes === 0)) return msg('The chosen part has no notes to practice.')
   return null

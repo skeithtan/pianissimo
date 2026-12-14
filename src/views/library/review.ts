@@ -11,7 +11,7 @@ import { msg } from '../../i18n/messages'
 import { applyHandAssignment } from '../../core/import/hands'
 import { withUserTempo } from '../../core/import/rolls'
 import { summarizeImport, type ImportSummary, type SummaryVoice } from '../../core/import/summary'
-import type { Hand, ScoreModel, VoiceKey } from '../../core/model/score'
+import type { DuetSelection, Hand, ScoreModel, VoiceKey } from '../../core/model/score'
 import { rat, type Rational } from '../../core/music/rational'
 import type { UserTempo } from '../../core/storage/records'
 
@@ -30,6 +30,7 @@ export const MIN_PRACTICE_BPM = 20
 export const MAX_PRACTICE_BPM = 300
 
 export interface ReviewDraft {
+  readonly duet?: DuetSelection
   /** Hand per voice, starting from the importer's proposal (home staff, DECISIONS M2). */
   readonly hands: Readonly<Record<VoiceKey, Hand>>
   /** True from the start unless a voice is genuinely split between the staves; then once the user confirmed (I6). */
@@ -64,7 +65,13 @@ export function defaultBeatUnit(model: ScoreModel): BeatUnitChoice {
 export function initialDraft(summary: ImportSummary, model: ScoreModel): ReviewDraft {
   const hands: Record<VoiceKey, Hand> = {}
   for (const v of summary.voices) hands[v.key] = v.hand
-  return { hands, handsConfirmed: summary.handsConfirmed, bpmText: '', beatUnit: defaultBeatUnit(model) }
+  return {
+    ...(model.duet ? { duet: model.duet } : {}),
+    hands,
+    handsConfirmed: summary.handsConfirmed,
+    bpmText: '',
+    beatUnit: defaultBeatUnit(model),
+  }
 }
 
 /** Parse the typed practice tempo; a number or a readable problem. */
@@ -149,7 +156,8 @@ export function importIssues(summary: ImportSummary): ImportIssues {
  * hands, has no import errors and nothing the review would warn about.
  */
 export function needsNoAnswer(summary: ImportSummary, draft: ReviewDraft): boolean {
-  return reviewGate(summary, draft).canSave && !importIssues(summary).any
+  // The learner chooses a piano before a duet opens, even when the score needs no corrections.
+  return !draft.duet && reviewGate(summary, draft).canSave && !importIssues(summary).any
 }
 
 export interface FinalizedImport {

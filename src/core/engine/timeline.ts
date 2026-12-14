@@ -9,6 +9,7 @@ import { type Rational, ZERO, add, cmp, ge, gt, key, le, lt } from '../music/rat
 import { type TempoMapData, hasTempo, isValidMultiplier, secondsBetween, tempoMapId } from '../music/tempo'
 import {
   MATCHING_RULES_VERSION,
+  partnerStaff,
   type Hand,
   type LearnerHands,
   type PerformedNote,
@@ -134,7 +135,7 @@ export interface Timeline {
   readonly labelToGroup: ReadonlyMap<number, number>
   readonly measures: readonly TimelineMeasure[]
   readonly measureByOcc: ReadonlyMap<number, TimelineMeasure>
-  /** Automatic-part attack positions (empty in both-hands practice). */
+  /** Automatic-part attack positions (unselected hand and audible duet partner). */
   readonly automatic: readonly AutomaticPosition[]
   /**
    * Reference attack span: first required attack → latest required attack of the final group
@@ -256,7 +257,8 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
   const end = range.end ?? (lastOcc ? add(lastOcc.start, lastOcc.duration) : model.totalDuration)
   const learnerHands = handsOf(hands)
   // Grace and cue notes are never expected or sounded (DECISIONS I13).
-  const isLearner = (n: PerformedNote): boolean => !n.grace && !n.cue && learnerHands.includes(n.hand)
+  const isLearner = (n: PerformedNote): boolean =>
+    !n.grace && !n.cue && !partnerStaff(model, n.staff) && learnerHands.includes(n.hand)
 
   // A held note sounding at a loop start is reattacked there; a tie chain attacked before the
   // start is not (user, 31 October 2026: "pretend it's just not there"): it sounds through, and
@@ -290,6 +292,7 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
   const inRange: PerformedNote[] = []
   for (const n of model.notes) {
     if (lt(n.onset, start) || !lt(n.onset, end)) continue
+    if (partnerStaff(model, n.staff) && !model.duet?.partner) continue
     inRange.push(n)
     if (n.grace || n.cue || n.tieContinuation) continue
     const b = bucketAt(n.onset, n.occ)
@@ -361,7 +364,7 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
         ottavas: applicableOttavas(
           model,
           b.position,
-          bothHands ? null : (s) => staves.has(s.staff) || learnerSpans.has(s.index),
+          bothHands ? (s) => !partnerStaff(model, s.staff) : (s) => staves.has(s.staff) || learnerSpans.has(s.index),
         ),
         tiedPitches: [],
       })
@@ -521,6 +524,7 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
       passage: range,
       hands,
       handsId: handAssignmentId(model.hands),
+      ...(model.duet ? { duet: model.duet } : {}),
       tempoMapId: tempoMapId(tempo),
       multiplier,
       rollPolicy: model.meta.rollPolicyVersion,

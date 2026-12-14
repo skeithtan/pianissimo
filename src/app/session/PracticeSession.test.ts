@@ -485,6 +485,23 @@ describe('PracticeSession: accidental correction', () => {
     ],
   })
 
+  it('renames the active accidental cue and even a held wrong key absent from the piece', async () => {
+    const h = harness(sharp)
+    await h.session.start()
+    h.session.setKeyboardVisible(true)
+    h.tap(65)
+    const naming = DEFAULT_SETTINGS.naming
+    h.session.updateSettings(testSettings({ naming }))
+    h.frames.flush()
+    expect(h.session.feedback.get().cue).toMatchObject({ text: 'fa♯' })
+    h.press(71)
+    expect(h.session.guide.get().keys).toContainEqual(expect.objectContaining({ midi: 71, label: 'si' }))
+    h.session.updateSettings(testSettings({ naming: { ...naming, seventh: 'ti' } }))
+    h.frames.flush()
+    expect(h.session.guide.get().keys).toContainEqual(expect.objectContaining({ midi: 71, label: 'ti' }))
+    expect(h.attempts).toHaveLength(0)
+  })
+
   it('names a sharp target with its accidental when the natural key of the same letter is pressed', async () => {
     const h = harness(sharp)
     await h.session.start()
@@ -2139,6 +2156,9 @@ describe('PracticeSession: teacher corrections after an attempt', () => {
       { notes: [2], kind: 'late', text: 'Too late' },
     ])
     expect(h.session.ui.get()).toMatchObject({ corrections: 2, lastResult: { passed: false } })
+    h.session.updateSettings(testSettings({ naming: { ...LETTER_NAMING, system: 'fixed-do' } }))
+    expect(h.strip.corrections[0]?.text).toBe('re♮4, not re♭4')
+    expect(h.attempts).toHaveLength(1)
   })
 
   it('a clean pass leaves no marks', async () => {

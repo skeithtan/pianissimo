@@ -1,3 +1,5 @@
+import { DuetPicker } from '../shared/DuetPicker'
+import { settings } from '../../app/state'
 import { importMessage } from '../../i18n/importMessage'
 import { msg, messageLanguage } from '../../i18n/messages'
 /**
@@ -13,7 +15,7 @@ import { Button, Notice, Sheet } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
 import { useLibraryDeps } from './deps'
 import { FileButton, SCORE_ACCEPT } from './FileButton'
-import { formatBytes } from './format'
+import { formatBytes, formatDiagnostic } from './format'
 import { ImportSummaryView } from './ImportSummary'
 import { STAGE_TEXT, isSaving, type FlowPhase, type ImportFlow, type StorageStatus } from './importFlow'
 import { initialDraft, reviewGate, type ReviewDraft } from './review'
@@ -175,7 +177,7 @@ function Choose({ flow, phase }: { flow: ImportFlow; phase: Extract<FlowPhase, {
       <fieldset class={styles.choices}>
         <legend>{msg('Which part is the piano?')}</legend>
         <p class={styles.muted}>
-          {msg('Choose one two-staff piano part, or two one-staff parts (right hand above, left hand below).')}
+          {msg('Choose one piano or both parts of a duet. Each piano can use two staves or two single-staff parts.')}
         </p>
         {parts.map((p) => (
           <label key={p.id} class={styles.choice}>
@@ -269,7 +271,15 @@ function Review({
   }
   return (
     <div class={styles.flow}>
-      <ImportSummaryView summary={summary} draft={draft} gate={gate} onDraft={setDraft} compact />
+      <ImportSummaryView summary={summary} draft={draft} gate={gate} onDraft={setDraft} compact>
+        {draft.duet ? (
+          <section class={importStyles.duet}>
+            <h4>{msg('Choose your piano')}</h4>
+            <p>{msg('You can switch parts anytime in Practice.')}</p>
+            <DuetPicker model={pkg.model} value={draft.duet} onChange={(duet) => setDraft({ ...draft, duet })} />
+          </section>
+        ) : null}
+      </ImportSummaryView>
       <div class={styles.footer}>
         {phase.saveError ? <Notice tone="danger">{importMessage(phase.saveError)}</Notice> : null}
         <div class={styles.flowActions}>
@@ -337,7 +347,9 @@ function Failed({
         {details.length ? (
           <ul class={styles.diagList}>
             {details.slice(0, 8).map((d, i) => (
-              <li key={i}>{(d.measure ? msg('Bar {0}: ', d.measure) : '') + importMessage(d.message)}</li>
+              <li key={i}>
+                {(d.measure ? msg('Bar {0}: ', d.measure) : '') + formatDiagnostic(d, settings.value.naming)}
+              </li>
             ))}
           </ul>
         ) : null}

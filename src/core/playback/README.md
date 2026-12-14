@@ -42,7 +42,10 @@ Test helpers (not exported): `testkit.ts` (`makeModel`, `ManualClock`, `Recordin
   `gates = timeline.groups.map(g => g.position)`. `onGateReached(i)` → `engine.transportArrived(i)`;
   engine input complete for group i → `transport.releaseGate(i)`. Seek/restart → `transport.seek(pos)`
   + engine reset. Engine `transportEta: (group, t) => transport.msUntilGate(group, t)`.
-- **Both-hand practice with score playback off:** the same learner gates and clock as one-hand practice, with
+- **Duet accompaniment** uses the same gates and verified output as one-hand practice.
+  `model.duet.partner` adds both hands of the other piano to the automatic part, even in
+  both-hand practice. Listen plays the learner’s piano with the same partner setting.
+- **Both-hand practice without a partner and with score playback off:** the same learner gates and clock as one-hand practice, with
   `events: []` and `backend: null`. No app-generated notes or sound backend are needed. The
   metronome follows this gated transport; its sink loads only when a click is wanted (the session
   decides: `metronome.enabled`, or `metronome.keepTime` in a Keep time attempt, DECISIONS P20).

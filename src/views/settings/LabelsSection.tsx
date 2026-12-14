@@ -19,7 +19,7 @@ import {
   setDraftTiedContinuations,
 } from './labelDraft'
 import { Group, Help, Setting } from './parts'
-import { RuleEditor, type TextErrors } from './RuleEditor'
+import { RuleEditor } from './RuleEditor'
 import styles from './settings.module.css'
 
 /** The Conditional rules, which the score's menu opens Settings at (`openNoteRules`). */
@@ -35,27 +35,15 @@ export function LabelsSection() {
   const labels = currentLabels()
   const dirty = isLabelDraftDirty()
   const problems = draftProblems(labels)
-  const [textErrors, setTextErrors] = useState<Readonly<Record<string, TextErrors>>>({})
   const [applied, setApplied] = useState(false)
 
   useEffect(() => {
     if (dirty) setApplied(false)
   }, [dirty])
 
-  // Rule editors unmount outside Conditional mode, taking their typed text with them.
-  useEffect(() => {
-    if (labels.mode !== 'conditional') setTextErrors({})
-  }, [labels.mode])
-
   const clefs = clefKeysOf(labels)
-  const typingProblem =
-    labels.mode === 'conditional' &&
-    clefs.some((clef) => {
-      const rule = labels.rules[clef] ?? DISABLED_RULE
-      const errors = textErrors[clef] ?? {}
-      return (rule.below.enabled && errors.below !== undefined) || (rule.above.enabled && errors.above !== undefined)
-    })
-  const blocked = problems.length > 0 || typingProblem
+  // Invalid typed pitches stage a missing threshold, so validation also blocks Apply.
+  const blocked = problems.length > 0
   const canApply = dirty && !blocked
 
   return (
@@ -95,9 +83,7 @@ export function LabelsSection() {
               key={clef}
               clef={clef}
               rule={labels.rules[clef] ?? DISABLED_RULE}
-              textErrors={textErrors[clef] ?? {}}
               onRuleChange={(rule) => setDraftRule(clef, rule)}
-              onTextErrors={(errors) => setTextErrors((all) => ({ ...all, [clef]: errors }))}
             />
           ))}
         </div>
@@ -120,7 +106,6 @@ export function LabelsSection() {
               aria-label={msg('Discard changes')}
               onClick={() => {
                 discardLabelDraft()
-                setTextErrors({})
               }}
             >
               {msg('Discard')}
@@ -132,7 +117,6 @@ export function LabelsSection() {
             disabled={!canApply}
             onClick={() => {
               if (applyLabelDraft()) setApplied(true)
-              setTextErrors({})
             }}
           >
             {msg('Apply')}

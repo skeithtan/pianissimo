@@ -115,10 +115,10 @@ describe('ImportFlow', () => {
     if (p.kind !== 'choose') return
     expect(p.partIds).toEqual(['P2', 'P3'])
     flow.togglePart('P1')
-    expect(flow.choiceProblem()).toMatch(/one two-staff piano part/)
+    expect(flow.choiceProblem()).toMatch(/four staves for a duet/)
     await flow.confirmChoice()
     p = flow.phase.value
-    expect(p.kind === 'choose' && p.error).toMatch(/one two-staff piano part/)
+    expect(p.kind === 'choose' && p.error).toMatch(/four staves for a duet/)
     expect(deps.client.calls).toEqual(['inspect']) // nothing built
 
     flow.togglePart('P1')

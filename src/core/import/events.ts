@@ -109,6 +109,7 @@ export function pedalMarks(skeleton: Skeleton, occurrences: readonly MeasureOccu
         }
         if (p.value !== undefined) mark.value = p.value
         if (p.staff !== undefined) mark.staff = part.staffOffset + p.staff - 1
+        else if (skeleton.staves.length === 4 && part.staffCount < 4) mark.staff = part.staffOffset
         out.push(mark)
       }
     }
@@ -128,6 +129,7 @@ export function dynamicMarks(skeleton: Skeleton, occurrences: readonly MeasureOc
           velocity: d.velocity,
         }
         if (d.staff !== undefined) mark.staff = part.staffOffset + d.staff - 1
+        else if (skeleton.staves.length === 4 && part.staffCount < 4) mark.staff = part.staffOffset
         if (d.text !== undefined) mark.text = d.text
         out.push(mark)
       }

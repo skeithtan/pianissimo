@@ -106,6 +106,15 @@ describe('route comparison', () => {
 })
 
 describe('readHistoryState', () => {
+  it('keeps a piano and sound preset on its own and rejects invalid duet choices', () => {
+    const preset = { duet: { piano: 2, partner: false } }
+    expect(readHistoryState({ preset })).toEqual({ preset })
+    expect(readHistoryState({ preset: { duet: { piano: 3, partner: true } } })).toEqual({})
+    expect(readHistoryState({ preset: { duet: { piano: 1, partner: 'yes' }, hands: 'left' } })).toEqual({
+      preset: { hands: 'left' },
+    })
+  })
+
   it('keeps a valid preset and the overlay flag', () => {
     const preset = { passage: { fromOcc: 2, toOcc: 5 }, hands: 'right', multiplier: 0.75 }
     expect(readHistoryState({ preset, overlayFrom: true })).toEqual({ preset, overlayFrom: true })

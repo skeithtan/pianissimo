@@ -5,7 +5,7 @@
  *
  * Rules implemented here:
  *  - Learner selection decides the automatic part: right → left part, left → right part,
- *    Preview ('none') → both parts (optionally filtered to one hand), both hands → nothing.
+ *    Preview ('none') → both parts (optionally filtered to one hand), both hands → nothing from the learner’s piano. An enabled duet partner plays both hands.
  *  - A tie chain is one attack lasting the whole tied duration.
  *  - A note already sounding at the range start is attacked at the start (the automatic
  *    counterpart of the engine's loop-boundary reattack); releases are clipped to the range end.
@@ -23,7 +23,14 @@
 import { type Rational, add, cmp, gt, key, lt, min } from '../music/rational'
 import { passageBounds } from '../model/passage'
 import type { PassageRange } from '../model/practice'
-import type { Hand, HandSelection, PedalKind, PedalMark, ScoreModel } from '../model/score'
+import {
+  partnerStaff,
+  type Hand,
+  type HandSelection,
+  type PedalKind,
+  type PedalMark,
+  type ScoreModel,
+} from '../model/score'
 import { CC_SOFT, CC_SOSTENUTO, CC_SUSTAIN } from '../midi/types'
 import type { ControlEvent, NoteOffEvent, NoteOnEvent, PerformanceEvent, PerformanceRange } from './types'
 
@@ -98,13 +105,22 @@ export function buildPerformance(model: ScoreModel, options: PerformanceOptions)
   const range = options.range ?? passageRange(model, null)
   if (!lt(range.start, range.end)) return []
   const auto = automaticHands(options.hands, options.listenFilter)
-  if (auto.length === 0) return []
+  if (auto.length === 0 && !model.duet?.partner) return []
   const level = options.accompanimentLevel ?? 1
   if (!Number.isFinite(level) || level < 0) throw new RangeError(`Invalid accompaniment level ${level}`)
 
   const events: PerformanceEvent[] = []
   if (level > 0) buildNotes(model, options, auto, range, level, events)
-  if (options.sendPedals) buildPedals(model.pedals, range, events)
+  if (options.sendPedals) {
+    const duet = model.duet
+    const pedals = duet
+      ? model.pedals.filter((p) => {
+          if (p.staff === undefined) return true
+          return partnerStaff(model, p.staff) ? duet.partner : auto.length > 0
+        })
+      : model.pedals
+    buildPedals(pedals, range, events)
+  }
   return events.sort(compareEvents)
 }
 
@@ -127,7 +143,7 @@ function buildNotes(
   const learner = learnerHands(options.hands)
   const learnerAttacks = new Set<string>()
   for (const n of model.notes) {
-    if (n.grace || n.cue || n.tieHead !== n.index || !learner.includes(n.hand)) continue
+    if (n.grace || n.cue || n.tieHead !== n.index || partnerStaff(model, n.staff) || !learner.includes(n.hand)) continue
     const c = clip(n.onset, n.soundingDuration, range)
     if (!c) continue
     if (lt(n.onset, range.start) && (options.reattackHeldAtStart === false || gt(n.soundingDuration, n.duration)))
@@ -137,7 +153,8 @@ function buildNotes(
 
   const drafts = new Map<string, Draft>()
   for (const n of model.notes) {
-    if (n.grace || n.cue || n.tieHead !== n.index || !auto.includes(n.hand)) continue
+    if (n.grace || n.cue || n.tieHead !== n.index) continue
+    if (partnerStaff(model, n.staff) ? !model.duet?.partner : !auto.includes(n.hand)) continue
     const c = clip(n.onset, n.soundingDuration, range)
     if (!c) continue
     const k = `${key(c.at)}|${n.midi}`

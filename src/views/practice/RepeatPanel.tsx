@@ -32,6 +32,7 @@ import type { PassageRange } from '../../core/model/practice'
 import type { HandSelection, ScoreModel } from '../../core/model/score'
 import { Segmented, Toggle } from '../../ui/controls'
 import { useFadePresence } from '../../ui/fade'
+import { usePopoverDismiss } from '../../ui/usePopoverDismiss'
 import { Icon } from '../../ui/icons'
 import { LoopSteppers } from '../../ui/LoopSteppers'
 import { placePopover, type PopoverPlacement } from '../../ui/popoverPlacement'
@@ -239,30 +240,13 @@ function GoalPopover(
     // Close on playback starting, while still allowing the revealed button to reopen the menu.
     if (playing || leaving) setOpen(false)
   }, [playing, leaving])
-  useEffect(() => {
-    if (!open) return
-    const away = (event: PointerEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
-  }, [open])
+  usePopoverDismiss(open, root, trigger, setOpen)
   useEffect(() => {
     if (popover.phase === 'entering') panel.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
   }, [popover.phase])
 
   return (
-    <div
-      class={styles.goalWrap}
-      ref={root}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation()
-          setOpen(false)
-          trigger.current?.focus()
-        }
-      }}
-    >
+    <div class={styles.goalWrap} ref={root}>
       <button
         ref={trigger}
         type="button"

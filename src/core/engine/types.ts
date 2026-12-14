@@ -81,7 +81,7 @@ export interface EngineConfig {
   readonly mode: PracticeMode
   readonly pieceId: string
   /**
-   * Default: 'free' for both hands, 'accompaniment' for one hand. 'strict' (rhythm mode) is
+   * Default: 'free' for both hands alone, 'accompaniment' with a partner or automatic hand. 'strict' (rhythm mode) is
    * scored only and needs `rhythm` (RangeError otherwise).
    */
   readonly transport?: TransportKind

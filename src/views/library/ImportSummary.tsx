@@ -1,3 +1,4 @@
+import { settings } from '../../app/state'
 import { importMessage } from '../../i18n/importMessage'
 import { msg } from '../../i18n/messages'
 /**
@@ -28,6 +29,7 @@ import {
   type ReviewDraft,
   type ReviewGate,
 } from './review'
+import { formatDiagnostic } from './format'
 import styles from './library.module.css'
 import importStyles from './import.module.css'
 
@@ -44,6 +46,7 @@ export function ImportSummaryView({
   tempoEntry = !summary.tempo.present,
   editHands = false,
   compact = false,
+  children,
 }: {
   summary: Summary
   draft: ReviewDraft
@@ -55,6 +58,7 @@ export function ImportSummaryView({
   editHands?: boolean
   /** Import starts with the useful facts; the full report remains available on demand. */
   compact?: boolean
+  children?: ComponentChildren
 }) {
   const c = summary.counts
   const bars = c.occurrences === c.measures ? `${c.measures}` : msg('{0} ({1} played)', c.measures, c.occurrences)
@@ -77,12 +81,15 @@ export function ImportSummaryView({
       <header class={styles.summaryHead}>
         <h3>{summary.title}</h3>
         {summary.composer ? <p class={styles.composer}>{summary.composer}</p> : null}
-        <p class={styles.muted}>
-          {summary.parts
-            .map((p) => `${p.name} (${p.staffCount} ${p.staffCount === 1 ? msg('staff') : msg('staves')})`)
-            .join(' + ')}
-        </p>
+        {children ? null : (
+          <p class={styles.muted}>
+            {summary.parts
+              .map((p) => `${p.name} (${p.staffCount} ${p.staffCount === 1 ? msg('staff') : msg('staves')})`)
+              .join(' + ')}
+          </p>
+        )}
       </header>
+      {children}
 
       {compact ? (
         <>
@@ -95,7 +102,7 @@ export function ImportSummaryView({
                   .map((d, i) => (
                     <li key={i}>
                       {d.measure ? msg('Bar {0}: ', d.measure) : ''}
-                      {importMessage(d.message)}
+                      {formatDiagnostic(d, settings.value.naming)}
                     </li>
                   ))}
               </ul>
@@ -103,7 +110,7 @@ export function ImportSummaryView({
           ) : null}
           {needsHands ? hands : null}
           {tempoEntry ? tempo : null}
-          {gate.canSave ? (
+          {gate.canSave && !children ? (
             <p class={importStyles.ready}>
               <Icon name="check" size={18} />
               {msg('Ready to open')}
@@ -114,11 +121,13 @@ export function ImportSummaryView({
               <div>
                 <dt>{msg('Hands')}</dt>
                 <dd>
-                  {assignedHands.length === 2
-                    ? msg('Both hands assigned')
-                    : assignedHands[0]?.hand === 'R'
-                      ? msg('Right hand assigned')
-                      : msg('Left hand assigned')}
+                  {draft.duet
+                    ? msg('Four hands')
+                    : assignedHands.length === 2
+                      ? msg('Both hands assigned')
+                      : assignedHands[0]?.hand === 'R'
+                        ? msg('Right hand assigned')
+                        : msg('Left hand assigned')}
                 </dd>
               </div>
             ) : null}
@@ -162,6 +171,7 @@ export function ImportSummaryView({
 function ImportIssues({ summary }: { summary: Summary }) {
   const { warnings, unsupported, timingIssues, tempoConflicts, any } = importIssues(summary)
   if (!any) return null
+  const timingBars = [...new Set(timingIssues.map((issue) => issue.bar))]
   return (
     <Notice tone="warning">
       <strong>{msg('Before you play')}</strong>
@@ -175,10 +185,10 @@ function ImportIssues({ summary }: { summary: Summary }) {
         {timingIssues.length ? (
           <li>
             {msg(
-              timingIssues.length === 1
+              timingBars.length === 1
                 ? 'Timing is not scored across the timing mark in bar {0}.'
                 : 'Timing is not scored across the timing marks in bars {0}.',
-              timingIssues.map((issue) => issue.bar).join(', '),
+              timingBars.join(', '),
             )}
           </li>
         ) : null}
@@ -188,7 +198,7 @@ function ImportIssues({ summary }: { summary: Summary }) {
         {warnings.map((warning, i) => (
           <li key={`warning-${i}`}>
             {warning.measure ? msg('Bar {0}: ', warning.measure) : ''}
-            {importMessage(warning.message)}
+            {formatDiagnostic(warning, settings.value.naming)}
           </li>
         ))}
       </ul>
@@ -468,7 +478,7 @@ function ScoreChecks({ summary }: { summary: Summary }) {
         <Check title={msg('Errors')} count={String(errors.length)} tone="danger">
           <ul>
             {errors.map((x, i) => (
-              <li key={i}>{where(x) + importMessage(x.message)}</li>
+              <li key={i}>{where(x) + formatDiagnostic(x, settings.value.naming)}</li>
             ))}
           </ul>
         </Check>
@@ -620,7 +630,7 @@ function ScoreChecks({ summary }: { summary: Summary }) {
         {warnings.length ? (
           <ul>
             {warnings.map((x, i) => (
-              <li key={i}>{where(x) + importMessage(x.message)}</li>
+              <li key={i}>{where(x) + formatDiagnostic(x, settings.value.naming)}</li>
             ))}
           </ul>
         ) : (
@@ -631,7 +641,7 @@ function ScoreChecks({ summary }: { summary: Summary }) {
         <Check title={msg('Notes from the importer')} count={String(infos.length)}>
           <ul>
             {infos.map((x, i) => (
-              <li key={i}>{where(x) + importMessage(x.message)}</li>
+              <li key={i}>{where(x) + formatDiagnostic(x, settings.value.naming)}</li>
             ))}
           </ul>
         </Check>

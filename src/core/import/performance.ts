@@ -10,7 +10,16 @@
  *   chord is its own roll. Direction defaults to up when no member states one.
  */
 import { type Rational, add, cmp, key } from '../music/rational'
-import type { ArpeggioGroup, ClefKey, Hand, MeasureOccurrence, PerformedNote, SourceNote } from '../model/score'
+import {
+  pianoForStaff,
+  type ArpeggioGroup,
+  type ClefKey,
+  type Hand,
+  type MeasureOccurrence,
+  type PerformedNote,
+  type SourceNote,
+} from '../model/score'
+import { accidentalGlyph } from '../naming/glyphs'
 import type { DiagnosticSink } from './diagnostics'
 
 export type MutablePerformedNote = { -readonly [K in keyof PerformedNote]: PerformedNote[K] }
@@ -86,7 +95,7 @@ export function linkTies(
   for (const n of notes) {
     const s = sourceNotes[n.src]!
     if (!s.tieStop || s.grace) continue
-    const k = `${n.partId}|${n.midi}|${key(n.onset)}`
+    const k = `${n.partId}|${pianoForStaff(n.staff)}|${n.midi}|${key(n.onset)}`
     let list = stops.get(k)
     if (!list) stops.set(k, (list = []))
     list.push(n.index)
@@ -98,9 +107,9 @@ export function linkTies(
   for (const n of notes) {
     const s = sourceNotes[n.src]!
     if (!s.tieStart || s.grace) continue
-    const candidates = (stops.get(`${n.partId}|${n.midi}|${key(add(n.onset, n.duration))}`) ?? []).filter(
-      (c) => !claimed.has(c),
-    )
+    const candidates = (
+      stops.get(`${n.partId}|${pianoForStaff(n.staff)}|${n.midi}|${key(add(n.onset, n.duration))}`) ?? []
+    ).filter((c) => !claimed.has(c))
     const pick =
       candidates.find((c) => notes[c]!.voice === n.voice) ??
       candidates.find((c) => notes[c]!.staff === n.staff) ??
@@ -138,7 +147,7 @@ export function linkTies(
       if (unmatchedStarts++ < 10) {
         diag.warn(
           'tie-unmatched',
-          `A tie from ${s.sounding.step}${s.sounding.octave} in bar ${barOf(s.measure)} has no matching note. The next note is attacked again.`,
+          `A tie from ${s.sounding.step}${accidentalGlyph(s.sounding.alter)}${s.sounding.octave} in bar ${barOf(s.measure)} has no matching note. The next note is attacked again.`,
           {
             measure: barOf(s.measure),
           },
@@ -149,7 +158,7 @@ export function linkTies(
       if (unmatchedStops++ < 10) {
         diag.warn(
           'tie-unmatched',
-          `A tie ending on ${s.sounding.step}${s.sounding.octave} in bar ${barOf(s.measure)} has no start. The note is attacked.`,
+          `A tie ending on ${s.sounding.step}${accidentalGlyph(s.sounding.alter)}${s.sounding.octave} in bar ${barOf(s.measure)} has no start. The note is attacked.`,
           {
             measure: barOf(s.measure),
           },
@@ -171,7 +180,7 @@ export function groupArpeggios(
     const a = sourceNotes[n.src]!.arpeggiate
     if (!a) continue
     const g = a.number !== undefined ? `n${a.number}` : `v${n.voice}`
-    const k = `${n.occ}|${key(n.onset)}|${n.partId}|${g}`
+    const k = `${n.occ}|${key(n.onset)}|${n.partId}|${pianoForStaff(n.staff)}|${g}`
     let list = byKey.get(k)
     if (!list) byKey.set(k, (list = []))
     list.push(n.index)
@@ -219,7 +228,7 @@ export function groupArpeggios(
   return groups
 }
 
-/** Hand of a global staff index in the M2 proposal: the top staff is the right hand. */
+/** Hand of a global staff index in the M2 proposal: the upper staff of each piano is the right hand. */
 export function staffHand(staff: number): Hand {
-  return staff === 0 ? 'R' : 'L'
+  return staff % 2 === 0 ? 'R' : 'L'
 }

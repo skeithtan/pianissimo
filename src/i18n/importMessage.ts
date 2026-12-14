@@ -59,6 +59,7 @@ const templates: readonly [string, readonly number[]][] = [
   ['An octave shift of size {0} in bar {1} is not supported. It was ignored.', []],
   ['Bar {0} has two different tempo marks at one point ({1} and {2}). {3} is used.', []],
   ['Bar {0}: the score shows {1} but its playback tempo there is {2}. {3} is used.', []],
+  ['“{0}” has {1} staves. Choose one, two or four staves.', []],
   ['“{0}” has {1} staves. Only one- or two-staff piano parts are supported.', []],
   ['A rolled chord in bar {0} has conflicting arrows. The first is used.', []],
   ['The ending starting in bar {0} is not closed before the next ending.', []],

@@ -13,11 +13,15 @@ temporary labels), the keyboard guide (chip names, octave landmarks), the Settin
 | --- | --- |
 | Label text | `labelFor(note, naming)` → `{ name, accidental, octave, text }`; `labelText`; `labelForMidi(midi, naming, prefer?)` for a bare key (landmarks); `stepName`; `maxLabelWidthChars(naming)` for reserving label room |
 | Glyphs | `SHARP`, `FLAT`, `NATURAL`, `DOUBLE_SHARP`, `DOUBLE_FLAT`, `accidentalGlyph(alter)` |
-| Spelling | `simplifySpelling`, `spellMidi`, `midiOctave`; `parseSpelling(text)` and `formatSpelling` for typed thresholds ("C4", "B♭3", "do#4", "Cx4") |
+| Spelling | `simplifySpelling`, `spellMidi`, `midiOctave`, `parseSpelling(text, naming)` and `formatSpelling(spelling, naming)` for typed thresholds ("C4", "B♭3", "do#4", "Cx4") |
 | Context | `keySignatureAlter(step, fifths)`, `contextAlter(context, step, writtenOctave)` |
 | Eligibility | `isPersistentLabelVisible(note, labels)`, `ruleLabelsMidi(rule, midi)`, `ruleForClef(labels, clef)` |
 | Rule editing | `validateRule`, `thresholdProblem`, `describeRule` (plain-language summary), `sampleRule` (live sample of labeled/unlabeled pitches) |
 | Clefs | `parseClefKey`, `clefShortName` ("Treble", "Bass 8vb"), `clefDisplayName` ("Treble (G)") |
+
+`stepName`, `stepNames` (the seven natural notes), pitch input, rule editing and clef names take
+`StepNaming` (the system and seventh). The parser accepts letters or fixed do in either mode.
+Exact pitches retain the spelling and octave even when labels simplify or hide them.
 
 `labelFor` takes `Pick<PerformedNote, 'sounding' | 'ottavaShift' | 'accidentalContext'>` and
 `NamingSettings` (`system` letter or fixed-do, `seventh` si or ti, `showOctave`,

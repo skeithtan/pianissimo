@@ -19,7 +19,7 @@
  */
 import type { PassageRange, PracticeMode } from '../core/model/practice'
 import type { Rational } from '../core/music/rational'
-import type { HandSelection } from '../core/model/score'
+import { isDuetSelection, type HandSelection } from '../core/model/score'
 import type { PracticePreset, ViewName } from './navigation'
 
 export type OverlayName = 'settings' | 'connection'
@@ -134,12 +134,14 @@ function readPassage(value: unknown): PassageRange | undefined {
 function readPreset(value: unknown): PracticePreset | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const raw = value as Record<string, unknown>
+  const duet = isDuetSelection(raw['duet']) ? raw['duet'] : undefined
   const passage = readPassage(raw['passage'])
   const hands = HANDS.find((h) => h === raw['hands'])
   const multiplier =
     typeof raw['multiplier'] === 'number' && Number.isFinite(raw['multiplier']) ? raw['multiplier'] : undefined
-  if (!passage && !hands && multiplier === undefined) return undefined
+  if (!duet && !passage && !hands && multiplier === undefined) return undefined
   return {
+    ...(duet ? { duet } : {}),
     ...(passage ? { passage } : {}),
     ...(hands ? { hands } : {}),
     ...(multiplier !== undefined ? { multiplier } : {}),

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DISABLED_RULE, TREBLE_PRESET } from '../../core/model/settings'
 import { onBeforeApplyLabels, settings, updateSettings } from '../../app/state'
-import { $, $$, byLabel, click, type, type Mounted } from '../shared/testing'
+import { $, $$, byLabel, click, flush, type, type Mounted } from '../shared/testing'
 import { currentLabels, isLabelDraftDirty } from './labelDraft'
 import { PICKER_OCTAVE_MAX, PICKER_OCTAVE_MIN, pickSpelling } from './PitchInput'
 import { openOverlay, openSection, openTab, radio, resetSettingsTestState, toggle } from './testkit'
@@ -10,6 +10,7 @@ import { openOverlay, openSection, openTab, radio, resetSettingsTestState, toggl
 let view: Mounted | null = null
 beforeEach(() => {
   resetSettingsTestState()
+  updateSettings({ naming: { system: 'letter' } })
 })
 afterEach(() => {
   view?.unmount()
@@ -107,6 +108,47 @@ describe('conditional rules', () => {
     click(radio(panel, 'Note names on the score', 'Conditional'))
     return panel
   }
+
+  it('renames every part of a draft, keeping exact pitches even when labels hide octaves', () => {
+    updateSettings({ naming: { system: 'fixed-do', showOctave: false } })
+    const panel = openConditional()
+    const below = pitch(panel, 'Treble (sol) show below pitch')
+    expect(below.value).toBe('do4')
+    expect(pitch(panel, 'Bass (fa) show above pitch').placeholder).toBe('e.g. do4')
+    expect(summary(panel, 'G2')).toContain('below do4 or above do5')
+    click(byLabel(panel, 'Choose treble (sol) show below pitch with buttons'))
+    const picker = byLabel(panel, 'Treble (sol) show below pitch: picker')!
+    click(radio(picker, 'Note', 'si'))
+    click(radio(picker, 'Accidental', '♭'))
+    click(byLabel(picker, 'Octave lower'))
+    expect(below.value).toBe('si♭3')
+    const draft = currentLabels()
+    flush(() => updateSettings({ naming: { seventh: 'ti' } }))
+    expect(below.value).toBe('ti♭3')
+    expect(summary(panel, 'G2')).toContain('below ti♭3')
+    expect(radio(picker, 'Note', 'ti').getAttribute('aria-checked')).toBe('true')
+    expect(panel.textContent).toContain('Use preset: below do4 or above do5')
+    expect(sampleLabels(panel, 'Treble (sol)')).toContainEqual({ text: 'ti♭3', labeled: false })
+    flush(() => updateSettings({ naming: { system: 'letter' } }))
+    expect(trebleBelow(panel).value).toBe('B♭3')
+    expect(currentLabels()).toBe(draft)
+    expect(apply(panel).disabled).toBe(false)
+  })
+
+  it('accepts letter input in fixed do and gives examples in the current naming system', () => {
+    updateSettings({ naming: { system: 'fixed-do', seventh: 'ti' } })
+    const panel = openConditional()
+    const below = pitch(panel, 'Treble (sol) show below pitch')
+    type(below, 'H4')
+    expect($(panel, '[role="alert"]')?.textContent).toContain('do re mi fa sol la ti')
+    expect(apply(panel).disabled).toBe(true)
+    type(below, 'B#')
+    expect($(panel, '[role="alert"]')?.textContent).toContain('ti♯4')
+    type(below, 'Bb3')
+    flush(() => below.dispatchEvent(new Event('blur')))
+    expect(below.value).toBe('ti♭3')
+    expect(apply(panel).disabled).toBe(false)
+  })
 
   it('shows treble and bass editors, with the treble preset and bass unset', () => {
     const panel = openConditional()

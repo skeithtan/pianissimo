@@ -11,12 +11,12 @@
   gap: var(--space-2);
   pointer-events: none;
 }
-/* A sheet at the side holds its toasts at its foot, clear of its title and the score beside it. */
 /* A capsule slides in from beyond the nearest edge of the screen: from above for the top areas. */
 .area,
 .briefArea {
   --slide-from: -150px;
 }
+/* A sheet at the side holds its toasts at its foot, clear of its title and the score beside it. */
 dialog[data-side] > .area {
   --slide-from: 150px;
   position: absolute;
@@ -28,17 +28,7 @@ dialog[data-side] > .area {
 /* A toast is the brief capsule too (small, paper, hairline edge, the tone in the icon's chip),
    with no close button: it is swiped away sideways. */
 .toast {
-  --tone: var(--fg-muted);
   pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  padding: 5px 20px 5px 5px;
-  border-radius: 24px;
-  background: var(--practice-surface);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent);
-  color: var(--fg);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -63,33 +53,9 @@ dialog[data-side] > .area {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.toast[data-kind='success'],
-.brief[data-kind='success'] {
-  --tone: var(--success);
-}
-.toast[data-kind='warning'],
-.brief[data-kind='warning'] {
-  --tone: var(--warning);
-}
-.toast[data-kind='error'],
-.brief[data-kind='error'] {
-  --tone: var(--danger);
-}
-.chip {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--tone) 18%, var(--practice-surface));
-  color: color-mix(in srgb, var(--tone) 88%, var(--fg));
-}
 .text {
-  flex: 1;
   min-width: 0;
-  font-size: var(--text-s);
-  font-weight: 650;
+  overflow-wrap: anywhere;
   line-height: 1.15;
 }
 /* The action: a small olive pill, or a round button around its icon (Undo). 48 px to touch. */
@@ -133,6 +99,7 @@ dialog[data-side] > .area {
   z-index: var(--z-toast);
   top: calc(env(safe-area-inset-top, 0px) + 12px);
   right: calc(var(--safe-r) + 12px);
+  max-width: calc(100vw - var(--safe-l) - var(--safe-r) - 24px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -153,15 +120,6 @@ dialog[data-side] > .area {
 }
 
 .brief {
-  --tone: var(--fg-muted);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 20px 5px 5px;
-  border-radius: 999px;
-  background: var(--practice-surface);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 7%, transparent);
-  color: var(--fg);
   white-space: nowrap;
   animation: capsule-in var(--slide-in) var(--spring) backwards;
   transition: translate 250ms var(--slide-ease-out);
@@ -169,22 +127,9 @@ dialog[data-side] > .area {
 .brief[data-leaving] {
   translate: 0 var(--slide-from);
 }
-.brief .chip {
-  width: 36px;
-  height: 36px;
-}
-.briefText {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-.briefTitle {
-  font-size: var(--text-s);
-  font-weight: 650;
-}
 .briefDetail {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* In like the system's own glance (iOS's silent-mode pill): from beyond the edge, solid, settling
    with a spring overshoot; out the same way, accelerating. Only translate moves, so the compositor

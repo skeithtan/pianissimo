@@ -1,3 +1,33 @@
+.pianoButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--touch);
+  background: var(--bg-sunken);
+  color: var(--fg);
+  border-radius: var(--radius-s);
+  border: none;
+  font-size: var(--text-s);
+  font-weight: 550;
+  cursor: pointer;
+}
+.pianoButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.bar .pianoButton {
+  padding-inline: var(--space-2);
+  font-size: var(--text-xs);
+  gap: var(--space-1);
+}
+.screen:not([data-sideways]) .bar .pianoButton {
+  padding-inline: 5px;
+  gap: 2px;
+}
+
 /* Practice view. Theme tokens only (U8); touch targets ≥ 44 px; motion tokens. Landscape first:
    header and overview (the lid) / stage (flex, full width, touches the footer) / keyboard guide /
    footer. The lid is green and rounded below (U154); the keyboard guide and the footer continue the
@@ -307,18 +337,9 @@
 /* A status is the brief capsule's form (the piano connecting, `NoticeArea`): small, paper, a
    hairline edge, the tone in the icon's round chip, a title over a muted second line. */
 .banner {
-  --tone: var(--fg-muted);
   pointer-events: auto;
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) 10px;
-  max-width: min(560px, 100%);
-  padding: 5px;
-  border-radius: 24px;
-  background: var(--practice-surface);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent);
-  color: var(--fg);
+  row-gap: var(--space-2);
   transition:
     opacity 180ms var(--ease-out),
     translate 560ms cubic-bezier(0.32, 1.45, 0.55, 1);
@@ -337,11 +358,14 @@
     opacity 250ms var(--ease-in),
     translate 250ms cubic-bezier(0.5, 0, 0.75, 0);
 }
-.banner:not(:has(.bannerChip)) {
+.banners > .banner {
+  max-width: min(560px, 100%);
+}
+.banner[data-no-icon] {
   padding-inline-start: var(--space-4);
 }
-.banner:not(:has(button)) {
-  padding-inline-end: 20px;
+.banner:has(button) {
+  padding-inline-end: 5px;
 }
 .banner[data-tone='warn'] {
   --tone: var(--warning);
@@ -349,30 +373,8 @@
 .banner[data-tone='ready'] {
   --tone: var(--accent);
 }
-.bannerChip {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--tone) 18%, var(--practice-surface));
-  color: color-mix(in srgb, var(--tone) 90%, var(--fg));
-}
 .bannerText {
   flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-.bannerTitle {
-  font-size: var(--text-s);
-  font-weight: 650;
-}
-.bannerDetail {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
 }
 .bannerActions {
   display: flex;

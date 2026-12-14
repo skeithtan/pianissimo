@@ -98,9 +98,9 @@ function wholeMs(x: number): number {
   return r === 0 ? 0 : r
 }
 
-/** Spec default transport: free advancement for both hands, accompaniment for one hand. */
+/** Default to accompaniment whenever another hand or piano plays. */
 export function defaultTransport(timeline: Timeline): TransportKind {
-  return timeline.hands === 'both' ? 'free' : 'accompaniment'
+  return timeline.hands === 'both' && !timeline.model.duet?.partner ? 'free' : 'accompaniment'
 }
 
 function completionFor(reason: InterruptReason): Completion {

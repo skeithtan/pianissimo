@@ -1,4 +1,3 @@
-import { msg } from '../../i18n/messages'
 /**
  * The practice session coordinator (WP10): wires MIDI input → engine → transport → renderer →
  * storage for one piece. Framework-free; every dependency is injected (`SessionDeps`).
@@ -44,6 +43,7 @@ import { msg } from '../../i18n/messages'
  * time, so timer jitter never delays the music) and each arrival is reported to the engine, which
  * judges every group against it. It has no lead-ins.
  */
+import { msg } from '../../i18n/messages'
 import {
   CHORD_SLIP_MS,
   DEFAULT_RHYTHM_TOLERANCE_MS,
@@ -86,7 +86,7 @@ import {
   type PassageRange,
   type PracticeMode,
 } from '../../core/model/practice'
-import type { LearnerHands, ScoreModel } from '../../core/model/score'
+import type { DuetSelection, LearnerHands, ScoreModel } from '../../core/model/score'
 import type { LadderSettings } from '../../core/storage/records'
 import { type Rational, ZERO, add, eq, ge, key as ratKey, lt, toNumber } from '../../core/music/rational'
 import { hasTempo, secondsBetween, type TempoMapData } from '../../core/music/tempo'
@@ -190,6 +190,7 @@ const MAX_REMINDERS = 24
 const SEED_FOLDS_PER_TURN = 8
 
 export interface SessionOptions {
+  readonly showPartnerNotes?: boolean
   readonly pieceId: string
   /** The practice model (a user-supplied tempo already applied, see `practiceModel`). */
   readonly model: ScoreModel
@@ -377,7 +378,8 @@ export class PracticeSession {
   readonly memoryMap: Store<MemoryMap>
 
   readonly #deps: SessionDeps
-  readonly #model: ScoreModel
+  #model: ScoreModel
+  #showPartnerNotes: boolean
   readonly #tempo: TempoMapData
   readonly #labels: PersistentLabels
   readonly #engine: PracticeEngine
@@ -556,7 +558,7 @@ export class PracticeSession {
   #wrongPending = 0
   #wrongReason: 'wrong' | 'early' = 'wrong'
   /** The correction cue at the cursor and the missing pitch it points to (U30 revised). */
-  #cue: { target: number; cue: StageCue } | null = null
+  #cue: { target: number; cue: StageCue; pressed?: number } | null = null
   readonly #timingDrift = new TimingDrift()
   readonly #practiceTiming = new PerformanceTiming()
   /** The chrome is revealed (not in focus mode): the cursor's repeat button may show while playing. */
@@ -636,6 +638,7 @@ export class PracticeSession {
   constructor(options: SessionOptions, deps: SessionDeps) {
     this.#deps = deps
     this.#model = options.model
+    this.#showPartnerNotes = options.showPartnerNotes ?? true
     this.#tempo = options.model.tempo
     this.#settings = options.settings
     this.#keepTimeGrace = Math.max(0, deps.keepTimeGraceMs ?? KEEP_TIME_GRACE_MS)
@@ -2941,7 +2944,7 @@ export class PracticeSession {
     this.#ladderSettings = null
     this.#ladder = null
     this.#ladderNext = null
-    this.#select({ hands: this.#sel.hands, multiplier: this.#sel.multiplier }, range, true, false, true)
+    this.#select({ hands: this.#sel.hands, multiplier: this.#sel.multiplier }, range, true, { drill: true })
     this.#publishUi()
     return true
   }
@@ -2952,7 +2955,9 @@ export class PracticeSession {
     if (!saved || this.#disposed) return
     this.#stopSnippet()
     this.#forgetDrill(this.#sel.multiplier)
-    this.#select({ hands: this.#sel.hands, multiplier: this.#sel.multiplier }, saved.loop, saved.repeat, false, true)
+    this.#select({ hands: this.#sel.hands, multiplier: this.#sel.multiplier }, saved.loop, saved.repeat, {
+      drill: true,
+    })
     this.#publishUi()
   }
 
@@ -3003,6 +3008,25 @@ export class PracticeSession {
     )
   }
 
+  /** A visibility preference never changes the learner's targets or playback mix. */
+  setShowPartnerNotes(showPartnerNotes: boolean): void {
+    if (!this.#model.duet || showPartnerNotes === this.#showPartnerNotes) return
+    this.#showPartnerNotes = showPartnerNotes
+    this.#deps.piece.save({ showPartnerNotes }, true)
+    this.#process(this.#deps.clock())
+  }
+
+  /** A change of piano or accompaniment starts a distinct comparison context. */
+  setDuet(duet: DuetSelection): void {
+    const current = this.#model.duet
+    if (!current || (current.piano === duet.piano && current.partner === duet.partner)) return
+    this.#model = { ...this.#model, duet }
+    this.#snaps = null
+    this.#deps.piece.save({ duet }, true)
+    const { hands, multiplier } = this.#sel
+    this.#select({ hands, multiplier }, this.#loop, this.#repeat, { duetChanged: true })
+  }
+
   /**
    * `ladder`: the speed ladder's step after a completed attempt: the result card and its marks
    * stay, and a fresh attempt is prepared at the new speed.
@@ -3019,8 +3043,11 @@ export class PracticeSession {
     base: Omit<Selection, 'range'>,
     loop: PassageRange | null,
     repeat: boolean,
-    ladder = false,
-    drill = false,
+    {
+      ladder = false,
+      drill = false,
+      duetChanged = false,
+    }: { ladder?: boolean; drill?: boolean; duetChanged?: boolean } = {},
   ): void {
     // Any selection change cancels a ladder speed waiting for the Repeat reset.
     this.#ladderNext = null
@@ -3029,7 +3056,8 @@ export class PracticeSession {
     const repeatChanged = repeat !== this.#repeat
     const loopChanged = !samePassage(loop, this.#loop)
     // A loop, Repeat or hand change of the learner's own during a drill forgets the return; speed changes keep it.
-    if (!drill && (base.hands !== prev.hands || loopChanged || repeatChanged)) this.#forgetDrill(base.multiplier)
+    if (!drill && (duetChanged || base.hands !== prev.hands || loopChanged || repeatChanged))
+      this.#forgetDrill(base.multiplier)
     if (!loop) this.#repeatAfterFollow = false
     // Repeat opened or closed, or the loop cleared, is saved on the piece (U98).
     const saveRepeat = repeatChanged || (loopChanged && !loop)
@@ -3051,7 +3079,7 @@ export class PracticeSession {
     this.#loop = loop
     this.#repeat = repeat
     if (!repeat) this.#pendingRepeat = false
-    if (!drill && sameSelection(next, prev)) {
+    if (!drill && !duetChanged && sameSelection(next, prev)) {
       if (repeatChanged) this.#process(this.#deps.clock())
       return
     }
@@ -3071,7 +3099,7 @@ export class PracticeSession {
     const playing = hold !== null || this.#isPlaying() || this.#pendingRepeat
     this.#cancelCountIn(now)
     const reason: InterruptReason =
-      next.hands !== prev.hands
+      duetChanged || next.hands !== prev.hands
         ? 'hand-change'
         : repeatChanged
           ? 'mode-change'
@@ -3243,9 +3271,16 @@ export class PracticeSession {
     if (prev === next) return
     this.#settings = next
     const now = this.#deps.clock()
-    if (prev.naming !== next.naming && this.#labels.setNaming(next.naming)) {
-      this.#strip?.setLabels(this.#labels.texts)
+    if (prev.naming !== next.naming) {
+      if (this.#labels.setNaming(next.naming)) this.#strip?.setLabels(this.#labels.texts)
+      // Held keys and mistakes can include pitches absent from the score.
       this.#lastVersion = -1
+      this.#playVersion = -1
+      if (this.#cue?.pressed !== undefined) {
+        const group = this.#engine.state.groupIndex
+        this.#cue = group === null ? null : this.#accidentalCorrection(group, this.#cue.pressed)
+      }
+      this.#refreshCorrections()
     }
     if (prev.hints !== next.hints) {
       this.#labels.setFadeMs(next.hints.fadeMs)
@@ -3877,7 +3912,7 @@ export class PracticeSession {
    * names the target as the score spells it (naming settings, key and measure context), always
    * with its accidental, which is emphasized; a natural target gets ♮ even where its label omits it.
    */
-  #accidentalCorrection(group: number, pitch: number): { target: number; cue: StageCue } | null {
+  #accidentalCorrection(group: number, pitch: number): { target: number; cue: StageCue; pressed: number } | null {
     const g = this.#engine.timeline.groups[group]
     if (!g) return null
     const accepted = this.#acceptedIn(group)
@@ -3894,6 +3929,7 @@ export class PracticeSession {
       const accidental = label.accidental || NATURAL
       return {
         target: required,
+        pressed: pitch,
         cue: { kind: 'accidental', text: `${label.name}${accidental}${label.octave ?? ''}`, accidental },
       }
     }
@@ -4148,6 +4184,17 @@ export class PracticeSession {
     return { byGroup, anyRepeat }
   }
 
+  /** Reword the current marks without losing repeat counts or revealing hidden corrections. */
+  #refreshCorrections(): void {
+    if (!this.#corrections.length) return
+    const record = this.#resultRecords.at(-1)
+    const timeline = this.#resultTimeline
+    if (!timeline || !record || record.id !== this.#lastResult?.id) return
+    const { byGroup } = this.#marksWithRepeats(record, timeline, this.#spotsByGroup(timeline, record))
+    this.#corrections = [...byGroup.values()]
+    if (this.#correctionsVisible) this.#strip?.setCorrections?.(this.#corrections)
+  }
+
   /** The result card's summary, with its repeated mistakes and rough bars once they are worked out. */
   #resultForUi(): AttemptSummary | null {
     this.#foldSpots()
@@ -4301,7 +4348,7 @@ export class PracticeSession {
     this.#pendingRepeat = false
     this.#accomp?.stop()
     this.#clearSounding()
-    this.#select({ hands: this.#sel.hands, multiplier: speed }, this.#loop, true, true)
+    this.#select({ hands: this.#sel.hands, multiplier: speed }, this.#loop, true, { ladder: true })
     this.#strip?.wrapTo?.(this.#cursorPosition())
   }
 
@@ -5132,6 +5179,11 @@ export class PracticeSession {
     return this.#mode === 'time' && this.#settings.rhythm?.scorePlayback === true
   }
 
+  /** Either an unselected hand or a duet partner can require playback. */
+  #silentHands(): boolean {
+    return this.#sel.hands === 'both' && !this.#model.duet?.partner
+  }
+
   /**
    * Playback is on above 0%. At 0% it counts as off: no Playback comparison context, no
    * echo-free output needed, both hands practice silently; raising the volume mid-pass is switching
@@ -5143,7 +5195,7 @@ export class PracticeSession {
 
   /** Wait and Keep time play nothing with both hands (Keep time's Playback aside). */
   #practiceSilent(): boolean {
-    return this.#sel.hands === 'both' && !this.#playbackHeard()
+    return this.#silentHands() && !this.#playbackHeard()
   }
 
   /** Whether a route change can remove the backend without stopping the active transport. */
@@ -5154,7 +5206,7 @@ export class PracticeSession {
 
   /** Follow's transport plays nothing: both hands, or the microphone follows. */
   #playSilent(): boolean {
-    return this.#sel.hands === 'both' || this.#micActive()
+    return this.#silentHands() || this.#micActive()
   }
 
   /**
@@ -5239,6 +5291,7 @@ export class PracticeSession {
       playing: (p?.playing ?? false) || this.#browseHold !== null,
       mode: this.#mode,
       hands: this.#sel.hands,
+      ...(this.#model.duet ? { duet: this.#model.duet, showPartnerNotes: this.#showPartnerNotes } : {}),
       range: this.#sel.range,
       multiplier: this.#sel.multiplier,
       startAction: plan.action,
@@ -5302,6 +5355,7 @@ export class PracticeSession {
       playing,
       mode: this.#mode,
       hands: this.#sel.hands,
+      ...(this.#model.duet ? { duet: this.#model.duet, showPartnerNotes: this.#showPartnerNotes } : {}),
       range: this.#sel.range,
       multiplier: this.#sel.multiplier,
       startAction: plan.action,
@@ -5343,6 +5397,7 @@ export class PracticeSession {
 
   /** Recompute the current controls without changing the musical session. */
   refreshLanguage(): void {
+    this.#refreshCorrections()
     if (this.#drill) {
       this.#drill.ui = {
         returnText: rangeText(this.#model, this.#drill.repeat ? this.#drill.loop : null, this.#sel.hands),

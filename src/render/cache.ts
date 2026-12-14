@@ -14,6 +14,8 @@ export interface LayoutCache {
 }
 
 export interface LayoutKeyParts {
+  /** Show only this grand staff of a duet, keeping the complete playback timeline. */
+  readonly onlyPiano?: 1 | 2
   readonly scoreVersionId: string
   readonly renderer: { readonly name: string; readonly version: string }
   readonly labelChars: number
@@ -37,6 +39,7 @@ export function layoutKey(p: LayoutKeyParts): string {
     `l${p.labelChars}x${p.labelFontPx}`,
     `s${p.segmentWidth}`,
   ]
+  if (p.onlyPiano) parts.push('piano' + p.onlyPiano)
   if (p.labelRoom === 'hints') parts.push('hints')
   if (p.mode === 'page') parts.push(`page${p.pageWidth ?? 0}`)
   if (p.mode === 'page' && p.pageMaxWidth !== undefined) parts.push(`max${p.pageMaxWidth}`)

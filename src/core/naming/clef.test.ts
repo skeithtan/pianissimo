@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { diatonicIndex } from '../music/pitch'
 import { clefDisplayName, clefMiddleLineIndex, clefShortName, parseClefKey, stepFromDiatonicIndex } from './clef'
+import { LETTER_NAMING } from './testkit'
 
 describe('clef names', () => {
   it.each([
@@ -18,19 +19,19 @@ describe('clef names', () => {
     ['F4-15', 'Bass 15mb (F)'],
     ['percussion', 'percussion'],
   ])('%s -> %s', (key, expected) => {
-    expect(clefDisplayName(key)).toBe(expected)
+    expect(clefDisplayName(key, LETTER_NAMING)).toBe(expected)
   })
 
   it('gives short names for sentences', () => {
-    expect(clefShortName('G2')).toBe('Treble')
-    expect(clefShortName('F4')).toBe('Bass')
-    expect(clefShortName('C3')).toBe('Alto')
-    expect(clefShortName('C5')).toBe('Baritone')
+    expect(clefShortName('G2', LETTER_NAMING)).toBe('Treble')
+    expect(clefShortName('F4', LETTER_NAMING)).toBe('Bass')
+    expect(clefShortName('C3', LETTER_NAMING)).toBe('Alto')
+    expect(clefShortName('C5', LETTER_NAMING)).toBe('Baritone')
   })
 
   it('names a non-standard line without inventing a name', () => {
-    expect(clefDisplayName('G3')).toBe('G-clef line 3 (G3)')
-    expect(clefDisplayName('F1')).toBe('F-clef line 1 (F1)')
+    expect(clefDisplayName('G3', LETTER_NAMING)).toBe('G-clef line 3 (G3)')
+    expect(clefDisplayName('F1', LETTER_NAMING)).toBe('F-clef line 1 (F1)')
   })
 })
 

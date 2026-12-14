@@ -35,6 +35,9 @@ describe('Naming style', () => {
     expect(example(panel, 'c-sharp-d-major')).toBe('do♯')
     expect(example(panel, 'f-double-sharp')).toBe('fa𝄪')
     expect(example(panel, 'b-flat-f-major')).toBe('si♭')
+    expect(panel.textContent).toContain('si♯4 in do♯ major')
+    expect(panel.textContent).toContain('do4 is middle do')
+    expect(panel.textContent).toContain('fa𝄪4')
   })
 
   it('defaults: effective accidentals on, simplify off, octave off, fixed do', () => {
@@ -65,12 +68,15 @@ describe('Naming style', () => {
     const panel = openSection(open(), 'Reading help', 'Naming style')
     click(radio(panel, 'Seventh note', 'ti'))
     expect(example(panel, 'b-sharp-c-sharp-major')).toBe('ti♯')
+    expect(panel.textContent).toContain('ti♭4 in fa major')
+    expect(panel.textContent).toContain('ti♯ becomes do')
     click(toggle(panel, 'Show octave number'))
     expect(example(panel, 'c-sharp-d-major')).toBe('do♯4')
     expect(settings.value.naming.showOctave).toBe(true)
     click(radio(panel, 'Naming system', 'Letter names'))
     expect(settings.value.naming.system).toBe('letter')
     expect(example(panel, 'b-sharp-c-sharp-major')).toBe('B♯4')
+    expect(panel.textContent).toContain('B♯4 in C♯ major')
     expect($$(panel, '[role="radiogroup"]').some((g) => g.getAttribute('aria-label') === 'Seventh note')).toBe(false)
   })
 

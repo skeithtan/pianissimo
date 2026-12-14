@@ -56,6 +56,7 @@ const ATTRIBUTES = new Set([
   'xmlns',
   'data-n',
   'data-h',
+  'data-piano',
   'data-o',
 ])
 

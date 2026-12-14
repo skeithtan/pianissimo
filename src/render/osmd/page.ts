@@ -193,7 +193,7 @@ export async function preparePage(
       await pause()
       const tx = now()
       const page = readPageMeasures(osmd, container, input.occurrences.length)
-      const mapping = mapNotes(input.notes, page.graphics)
+      const mapping = mapNotes(input.notes, page.graphics, options.onlyPiano)
       const units = labelUnits(input, page, mapping)
       // The onset gaps alone can force another engraving. Skip the remaining SVG
       // measurements and label placement on a page we already know we will discard.
@@ -320,6 +320,7 @@ export async function preparePage(
       const layout: PreparedLayout = {
         format: PREPARED_LAYOUT_FORMAT,
         key: layoutKey({
+          ...(options.onlyPiano ? { onlyPiano: options.onlyPiano } : {}),
           scoreVersionId: input.scoreVersionId,
           renderer,
           labelChars: options.labels.maxChars,

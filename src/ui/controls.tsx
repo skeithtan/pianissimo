@@ -9,6 +9,7 @@ import { useFadePresence } from './fade'
 import { Icon, type IconName } from './icons'
 import { enterSheet, sheetOverlay, topSheet } from './sheetOverlay'
 import styles from './controls.module.css'
+import notice from './notice.module.css'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
@@ -343,8 +344,15 @@ export function Notice({
   children: ComponentChildren
 }) {
   return (
-    <div class={[styles.notice, styles[`notice_${tone}`]].join(' ')} role={tone === 'danger' ? 'alert' : 'status'}>
-      {children}
+    <div
+      class={`${notice.capsule} ${styles.notice}`}
+      data-kind={tone === 'danger' ? 'error' : tone}
+      role={tone === 'danger' ? 'alert' : 'status'}
+    >
+      <span class={notice.chip}>
+        <Icon name={tone === 'info' ? 'info' : tone === 'success' ? 'check' : 'alert'} size={18} />
+      </span>
+      <div class={styles.noticeBody}>{children}</div>
     </div>
   )
 }

@@ -83,7 +83,8 @@ const HAND_LABEL: Readonly<Record<HandSelection, string>> = {
 /** "Both hands at 0.75×" for a context. */
 export function describeContext(context: MeasureContext): string {
   const speed = Number(context.multiplier.toFixed(2))
-  return msg('{0} at {1}×', msg(HAND_LABEL[context.hands]), speed)
+  const label = msg('{0} at {1}×', msg(HAND_LABEL[context.hands]), speed)
+  return context.duet ? [msg('Piano {0}', context.duet.piano), label].join(' · ') : label
 }
 
 /**

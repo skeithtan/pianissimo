@@ -1,9 +1,9 @@
 /**
  * Candidates offered after opening a file (spec: "If an import contains several scores or
  * movements, let the user select one"): one per score document, with its parts (id, name,
- * staves) so the user can pick the piano part(s) — one two-staff part, or two one-staff parts
- * (right hand on top).
+ * staves) so the user can pick the piano part(s) — one grand staff or a duet.
  */
+import { duetLayout } from './duet'
 import type { DiagnosticSink } from './diagnostics'
 import { ImportError } from './errors'
 import type { SourceDocument } from './source'
@@ -137,9 +137,12 @@ function isPianoLike(info: PartInfo): boolean {
   return info.midiProgram !== undefined && info.midiProgram >= 1 && info.midiProgram <= 8
 }
 
-/** Proposed selection: a piano-like two-staff part, any two-staff part, or two adjacent one-staff parts. */
+/** Prefer a complete keyboard duet, then the best solo piano candidate. */
 export function suggestParts(parts: readonly CandidatePart[]): string[] {
   const playable = parts.filter((p) => p.notes > 0)
+  const keyboards = playable.filter((p) => p.pianoLike || /^(primo|secondo)\b/i.test(p.name))
+  if (duetLayout(keyboards)) return keyboards.map((p) => p.id)
+  if (playable.length === 1 && duetLayout(playable)) return [playable[0]!.id]
   const twoStaff = playable.filter((p) => p.staves === 2)
   const piano2 = twoStaff.find((p) => p.pianoLike) ?? twoStaff[0]
   if (piano2) return [piano2.id]
@@ -190,35 +193,28 @@ export function describeDocument(doc: SourceDocument, fallbackTitle: string, dia
 }
 
 /**
- * Validate a part selection: one part with one or two staves, or two one-staff parts. Returns the
+ * Validate a part selection: a solo piano or two grand staves. Returns the
  * ids in score order (top to bottom), or throws `selection-invalid` with a readable reason.
  */
 export function validateSelection(parts: readonly CandidatePart[], partIds: readonly string[]): string[] {
   const unique = [...new Set(partIds)]
   if (unique.length === 0) throw new ImportError('selection-invalid', 'Choose the piano part to practice.')
-  const chosen = unique.map((id) => {
+  for (const id of unique) {
     const p = parts.find((x) => x.id === id)
     if (!p) throw new ImportError('selection-invalid', `The score has no part “${id}”.`)
-    return p
-  })
-  if (chosen.length > 2)
-    throw new ImportError(
-      'selection-invalid',
-      'Choose one two-staff piano part, or two one-staff parts (right hand, then left hand).',
-    )
-  if (chosen.length === 2 && chosen.some((p) => p.staves !== 1)) {
-    throw new ImportError(
-      'selection-invalid',
-      'Two parts can be combined only when each has a single staff (right hand above, left hand below).',
-    )
   }
-  if (chosen.length === 1 && chosen[0]!.staves > 2) {
-    throw new ImportError(
-      'selection-invalid',
-      `“${chosen[0]!.name}” has ${chosen[0]!.staves} staves. Only one- or two-staff piano parts are supported.`,
-    )
+  const chosen = parts.filter((p) => unique.includes(p.id))
+  const duet = duetLayout(chosen)
+  if (!duet) {
+    if (chosen.length === 1 && chosen[0]!.staves > 2)
+      throw new ImportError(
+        'selection-invalid',
+        `“${chosen[0]!.name}” has ${chosen[0]!.staves} staves. Choose one, two or four staves.`,
+      )
+    if (chosen.length > 2 || (chosen.length === 2 && chosen.some((p) => p.staves !== 1)))
+      throw new ImportError('selection-invalid', 'Choose one or two staves for a solo, or four staves for a duet.')
   }
   if (chosen.every((p) => p.notes === 0))
     throw new ImportError('selection-invalid', 'The chosen part has no notes to practice.')
-  return parts.filter((p) => unique.includes(p.id)).map((p) => p.id)
+  return chosen.map((p) => p.id)
 }

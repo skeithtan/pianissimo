@@ -39,6 +39,7 @@ function attackedAt(model: ScoreModel, tl: Timeline, gi: number): number[] {
   const k = key(g.position)
   const out = new Set<number>()
   for (const n of model.notes) {
+    if (model.duet && (n.staff < 2 ? 1 : 2) !== model.duet.piano) continue
     if (key(n.onset) === k && !n.grace && !n.cue && !n.tieContinuation) out.add(n.midi)
   }
   for (const i of g.boundaryNotes) out.add(model.notes[i]!.midi)
@@ -183,6 +184,7 @@ describe('every required note gates the cursor (P23)', () => {
         continue // readable rejections (malformed, unrelated)
       }
       sweep(model, name)
+      if (model.duet) sweep({ ...model, duet: { piano: 2, partner: true } }, name + ' (Piano 2)')
     }
   })
 

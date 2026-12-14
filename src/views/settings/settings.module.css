@@ -291,13 +291,19 @@
   font-size: var(--text-s);
   font-weight: 600;
 }
-/* Single letters and glyphs: keep each choice a full touch target wide. */
+/* Keep every syllable, letter and glyph a full touch target wide. */
 .picker [role='radio'] {
   min-width: var(--touch);
   font-size: var(--text-m);
 }
 .picker [role='radiogroup'] {
   background: var(--bg);
+}
+/* Split the seven notes across two balanced rows when they cannot fit on one. */
+@media (max-width: 448px) {
+  .pickerRow:first-child [role='radio'] {
+    flex: 1 1 22%;
+  }
 }
 /* ♭ ♮ ♯ are small in system fonts: draw them larger than the letters. */
 .glyphs [role='radio'] {

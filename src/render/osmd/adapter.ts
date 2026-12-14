@@ -1,6 +1,7 @@
 import { drawWavyGlissandos } from './glissando'
 import { SCORE_SERIF } from './scoreFonts'
 import { loadEngravingScore } from './loadScore'
+import { pianoForStaff } from '../../core/model/score'
 import { msg } from '../../i18n/messages'
 /**
  * OSMD 2.2.1 renderer adapter (spec "MusicXML engraving" row, "Execution and rendering
@@ -19,6 +20,7 @@ import { msg } from '../../i18n/messages'
  */
 import { add, toNumber } from '../../core/music/rational'
 import { layoutKey } from '../cache'
+import { pianoView } from '../duet'
 import { buildContexts } from '../context'
 import { round, roundBox, unionAll } from '../geom'
 import { layoutLabels, type LabelUnitInput } from '../labels/layout'
@@ -77,8 +79,9 @@ export const OSMD_VERSION = '2.2.1'
  * pn-13: authored fingerings follow their source notes in strip and page views.
  * pn-14: repeated tuplet numbers and wavy glissandos follow the score.
  * Still pn-14: on-demand curve sampling (same layouts) and the combined spacing retry (PF11).
+ * pn-15: duet piano identity and single-piano views.
  */
-export const ADAPTER_VERSION = 'pn-14'
+export const ADAPTER_VERSION = 'pn-15'
 export const RENDERER_NAME = 'osmd'
 export const RENDERER_VERSION = `${OSMD_VERSION}+${ADAPTER_VERSION}`
 
@@ -155,6 +158,7 @@ export class OsmdRenderer implements RendererAdapter {
   readonly version = RENDERER_VERSION
 
   async prepare(input: RenderInput, options: PrepareOptions): Promise<PreparedLayout> {
+    if (options.onlyPiano) input = pianoView(input, options.onlyPiano)
     // Portrait page mode: wrapped systems (osmd/page.ts); everything below is the strip.
     if (options.mode === 'page') return preparePage(this, input, options)
     const t0 = now()
@@ -231,7 +235,7 @@ export class OsmdRenderer implements RendererAdapter {
         await pause()
         const tx = now()
         const ex = extract(osmd, container, input.occurrences.length)
-        const mapping = mapNotes(input.notes, ex.graphics)
+        const mapping = mapNotes(input.notes, ex.graphics, options.onlyPiano)
         const occurrences = occurrenceGeometry(input, ex, measureLabel, (text) => numberBoxWidth(text, measure, family))
         extractMs += now() - tx
         check()
@@ -350,6 +354,7 @@ export class OsmdRenderer implements RendererAdapter {
         const layout: PreparedLayout = {
           format: PREPARED_LAYOUT_FORMAT,
           key: layoutKey({
+            ...(options.onlyPiano ? { onlyPiano: options.onlyPiano } : {}),
             scoreVersionId: input.scoreVersionId,
             renderer,
             labelChars: options.labels.maxChars,
@@ -636,6 +641,8 @@ export function tagElements(
     const hand = input.notes[notes[0]!]!.hand
     const group = ex.noteGroupEls[gid]
     group?.setAttribute('data-h', hand)
+    if (input.staves.length === 4)
+      group?.setAttribute('data-piano', String(pianoForStaff(input.notes[notes[0]!]!.staff)))
     const sid = ex.graphics[gid]!.graphic
     if (sid) handOfNoteId.set(sid, hand)
   }

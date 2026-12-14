@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Spelling, Step } from '../music/pitch'
 import { formatSpelling, parseSpelling } from './spelling-text'
+import { LETTER_NAMING } from './testkit'
 
 const sp = (step: Step, alter: number, octave: number): Spelling => ({ step, alter, octave })
 
@@ -38,13 +39,13 @@ describe('parseSpelling: accepted forms', () => {
     ['G9', sp('G', 0, 9)],
     ['B#3', sp('B', 1, 3)],
   ])('%s', (text, expected) => {
-    expect(parseSpelling(text)).toEqual({ ok: true, spelling: expected })
+    expect(parseSpelling(text, LETTER_NAMING)).toEqual({ ok: true, spelling: expected })
   })
 })
 
 describe('parseSpelling: clear errors', () => {
   const errorFor = (text: string): string => {
-    const result = parseSpelling(text)
+    const result = parseSpelling(text, LETTER_NAMING)
     if (result.ok) throw new Error(`Expected "${text}" to fail`)
     return result.error
   }
@@ -86,17 +87,17 @@ describe('parseSpelling: clear errors', () => {
 
 describe('formatSpelling', () => {
   it('writes letter, glyph and octave', () => {
-    expect(formatSpelling(sp('C', 0, 4))).toBe('C4')
-    expect(formatSpelling(sp('C', 1, 5))).toBe('C♯5')
-    expect(formatSpelling(sp('B', -1, 3))).toBe('B♭3')
-    expect(formatSpelling(sp('F', 2, 4))).toBe('F𝄪4')
-    expect(formatSpelling(sp('E', -2, 4))).toBe('E𝄫4')
+    expect(formatSpelling(sp('C', 0, 4), LETTER_NAMING)).toBe('C4')
+    expect(formatSpelling(sp('C', 1, 5), LETTER_NAMING)).toBe('C♯5')
+    expect(formatSpelling(sp('B', -1, 3), LETTER_NAMING)).toBe('B♭3')
+    expect(formatSpelling(sp('F', 2, 4), LETTER_NAMING)).toBe('F𝄪4')
+    expect(formatSpelling(sp('E', -2, 4), LETTER_NAMING)).toBe('E𝄫4')
   })
 
   it('round-trips through parseSpelling', () => {
     for (const alter of [-2, -1, 0, 1, 2]) {
       const s = sp('D', alter, 3)
-      expect(parseSpelling(formatSpelling(s))).toEqual({ ok: true, spelling: s })
+      expect(parseSpelling(formatSpelling(s, LETTER_NAMING), LETTER_NAMING)).toEqual({ ok: true, spelling: s })
     }
   })
 })

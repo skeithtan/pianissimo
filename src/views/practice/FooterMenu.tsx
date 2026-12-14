@@ -17,6 +17,7 @@ import type { PracticeSession, SessionUi } from '../../app/session'
 import type { PersistentLabelMode } from '../../core/model/settings'
 import { Button, Segmented, Slider, Toggle } from '../../ui/controls'
 import { useFadePresence } from '../../ui/fade'
+import { usePopoverDismiss } from '../../ui/usePopoverDismiss'
 import { Icon } from '../../ui/icons'
 import { usePopoverPlacement } from '../../ui/usePopoverPlacement'
 import menuStyles from './FooterMenu.module.css'
@@ -135,6 +136,14 @@ export function PracticeMenuItems({
           </button>
         </MenuReveal>
       </div>
+      {ui.duet ? (
+        <Toggle
+          class={toggleRow}
+          label={msg('Show other piano’s notes')}
+          checked={ui.showPartnerNotes === true}
+          onChange={(value) => session.setShowPartnerNotes(value)}
+        />
+      ) : null}
       {showScorePlayback ? (
         <div class={menuStyles.group}>
           <Toggle
@@ -226,14 +235,7 @@ export function FooterMenu({
   const fit = usePopoverPlacement(popover.mounted, 'up', root, panel)
   const side = fit?.side ?? 'up'
 
-  useEffect(() => {
-    if (!open) return
-    const away = (event: PointerEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
-  }, [open])
+  usePopoverDismiss(open, root, button, setOpen)
 
   useEffect(() => {
     if (closed) setOpen(false)
@@ -258,17 +260,7 @@ export function FooterMenu({
     })
 
   return (
-    <div
-      class={menuStyles.root}
-      ref={root}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation()
-          setOpen(false)
-          button.current?.focus()
-        }
-      }}
-    >
+    <div class={menuStyles.root} ref={root}>
       <button
         ref={button}
         type="button"

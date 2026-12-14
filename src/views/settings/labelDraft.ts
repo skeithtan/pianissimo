@@ -67,10 +67,11 @@ export interface DraftProblem {
 /** Problems that block applying. Rules only matter in Conditional mode (spec: reject invalid pitches and reversed bounds). */
 export function draftProblems(labels: PersistentLabelSettings): DraftProblem[] {
   if (labels.mode !== 'conditional') return []
+  const naming = settings.value.naming
   return clefKeysOf(labels).flatMap((clef) =>
-    validateRule(labels.rules[clef] ?? DISABLED_RULE).issues.map((issue) => ({
+    validateRule(labels.rules[clef] ?? DISABLED_RULE, naming).issues.map((issue) => ({
       clef,
-      message: `${clefDisplayName(clef)}: ${issue.message}`,
+      message: `${clefDisplayName(clef, naming)}: ${issue.message}`,
     })),
   )
 }

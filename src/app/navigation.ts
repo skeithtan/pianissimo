@@ -11,7 +11,7 @@
  */
 import { batch, computed, signal } from '@preact/signals'
 import type { PassageRange, PracticeMode } from '../core/model/practice'
-import type { HandSelection } from '../core/model/score'
+import type { DuetSelection, HandSelection } from '../core/model/score'
 
 export type ViewName = 'library' | 'practice'
 
@@ -24,6 +24,7 @@ export type NavigationTarget = ViewName | 'connection'
 export type SettingsTab = 'reading' | 'piano' | 'app' | 'data'
 
 export interface PracticePreset {
+  readonly duet?: DuetSelection
   readonly passage?: PassageRange
   readonly hands?: HandSelection
   readonly multiplier?: number

@@ -2,6 +2,7 @@ import { msg } from '../../i18n/messages'
 import type { ClefKey } from '../model/score'
 import type { Step } from '../music/pitch'
 import { diatonicIndex, STEPS } from '../music/pitch'
+import { stepName, type StepNaming } from './label'
 
 /** A parsed clef key such as "G2", "F4", "C3" or "G2-8". */
 export interface ParsedClef {
@@ -25,17 +26,17 @@ export function parseClefKey(clefKey: ClefKey): ParsedClef | null {
   return { sign, line, octaveChange: match[3] === '-' ? -octaves : octaves }
 }
 
-const NAMED: Readonly<Record<string, readonly [name: string, qualifier: string]>> = {
-  G2: ['Treble', 'G'],
-  G1: ['French violin', 'G1'],
-  F4: ['Bass', 'F'],
-  F3: ['Baritone', 'F3'],
-  F5: ['Subbass', 'F5'],
-  C1: ['Soprano', 'C1'],
-  C2: ['Mezzo-soprano', 'C2'],
-  C3: ['Alto', 'C3'],
-  C4: ['Tenor', 'C4'],
-  C5: ['Baritone', 'C5'],
+const NAMED: Readonly<Record<string, string>> = {
+  G2: 'Treble',
+  G1: 'French violin',
+  F4: 'Bass',
+  F3: 'Baritone',
+  F5: 'Subbass',
+  C1: 'Soprano',
+  C2: 'Mezzo-soprano',
+  C3: 'Alto',
+  C4: 'Tenor',
+  C5: 'Baritone',
 }
 
 function octaveSuffix(change: number): string {
@@ -45,20 +46,21 @@ function octaveSuffix(change: number): string {
 }
 
 /** Short musical name of a clef: "Treble", "Bass", "Alto", "Treble 8vb". Unknown keys echo the key. */
-export function clefShortName(clefKey: ClefKey): string {
+export function clefShortName(clefKey: ClefKey, naming: StepNaming): string {
   const clef = parseClefKey(clefKey)
   if (!clef) return clefKey
   const named = NAMED[`${clef.sign}${clef.line}`]
-  const base = named ? msg(named[0]) : msg('{0}-clef line {1}', clef.sign, clef.line)
+  const base = named ? msg(named) : msg('{0}-clef line {1}', stepName(clef.sign, naming), clef.line)
   return `${base}${octaveSuffix(clef.octaveChange)}`
 }
 
 /** Label for the clef selector: "Treble (G)", "Bass (F)", "Alto (C3)". Unknown keys echo the key. */
-export function clefDisplayName(clefKey: ClefKey): string {
+export function clefDisplayName(clefKey: ClefKey, naming: StepNaming): string {
   const clef = parseClefKey(clefKey)
   if (!clef) return clefKey
-  const named = NAMED[`${clef.sign}${clef.line}`]
-  return `${clefShortName(clefKey)} (${named ? named[1] : `${clef.sign}${clef.line}`})`
+  const key = `${clef.sign}${clef.line}`
+  const line = key === 'G2' || key === 'F4' ? '' : clef.line
+  return `${clefShortName(clefKey, naming)} (${stepName(clef.sign, naming)}${line})`
 }
 
 const CLEF_SIGN_NOTE: Readonly<Record<'G' | 'F' | 'C', { step: Step; octave: number }>> = {

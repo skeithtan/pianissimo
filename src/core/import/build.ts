@@ -4,6 +4,7 @@
  * → performed notes, ties, rolls → tempo map → hands → context maps → unsupported regions and
  * timing issues → render XML.
  */
+import { duetLayout } from './duet'
 import { ZERO, le, lt } from '../music/rational'
 import {
   type Diagnostic,
@@ -27,7 +28,7 @@ import { resolveNavigation } from './navigation'
 import { buildOccurrences, occurrencesByMeasure } from './occurrences'
 import { OttavaLookup, performOttavas, sourceOttavaSpans, type SourceOttava } from './ottava'
 import { groupArpeggios, linkTies, performNotes } from './performance'
-import { readPart } from './read/part'
+import { noteStaff, noteVoice, readPart } from './read/part'
 import type { PartData, RawNavMark, RawSection, RawTempo, RawWords } from './read/types'
 import { scoreSections } from './sections'
 import { buildRenderXml } from './renderXml'
@@ -37,7 +38,7 @@ import { buildSkeleton } from './skeleton'
 import type { Packaging, SourceDocument } from './source'
 import { buildSourceNotes } from './sourceNotes'
 import { buildTempoMap, resolveTempos } from './tempoMap'
-import { attr, childrenNamed, type XmlElement } from './xml'
+import { attr, child, childrenNamed, type XmlElement } from './xml'
 
 export interface BuildInput {
   readonly doc: SourceDocument
@@ -54,6 +55,36 @@ export interface BuildInput {
 export interface BuiltScore {
   readonly model: ScoreModel
   readonly renderXml: string
+}
+
+/** A four-staff part can reuse voice numbers across pianos. Give each reuse its
+ * own numeric voice for both the importer and the engraver, keeping cross-staff
+ * passages within each piano together. The original source bytes are retained. */
+function separatePianoVoices(part: XmlElement): void {
+  const byPiano = [new Map<string, XmlElement[]>(), new Map<string, XmlElement[]>()] as const
+  const used = new Set<string>()
+  for (const measure of childrenNamed(part, 'measure')) {
+    for (const note of childrenNamed(measure, 'note')) {
+      const voice = noteVoice(note)
+      used.add(voice)
+      const voices = byPiano[noteStaff(note) <= 2 ? 0 : 1]
+      const entries = voices.get(voice) ?? []
+      const explicit = child(note, 'voice')
+      if (explicit) entries.push(explicit)
+      voices.set(voice, entries)
+    }
+  }
+  let next = 9
+  for (const [voice, lower] of byPiano[1]) {
+    const upper = byPiano[0].get(voice)
+    if (!upper) continue
+    // An implicit 9 or 13 on the lower piano must keep its staff-derived
+    // number. Rename the upper voice in that case, otherwise the lower one.
+    const rename = voice === '9' || voice === '13' ? upper : lower
+    while (used.has(String(next))) next++
+    const id = String(next++)
+    for (const entry of rename) entry.children.splice(0, entry.children.length, id)
+  }
 }
 
 export function buildScore(input: BuildInput): BuiltScore {
@@ -75,6 +106,7 @@ export function buildScore(input: BuildInput): BuiltScore {
     const id = attr(el, 'id') ?? ''
     const name = infoById.get(id)?.name ?? id
     if (partIds.includes(id)) {
+      if (infoById.get(id)?.staves === 4) separatePianoVoices(el)
       const data = readPart(el, id, diag)
       selectedParts.push({ id, name, el, data })
       tempos.push(...data.tempos)
@@ -92,6 +124,9 @@ export function buildScore(input: BuildInput): BuiltScore {
 
   progress('measures', 0.25)
   const skeleton = buildSkeleton(selectedParts, diag)
+  const duet = duetLayout(candidate.parts.filter((p) => partIds.includes(p.id)))
+  if (duet && skeleton.staves.length !== 4)
+    throw new ImportError('selection-invalid', 'A duet needs two staves for each piano.')
   if (skeleton.measures.length > limits.maxMeasures) {
     throw new ImportError(
       'score-too-large',
@@ -135,6 +170,12 @@ export function buildScore(input: BuildInput): BuiltScore {
     )
   }
   const src = buildSourceNotes(skeleton, ottavaLookup, diag)
+  if (
+    duet &&
+    [0, 2].some((first) => !src.notes.some((n) => n.staff >= first && n.staff < first + 2 && !n.cue && !n.grace))
+  ) {
+    throw new ImportError('selection-invalid', 'Both pianos need notes to practice.')
+  }
   const notes = performNotes(src.notes, src.extras, occurrences, skeleton.measures.length)
   linkTies(notes, src.notes, barOf, diag)
   const arpeggios = groupArpeggios(notes, src.notes, barOf, diag)
@@ -273,6 +314,7 @@ export function buildScore(input: BuildInput): BuiltScore {
   const sections = scoreSections(sectionMarks, occurrences)
   const model: ScoreModel = {
     format: SCORE_PACKAGE_FORMAT,
+    ...(duet ? { duet: { piano: 1 as const, partner: true } } : {}),
     scoreVersionId: input.scoreVersionId,
     meta,
     parts: partRefs,

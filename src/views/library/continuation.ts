@@ -58,7 +58,16 @@ export function continuationContext(piece: PieceRecord, score: ScoreModel | null
   if (piece.repeatOpen) {
     position = piece.lastPassage
       ? score
-        ? msg('Repeat {0}', lowerFirst(describePassage(score, normalizePassage(score, piece.lastPassage), hands)))
+        ? msg(
+            'Repeat {0}',
+            lowerFirst(
+              describePassage(
+                piece.duet ? { ...score, duet: piece.duet } : score,
+                normalizePassage(score, piece.lastPassage),
+                hands,
+              ),
+            ),
+          )
         : msg('Repeat saved passage')
       : msg('Repeat whole piece')
   } else {
@@ -75,7 +84,12 @@ export function continuationContext(piece: PieceRecord, score: ScoreModel | null
           : msg('Saved position')
   }
   const mode = recordedMode(piece)
-  const parts = [...(mode && mode !== 'wait' ? [modeLabel(mode)] : []), position, msg(HANDS[hands])]
+  const parts = [
+    ...(mode && mode !== 'wait' ? [modeLabel(mode)] : []),
+    position,
+    ...(piece.duet ? [msg('Piano {0}', piece.duet.piano)] : []),
+    msg(HANDS[hands]),
+  ]
   if (formatSpeedPercent(piece.lastMultiplier) !== formatSpeedPercent(1))
     parts.push(formatLastSpeed(piece.lastMultiplier))
   return parts.join(' · ')

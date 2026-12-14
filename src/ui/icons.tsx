@@ -106,6 +106,12 @@ const paths: Record<string, () => JSX.Element> = {
   restart: () => <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />,
   sound: () => <path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />,
   mute: () => <path d="M4 9v6h4l5 4V5L8 9zM17 9l5 5M22 9l-5 5" />,
+  info: () => (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 7.5v.1" />
+    </>
+  ),
   alert: () => <path d="M12 3l10 18H2zM12 10v5M12 18v.01" />,
   music: () => <path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />,
   chart: () => <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,

@@ -13,6 +13,9 @@ Live: <https://skeithtan.github.io/pianissimo/>
 - Twelve built-in piano scores with public reuse terms. See the [score credits and licenses](public/scores/LICENSES.md).
 - MusicXML import (`.musicxml`, `.xml`, compressed `.mxl`) with repeats, D.C./D.S., ottavas,
   rolled chords, ties and cue notes handled; hands assigned from the score.
+- Practice either side of a piano duet. Choose Piano 1 or Piano 2 on import, then tap the
+  piano name in Practice to switch parts or mute the partner. **Menu → Show other piano’s
+  notes** controls which staves you see independently of sound.
 - Practice with a MIDI piano: both hands, or one hand while the app plays the other in time
   with your presses; a continuous musical transport with a gate at every note.
 - Note-name hints (letters or fixed do) after one mistake, persistent labels by rule, an

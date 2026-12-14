@@ -91,7 +91,7 @@ async function prepareXml(
   name: string,
   xml: string,
   maxChars = 3,
-  opts: { mode?: LayoutMode; pageWidth?: number; room?: LabelRoom } = {},
+  opts: { onlyPiano?: 1 | 2; mode?: LayoutMode; pageWidth?: number; room?: LabelRoom } = {},
 ): Promise<PrepareSummary> {
   input = await importXml(name, xml)
   layout = await new OsmdRenderer().prepare(input, {
@@ -121,6 +121,7 @@ async function prepare(
   name: string,
   maxChars = 3,
   opts: {
+    onlyPiano?: 1 | 2
     maxIterations?: number
     mode?: LayoutMode
     pageWidth?: number

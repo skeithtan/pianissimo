@@ -54,6 +54,27 @@ the page. Details: `src/app/session/README.md` and `src/render/README.md`.
   graphic ids. The renderer maps graphics → `PerformedNote.index`.
 - `PerformedNote.midi` is the sounding pitch (ottava already resolved, see DECISIONS M1).
 
+### Duets
+
+- `core/import/duet.ts` recognizes one four-staff part or two adjacent grand staves. Each
+  grand staff can be one part or a pair of single-staff parts. Score order determines the
+  piano. Voice and home staff determine each hand within that piano. The importer separates
+  reused voice IDs in a four-staff part before hand assignment and engraving.
+- A duet has an optional `ScoreModel.duet` with the default `DuetSelection { piano, partner }`.
+  Practice overlays `PieceRecord.duet` or the requested results preset. Switching reuses the
+  unfolded score, rebuilding targets, gates, guide, microphone templates and playback. Only
+  the learner’s selected hands supply required pitches. An audible partner adds automatic
+  events, including when both learner hands are on. Listen follows the audible parts.
+- `ComparisonContext.duet` is part of both practice and measure keys. Solo keys stay unchanged.
+  Resume, Results and suggestions keep the selected role. `PieceRecord.showPartnerNotes`
+  is a separate display preference shared by every mode.
+  These optional fields round-trip in the existing backup format.
+- `PrepareOptions.onlyPiano` separates the two single-piano layouts from the full layout in
+  memory and IndexedDB. On a cache miss, `render/duet.ts` isolates the grand staff in the
+  unfolded XML. Mapping matches visible notes against local staff numbers but keeps all
+  performed indices stable. Hidden notes have null geometry. Both layouts keep the same
+  occurrence and playback coordinates. Page and strip share this path.
+
 ## Modules
 
 ### core/import (worker-safe)
@@ -78,7 +99,7 @@ jump, context is what the written score states at the jump target. renderXml has
 exactly the model's scope. Navigation is display-only in renderXml: a followed instruction
 appears only on the occurrence where it acts, signs once, `<sound>` navigation attributes are
 dropped and navigation words carry U+2060 so OSMD builds no repetitions of its own. Limits: `limits.ts` (size, expansion, entries); no DTD, external
-entities or network references. Fixtures: `tests/fixtures/scores/` (24) and
+entities or network references. Fixtures: `tests/fixtures/scores/` and
 `generateLongScore(500)`; reference-piece facts are tested when the private fixture is present.
 
 ### core/engine (pure)
@@ -174,8 +195,10 @@ room. Order: simplify spelling → choose accidental (effective vs contextual vi
 Eligibility: `isPersistentLabelVisible(note{midi, clef, tieContinuation}, labels)` — strict
 sounding-MIDI comparisons, OR of enabled conditions, rule per governing clef (unknown clef = both
 off); tie continuations only with `labels.tiedContinuations` (default off, U69).
-Settings helpers: `validateRule`, `describeRule`, `sampleRule`, `parseSpelling` /
-`formatSpelling`, `clefDisplayName`. Full API in `src/core/naming/README.md`.
+The rule helpers, `parseSpelling`, `formatSpelling` and clef names take `StepNaming` (system and
+seventh). Thresholds always include the octave. Library formats pitch-bearing tie warnings when
+displayed, including warnings saved before a naming change. Practice refreshes the current cue, guide
+and correction marks when names change (U181). Full API in `src/core/naming/README.md`.
 
 ### Performance recordings
 
@@ -373,6 +396,8 @@ views), toasts, Settings overlay. `views.ts` is the only place mapping a `ViewNa
 `practice`) to a component: `component` (static) or `load: () =>
 import(...)` (lazy), and `chrome: 'bar' | 'none'` ('none' gives Practice the whole viewport). Navigation is `app/navigation.ts`;
 Settings is an overlay over the mounted view, so the score and passage are never lost.
+`ui/notice.module.css` gives `NoticeArea`, `Banners` and inline `Notice` messages the same capsule
+and icon. The host owns placement, motion, actions and dismissal.
 `app/state.ts` holds coarse signals only: `settings` (`updateSettings(patch)`, immutable deep
 merge, per-clef rules merged per key), `connectionStatus`, `notices` (`pushNotice`; a `brief` notice is the
 small capsule that `NoticeArea` lays over the connection chip, `[data-connection-chip]`, or under the header,

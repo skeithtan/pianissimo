@@ -1,9 +1,24 @@
+import type { Diagnostic } from '../../core/model/score'
+import type { Step } from '../../core/music/pitch'
+import { stepName, type StepNaming } from '../../core/naming'
+import { importMessage } from '../../i18n/importMessage'
 import { dateText } from '../../i18n/dates'
 import { msg, messageLanguage } from '../../i18n/messages'
 /**
- * Small display helpers for the Library (pure, tested in `format.test.ts`).
+ * Small display helpers for the Library (pure, tested in `helpers.test.ts`).
  */
 import { formatSpeedPercent } from '../../ui/speed'
+
+/** Tie warnings in worker replies and saved packages use a letter plus octave. Rename only
+ * that pitch, leaving score titles, printed bar numbers and MusicXML tokens alone. */
+export function formatDiagnostic({ code, message }: Pick<Diagnostic, 'code' | 'message'>, naming: StepNaming): string {
+  if (code !== 'tie-unmatched') return importMessage(message)
+  const text = message.replace(
+    /^(A tie (?:from|ending on) )([A-G])/u,
+    (_, prefix: string, step: Step) => prefix + stepName(step, naming),
+  )
+  return importMessage(text)
+}
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE

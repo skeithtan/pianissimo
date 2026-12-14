@@ -139,6 +139,9 @@ export function startPlan(timeline: Timeline, sel: Selection, mode: PracticeMode
   if (!ctx.hasTempo) return blocked(msg('Set a practice tempo so the score can follow the timing.'))
   // One hand through the microphone: the app plays nothing (the microphone must never hear it).
   const silent = action === 'play' && ctx.mic === true
+  if (!silent && timeline.model.duet?.partner && (!ctx.hasOutput || !ctx.accompanimentAllowed)) {
+    return blocked(msg('Mute the other piano or choose browser audio or a verified, echo-free output.'))
+  }
   const places = ctx.otherHand ?? { piano: ctx.hasOutput, device: false }
   const asks = sel.hands !== 'both' && !silent && !(ctx.hasOutput && ctx.accompanimentAllowed)
   const otherHand = asks && (places.piano || places.device) ? places : null

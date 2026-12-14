@@ -389,6 +389,7 @@ export class ImportFlow {
       const fin = finalizeImport(p.result.package.model, p.result.summary, draft)
       pkg = { model: fin.model, renderXml: p.result.package.renderXml }
       piece = this.#pieceFor(pkg, fin.userTempo)
+      if (fin.model.duet && draft.duet) piece = { ...piece, duet: draft.duet }
     } catch (error) {
       this.phase.value = { ...p, saveError: errorMessage(error).message }
       return

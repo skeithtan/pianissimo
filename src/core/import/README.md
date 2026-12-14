@@ -85,7 +85,10 @@ syntax and imported score text retain their original punctuation.
 - **Timing issues.** Fermatas (notes, rests, barlines), caesuras, unrealized verbal changes
   (rit./accel./… with no numeric tempo in the same or next bar; "a tempo"/"Allegro"… without a
   number at that point; opening tempo words are ignored), rubato, metric modulation.
-- **Hands (M2).** Per voice; the home staff (most notes; top selected staff → R, below → L)
+- **Duets.** A grand staff can be one two-staff part or two consecutive single-staff parts.
+  Keep both grand staves of a duet, including four staves exported in one part. The upper pair
+  is Piano 1. Voice numbers, hand assignments, ties and rolled chords stay within each piano.
+- **Hands (M2).** Per voice; the home staff (most notes; upper staff of each piano → R, below → L)
   decides, confirmed from the start. A cross-staff voice gets a `hand-cross-staff` info note. Only
   a genuinely split voice (notes on both staves, part not numbered 1–4 / 5–8 by home staff, minority
   share ≥ ⅓) is in `ambiguousVoices` with a `hand-ambiguous` warning until confirmed. The
@@ -133,7 +136,7 @@ syntax and imported score text retain their original punctuation.
 | --- | --- |
 | .musicxml / .mxl (container, several rootfiles, opus in archive) / .xml by content; unrelated XML refused | done |
 | Readable diagnostics: malformed XML (line/col), encodings, damaged zip, CRC, missing rootfile, limits | done |
-| Candidates + part selection (one 2-staff part or two 1-staff parts; suggested selection) | done |
+| Candidates and part selection for solo piano or a duet | done |
 | Divisions, backup/forward, chords, voices, staves, rests, dots, tuplets, pickups, ties | done |
 | Key/meter/clef maps (clef per staff, mid-bar changes), clef key per note | done |
 | Tempo map (sound vs metronome, dotted units, conflicts, missing tempo) | done |

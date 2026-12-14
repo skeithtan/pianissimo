@@ -4,7 +4,7 @@
  * "Suggested practice".
  */
 import { type Rational, key } from '../music/rational'
-import type { Hand, HandAssignment, HandSelection } from './score'
+import type { DuetSelection, Hand, HandAssignment, HandSelection } from './score'
 import type { PersistentLabelMode } from './settings'
 
 /**
@@ -88,6 +88,7 @@ export interface RhythmParams {
 }
 
 export interface ComparisonContext {
+  readonly duet?: DuetSelection
   readonly scoreVersionId: string
   readonly passage: PassageRange
   readonly hands: HandSelection
@@ -111,12 +112,17 @@ export interface ComparisonContext {
   readonly memory?: true
 }
 
+/** Keep legacy solo keys stable, including scores imported before duet support. */
+function handsKey(c: Pick<ComparisonContext, 'hands' | 'duet'>): string {
+  return c.duet ? [c.hands, c.duet.piano, c.duet.partner ? 'on' : 'off'].join(':') : c.hands
+}
+
 export function contextKey(c: ComparisonContext): string {
   return [
     c.scoreVersionId,
     // "from-to" for whole bars (unchanged keys); exact edges append "@start..end" (U21).
     passageKey(c.passage),
-    c.hands,
+    handsKey(c),
     c.handsId,
     c.tempoMapId,
     c.multiplier.toFixed(4),
@@ -149,7 +155,7 @@ export function handAssignmentId(a: HandAssignment): string {
 export function measureContextKey(c: Omit<ComparisonContext, 'passage'>): string {
   return [
     c.scoreVersionId,
-    c.hands,
+    handsKey(c),
     c.handsId,
     c.tempoMapId,
     c.multiplier.toFixed(4),

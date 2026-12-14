@@ -36,7 +36,21 @@ test('the library opens without the notation engine or the piano samples', async
 test('adding a score opens Practice ready to listen without a piano, and keeps it after a reload', async ({ page }) => {
   await page.goto('./')
   await importFile(page, fixture('two-hands.musicxml'))
-  await expect(page.getByText('“Two Hands” is in your library.')).toBeVisible()
+  const notice = page.getByTestId('notice-area').getByRole('status')
+  await expect(notice).toHaveText('“Two Hands” is in your library.')
+  await expect(notice).toBeVisible()
+  // The confirmation fits its words in the same round-ended capsule as Piano connected.
+  const shape = await notice.evaluate((el) => {
+    const css = getComputedStyle(el)
+    const box = el.getBoundingClientRect()
+    return {
+      rounded: parseFloat(css.borderRadius) >= box.height / 2,
+      compact: box.width < el.parentElement!.clientWidth,
+      stripe: css.borderLeftWidth,
+    }
+  })
+  expect(shape).toEqual({ rounded: true, compact: true, stripe: '0px' })
+  await expect(notice.getByRole('button')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
   await expect(page.locator('.pn-strip')).toBeVisible()

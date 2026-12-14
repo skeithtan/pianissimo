@@ -1,3 +1,14 @@
+.duet h4 {
+  font-size: var(--text-l);
+  letter-spacing: -.02em;
+  margin: 0;
+}
+.duet p {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--text-s);
+}
+
 .ready {
   display: flex;
   align-items: center;

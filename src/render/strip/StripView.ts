@@ -1,3 +1,4 @@
+import { pianoForStaff } from '../../core/model/score'
 import { bindScoreLanguage } from '../shared/scoreLanguage'
 /**
  * The practice strip (spec "Practice screen", "Persistent score labels" layout, ottava paragraphs
@@ -1973,6 +1974,7 @@ export class StripView {
       t.setAttribute('font-size', String(this.layout.params.labelFontPx))
       if (label.anchor !== 'start') t.setAttribute('text-anchor', label.anchor)
       t.setAttribute('data-h', label.hand)
+      if (this.layout.staves.length === 4) t.setAttribute('data-piano', String(pianoForStaff(label.staff)))
       let leader: SVGLineElement | null = null
       if (label.leader) {
         leader = doc.createElementNS(SVG_NS, 'line')

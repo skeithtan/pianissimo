@@ -5,7 +5,7 @@ import { summarizeImport } from '../../core/import/summary'
 import { handAssignmentId } from '../../core/model/practice'
 import { hasTempo, tempoMapId } from '../../core/music/tempo'
 import { detectAppleMobile, isSafari, pianoBrowsers } from '../../app/pianoBrowsers'
-import { formatBytes, formatLastSpeed, formatRelativeTime, plural } from './format'
+import { formatBytes, formatDiagnostic, formatLastSpeed, formatRelativeTime, plural } from './format'
 import type { SummaryVoice } from '../../core/import/summary'
 import { useCatalog } from '../shared/catalogTesting'
 import {
@@ -24,6 +24,16 @@ import { matchesSearch, searchWords } from './search'
 import { candidateTitle, describePart, needsChoice, selectionProblem, togglePart } from './selection'
 
 describe('format', () => {
+  it('uses the selected names for pitches in tie warnings without rewriting bar numbers', () => {
+    const naming = { system: 'fixed-do', seventh: 'ti' } as const
+    const code = 'tie-unmatched'
+    const message = 'A tie from B4 in bar C4 has no matching note. The next note is attacked again.'
+    expect(formatDiagnostic({ code, message }, naming)).toContain('ti4 in bar C4')
+    expect(formatDiagnostic({ code, message }, { ...naming, system: 'letter' })).toBe(message)
+    const stop = 'A tie ending on F♯3 in bar 2 has no start. The note is attacked.'
+    expect(formatDiagnostic({ code, message: stop }, naming)).toContain('fa♯3')
+  })
+
   const now = new Date(2026, 9, 29, 15, 0).getTime()
   it('says when a piece was opened in plain words', () => {
     expect(formatRelativeTime(now - 10_000, now)).toBe('just now')
@@ -96,7 +106,7 @@ describe('score and part selection', () => {
     // The two piano staves are proposed; the user confirms.
     expect(c.suggestedParts).toEqual(['P2', 'P3'])
     expect(selectionProblem(c, c.suggestedParts)).toBeNull()
-    expect(selectionProblem(c, ['P1', 'P2', 'P3'])).toMatch(/one two-staff piano part, or two one-staff parts/)
+    expect(selectionProblem(c, ['P1', 'P2', 'P3'])).toMatch(/four staves for a duet/)
     expect(selectionProblem(c, [])).toMatch(/Choose the piano part/)
     expect(candidateTitle(c)).toBeTruthy()
     expect(describePart(c.parts[0]!)).toMatch(/^Soprano · 1 staff · \d+ notes$/)
@@ -108,8 +118,8 @@ describe('score and part selection', () => {
   it('rejects impossible selections with readable reasons', async () => {
     const inspect = await inspectFixture('two-hands.musicxml')
     const c = inspect.candidates[0]!
-    const fake = { ...c, parts: [...c.parts, { ...c.parts[0]!, id: 'P2', name: 'Organ' }] }
-    expect(selectionProblem(fake, ['P1', 'P2'])).toMatch(/single staff/)
+    const fake = { ...c, parts: [...c.parts, { ...c.parts[0]!, id: 'P2', name: 'Organ', staves: 1 }] }
+    expect(selectionProblem(fake, ['P1', 'P2'])).toMatch(/four staves for a duet/)
     const three = { ...c, parts: [{ ...c.parts[0]!, staves: 3 }] }
     expect(selectionProblem(three, ['P1'])).toMatch(/3 staves/)
   })

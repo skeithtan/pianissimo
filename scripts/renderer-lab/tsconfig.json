@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.test.json",
+  "include": ["*.ts", "*.tsx", "*.d.ts", "adapters/*.ts", "adapters/*.tsx", "../../src/vite-env.d.ts", "../../src/**/*.d.ts"],
+  "exclude": ["node_modules"]
+}

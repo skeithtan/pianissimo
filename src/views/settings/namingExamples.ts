@@ -4,19 +4,20 @@
  * with the key signature a reader would see, so every naming switch visibly changes the result.
  */
 import type { NamingSettings } from '../../core/model/settings'
-import { labelText, type LabelableNote } from '../../core/naming'
+import { formatSpelling, labelText, stepName, type LabelableNote, type StepNaming } from '../../core/naming'
+import { msg } from '../../i18n/messages'
 
-export interface NamingExample {
+interface NamingExample {
   readonly id: string
   /** What is written, in plain words. */
-  readonly description: string
+  readonly description: (written: string, naming: StepNaming) => string
   readonly note: LabelableNote
 }
 
-export const NAMING_EXAMPLES: readonly NamingExample[] = [
+const NAMING_EXAMPLES: readonly NamingExample[] = [
   {
     id: 'b-sharp-c-sharp-major',
-    description: 'B♯4 in C♯ major',
+    description: (written, naming) => msg('{0} in {1}♯ major', written, stepName('C', naming)),
     note: {
       sounding: { step: 'B', alter: 1, octave: 4 },
       ottavaShift: 0,
@@ -25,7 +26,8 @@ export const NAMING_EXAMPLES: readonly NamingExample[] = [
   },
   {
     id: 'c-sharp-d-major',
-    description: 'C♯4 in D major (sharp from the key signature)',
+    description: (written, naming) =>
+      msg('{0} in {1} major (sharp from the key signature)', written, stepName('D', naming)),
     note: {
       sounding: { step: 'C', alter: 1, octave: 4 },
       ottavaShift: 0,
@@ -34,7 +36,7 @@ export const NAMING_EXAMPLES: readonly NamingExample[] = [
   },
   {
     id: 'f-double-sharp',
-    description: 'F\u{1D12A}4',
+    description: (written) => written,
     note: {
       sounding: { step: 'F', alter: 2, octave: 4 },
       ottavaShift: 0,
@@ -43,7 +45,8 @@ export const NAMING_EXAMPLES: readonly NamingExample[] = [
   },
   {
     id: 'b-flat-f-major',
-    description: 'B♭4 in F major (flat from the key signature)',
+    description: (written, naming) =>
+      msg('{0} in {1} major (flat from the key signature)', written, stepName('F', naming)),
     note: {
       sounding: { step: 'B', alter: -1, octave: 4 },
       ottavaShift: 0,
@@ -53,6 +56,10 @@ export const NAMING_EXAMPLES: readonly NamingExample[] = [
 ]
 
 /** The label each example gets under the given naming preferences. */
-export function exampleLabels(naming: NamingSettings): readonly { example: NamingExample; label: string }[] {
-  return NAMING_EXAMPLES.map((example) => ({ example, label: labelText(example.note, naming) }))
+export function exampleLabels(naming: NamingSettings) {
+  return NAMING_EXAMPLES.map(({ id, description, note }) => ({
+    id,
+    description: description(formatSpelling(note.sounding, naming), naming),
+    label: labelText(note, naming),
+  }))
 }

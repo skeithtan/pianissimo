@@ -5,28 +5,20 @@ import { msg } from '../../i18n/messages'
  *
  * Two ways in, kept in sync:
  * - Text, parsed by `parseSpelling` from core/naming, so letter names, fixed-do names and
- *   ♯ ♭ 𝄪 𝄫 all work. The field keeps its own text while it is invalid and reports the parse
- *   problem to its parent.
+ *   ♯ ♭ 𝄪 𝄫 all work. While editing, preserve the typed text. Otherwise show the selected names.
+ *   Invalid text stages a missing threshold and gets a more specific error here.
  * - A button picker (note, ♭ ♮ ♯, octave − / +) that needs no keyboard: on an iPad ♯ and the
  *   octave digits sit on other keyboard layers (DECISIONS A3 follow-up). It edits the pitch in
  *   the field, starting from middle C when the field is empty or invalid.
  */
-import { useEffect, useId, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useState } from 'preact/hooks'
 import type { Spelling, Step } from '../../core/music/pitch'
-import { spellingToMidi } from '../../core/music/pitch'
-import { formatSpelling, parseSpelling } from '../../core/naming'
+import { spellingToMidi, STEPS } from '../../core/music/pitch'
+import { formatSpelling, parseSpelling, stepName, type StepNaming } from '../../core/naming'
 import { Segmented } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
 import styles from './settings.module.css'
 
-export interface PitchEdit {
-  /** The parsed pitch, or null when the text is empty or invalid. */
-  readonly spelling: Spelling | null
-  /** Why the text is not a pitch; null when valid or empty. */
-  readonly error: string | null
-}
-
-const STEPS: readonly Step[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 type AccidentalKey = 'flat' | 'natural' | 'sharp'
 const ACCIDENTALS: readonly { value: AccidentalKey; label: string; title: string; alter: number }[] = [
   { value: 'flat', label: '♭', title: 'Flat', alter: -1 },
@@ -41,12 +33,6 @@ export const PICKER_OCTAVE_MAX = 8
 
 function same(a: Spelling | null, b: Spelling | null): boolean {
   return a === b || (a !== null && b !== null && a.step === b.step && a.alter === b.alter && a.octave === b.octave)
-}
-
-function read(text: string): PitchEdit {
-  if (text.trim() === '') return { spelling: null, error: null }
-  const result = parseSpelling(text)
-  return result.ok ? { spelling: result.spelling, error: null } : { spelling: null, error: result.error }
 }
 
 function accidentalKey(alter: number): AccidentalKey | null {
@@ -67,11 +53,13 @@ export function pickSpelling(
 
 function PitchPicker({
   id,
+  naming,
   label,
   value,
   onPick,
 }: {
   id: string
+  naming: StepNaming
   label: string
   value: Spelling | null
   onPick: (s: Spelling) => void
@@ -86,7 +74,7 @@ function PitchPicker({
         <Segmented<Step>
           label={msg('Note')}
           value={value ? value.step : null}
-          options={STEPS.map((step) => ({ value: step, label: step }))}
+          options={STEPS.map((step) => ({ value: step, label: stepName(step, naming) }))}
           onChange={(step) => onPick(pickSpelling(value, { step }))}
           compact
         />
@@ -138,7 +126,7 @@ function PitchPicker({
             <Icon name="plus" size={18} />
           </button>
         </div>
-        <span class={styles.pickerHint}>{msg('Middle C is C4.')}</span>
+        <span class={styles.pickerHint}>{msg('Middle {0} is {0}4.', stepName('C', naming))}</span>
       </div>
     </div>
   )
@@ -147,44 +135,41 @@ function PitchPicker({
 export function PitchInput({
   label,
   value,
+  naming,
   disabled,
   error,
   onEdit,
 }: {
   label: string
   value: Spelling | null
+  naming: StepNaming
   disabled?: boolean
-  /** Problem to show under the field (the parent merges parse and rule problems). */
   error?: string | null
-  onEdit: (edit: PitchEdit) => void
+  onEdit: (spelling: Spelling | null) => void
 }) {
-  const [text, setText] = useState(value ? formatSpelling(value) : '')
+  const [typed, setTyped] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const pickerId = useId()
-  const latest = useRef(text)
-  latest.current = text
+  const parsed = typed?.trim() ? parseSpelling(typed, naming) : null
+  const problem = disabled ? null : parsed && !parsed.ok ? parsed.error : error
 
-  // Follow outside changes (preset, revert) but never overwrite what is being typed.
+  // Keep incomplete input across tab changes. Presets and edits to valid names take precedence.
   useEffect(() => {
-    if (!same(read(latest.current).spelling, value)) {
-      setText(value ? formatSpelling(value) : '')
-      onEdit({ spelling: value, error: null })
-    }
-    // Only a new `value` can require syncing; `onEdit` identity changes every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (typed !== null && !same(parsed?.ok ? parsed.spelling : null, value)) setTyped(null)
   }, [value])
-
+  useEffect(() => {
+    if (value) setTyped(null)
+  }, [naming.system, naming.seventh])
   useEffect(() => {
     if (disabled) setPicking(false)
   }, [disabled])
 
-  const parsed = read(text).spelling
   const pick = (next: Spelling) => {
     // The picker only offers in-range pitches, but stay with parseSpelling's MIDI bounds anyway.
     const midi = spellingToMidi(next)
     if (midi < 0 || midi > 127) return
-    setText(formatSpelling(next))
-    onEdit({ spelling: next, error: null })
+    setTyped(null)
+    onEdit(next)
   }
 
   return (
@@ -194,19 +179,23 @@ export function PitchInput({
           class={styles.pitch}
           type="text"
           inputMode="text"
-          autoCapitalize="characters"
+          autoCapitalize={naming.system === 'letter' ? 'characters' : 'none'}
           autoComplete="off"
           autoCorrect="off"
           spellcheck={false}
           aria-label={label}
-          aria-invalid={error ? true : undefined}
-          placeholder={msg('e.g. C4')}
+          aria-invalid={problem ? true : undefined}
+          placeholder={msg('e.g. {0}', formatSpelling(MIDDLE_C, naming))}
           disabled={disabled}
-          value={text}
+          value={typed ?? (value ? formatSpelling(value, naming) : '')}
+          onBlur={() => {
+            if (value) setTyped(null)
+          }}
           onInput={(event) => {
             const next = (event.currentTarget as HTMLInputElement).value
-            setText(next)
-            onEdit(read(next))
+            setTyped(next)
+            const result = parseSpelling(next, naming)
+            onEdit(result.ok ? result.spelling : null)
           }}
         />
         <button
@@ -221,7 +210,14 @@ export function PitchInput({
           <span aria-hidden="true">♭ ♯</span>
         </button>
       </span>
-      {picking && !disabled ? <PitchPicker id={pickerId} label={label} value={parsed} onPick={pick} /> : null}
+      {picking && !disabled ? (
+        <PitchPicker id={pickerId} label={label} value={value} naming={naming} onPick={pick} />
+      ) : null}
+      {problem ? (
+        <p class={styles.error} role="alert">
+          {problem}
+        </p>
+      ) : null}
     </>
   )
 }

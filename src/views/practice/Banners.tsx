@@ -23,6 +23,7 @@ import type { NamingSettings } from '../../core/model/settings'
 import { Button } from '../../ui/controls'
 import { useFadePresence, type FadePhase } from '../../ui/fade'
 import { Icon, type IconName } from '../../ui/icons'
+import notice from '../../ui/notice.module.css'
 import { prefersReducedMotion } from '../../ui/motion'
 import { formatSpeedPercent } from '../../ui/speed'
 import { PeekFacts } from './ResultPeek'
@@ -148,21 +149,22 @@ function Banner(p: {
   if (!presence.mounted) return null
   return (
     <div
-      class={styles.banner}
+      class={`${notice.capsule} ${styles.banner}`}
       data-tone={p.tone}
+      data-no-icon={p.icon ? undefined : true}
       data-phase={presence.phase}
       role={p.role ?? 'status'}
       data-testid={presence.phase === 'leaving' ? undefined : p.testId}
       inert={presence.phase === 'leaving' || undefined}
     >
       {p.icon ? (
-        <span class={styles.bannerChip}>
+        <span class={notice.chip}>
           <Icon name={p.icon} size={18} />
         </span>
       ) : null}
-      <span class={styles.bannerText}>
-        <span class={styles.bannerTitle}>{p.title}</span>
-        {p.detail ? <span class={styles.bannerDetail}>{p.detail}</span> : null}
+      <span class={`${notice.copy} ${styles.bannerText}`}>
+        <span class={notice.title}>{p.title}</span>
+        {p.detail ? <span class={notice.detail}>{p.detail}</span> : null}
       </span>
       {p.children}
     </div>

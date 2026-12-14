@@ -29,7 +29,7 @@ export interface ImportFile {
 export interface ImportSelection {
   /** `ImportCandidate.id`. */
   readonly candidate: string
-  /** Selected part ids (one two-staff part, or two one-staff parts). */
+  /** Selected part ids for one piano or a duet. */
   readonly partIds: readonly string[]
 }
 

@@ -327,10 +327,10 @@ function pitchClassName(step: Step, alter: number, naming: NamingSettings): stri
   return `${stepName(spelled.step, naming)}${accidentalGlyph(spelled.alter)}`
 }
 
-function clefPhrase(clefKey: ClefKey): string {
+function clefPhrase(clefKey: ClefKey, naming: NamingSettings): string {
   if (clefKey === 'G2') return msg('treble')
   if (clefKey === 'F4') return msg('bass')
-  return clefShortName(clefKey).toLowerCase()
+  return clefShortName(clefKey, naming).toLowerCase()
 }
 
 /**
@@ -403,7 +403,7 @@ function causeSentence(
     }
     case 'clef':
       if (!p.clef) return null
-      return msg('Read in the clef before the change? This staff is in {0} clef now.', clefPhrase(p.clef))
+      return msg('Read in the clef before the change? This staff is in {0} clef now.', clefPhrase(p.clef, naming))
     default:
       return null
   }

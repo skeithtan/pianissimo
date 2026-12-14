@@ -332,7 +332,34 @@ export interface Diagnostic {
   readonly occ?: number
 }
 
+/** One learner at the upper or lower grand staff. The partner is independent of hand selection. */
+export interface DuetSelection {
+  readonly piano: 1 | 2
+  readonly partner: boolean
+}
+
+export function isDuetSelection(value: unknown): value is DuetSelection {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'piano' in value &&
+    (value.piano === 1 || value.piano === 2) &&
+    'partner' in value &&
+    typeof value.partner === 'boolean'
+  )
+}
+
+export function pianoForStaff(staff: number): 1 | 2 {
+  return staff < 2 ? 1 : 2
+}
+
+export function partnerStaff(model: Pick<ScoreModel, 'duet'>, staff: number): boolean {
+  return !!model.duet && pianoForStaff(staff) !== model.duet.piano
+}
+
 export interface ScoreModel {
+  /** Present only on four-staff duets. A session overrides the default without copying the score. */
+  readonly duet?: DuetSelection
   readonly format: typeof SCORE_PACKAGE_FORMAT
   /** Hash of source bytes + importer version (+ selected entry/parts). */
   readonly scoreVersionId: string

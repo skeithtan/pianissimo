@@ -103,7 +103,10 @@ export function SuggestionCard({
             {barsTitle(s.bars)}
           </Heading>
           <p class={styles.facts} title={s.contextLabel}>
-            <span class={styles.fact}>{handsText(s.hands)}</span>
+            <span class={styles.fact}>
+              {s.context.duet ? msg('Piano {0}', s.context.duet.piano) + ' · ' : null}
+              {handsText(s.hands)}
+            </span>
             <span class={styles.fact}>
               {speedText(s.multiplier)} {msg('speed')}
             </span>
@@ -177,7 +180,8 @@ function ImprovedItem({ suggestion: s, headingLevel }: { suggestion: Suggestion;
           {barsTitle(s.bars)}
           <span class={styles.improvedContext}>
             {' '}
-            · {msg('{0} at {1}', handsText(s.hands), speedText(s.multiplier))}
+            · {s.context.duet ? msg('Piano {0}', s.context.duet.piano) + ' · ' : null}
+            {msg('{0} at {1}', handsText(s.hands), speedText(s.multiplier))}
           </span>
         </Heading>
         <p>{s.evidence}</p>

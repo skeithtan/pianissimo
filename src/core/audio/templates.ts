@@ -2,7 +2,7 @@
  * What the audio follower expects to hear (DECISIONS P16): the score's onset groups and, per
  * group, the semitone energies its notes add when they are struck. Pure and worker-safe.
  */
-import type { HandSelection, ScoreModel } from '../model/score'
+import { partnerStaff, type HandSelection, type ScoreModel } from '../model/score'
 import { type Rational, cmp, key, toNumber } from '../music/rational'
 import { LOBE_SPAN, PIANO_HIGH, PIANO_LOW, SEMITONES, frameSize, semitoneOfFrequency, windowLobe } from './features'
 
@@ -33,7 +33,7 @@ export function attackGroups(model: ScoreModel, hands: AudioHands = 'both'): Att
   const buckets = new Map<string, { position: Rational; pitches: Set<number> }>()
   const hand = hands === 'right' ? 'R' : hands === 'left' ? 'L' : null
   for (const n of model.notes) {
-    if (n.tieContinuation || n.grace || n.cue) continue
+    if (n.tieContinuation || n.grace || n.cue || partnerStaff(model, n.staff)) continue
     if (hand !== null && n.hand !== hand) continue
     if (n.midi < PIANO_LOW || n.midi > PIANO_HIGH) continue
     const k = key(n.onset)

@@ -16,7 +16,7 @@ import { isWholeBars, passageKey, type PassageRange } from './practice'
 // The two contract-level helpers live beside the contract (practice.ts keeps the initial shell
 // free of the rest of this module); re-exported so passage users find everything here.
 export { isWholeBars, passageKey }
-import type { Hand, HandSelection, MeterEvent, ScoreModel } from './score'
+import { partnerStaff, type Hand, type HandSelection, type MeterEvent, type ScoreModel } from './score'
 
 /** Exact performance bounds of a passage: `[start, end)` in whole notes. */
 export interface PassageBounds {
@@ -198,16 +198,25 @@ function handsOf(h: HandSelection): readonly Hand[] {
   return h === 'right' ? ['R'] : h === 'left' ? ['L'] : ['R', 'L']
 }
 
+/** Listen includes both pianos when the partner is audible. Practice snaps only
+ * to attacks on the selected piano, even with accompaniment. */
+function selectedAttack(model: Pick<ScoreModel, 'duet'>, hands: HandSelection) {
+  const allowed = handsOf(hands)
+  const ensemble = hands === 'none' && model.duet?.partner
+  return (n: ScoreModel['notes'][number]) =>
+    !n.grace && !n.cue && !n.tieContinuation && allowed.includes(n.hand) && (ensemble || !partnerStaff(model, n.staff))
+}
+
 /**
  * Sorted distinct onset positions where the hands attack a written note (grace notes and tie
  * continuations excluded): the notes a loop edge or the dragged playhead snaps to (U19).
  * 'none' (Listen) and 'both' take both hands.
  */
-export function onsetPositions(model: Pick<ScoreModel, 'notes'>, hands: HandSelection): Rational[] {
-  const allowed = handsOf(hands)
+export function onsetPositions(model: Pick<ScoreModel, 'notes' | 'duet'>, hands: HandSelection): Rational[] {
+  const attack = selectedAttack(model, hands)
   const seen = new Map<string, Rational>()
   for (const n of model.notes) {
-    if (n.grace || n.cue || n.tieContinuation || !allowed.includes(n.hand)) continue
+    if (!attack(n)) continue
     const k = key(n.onset)
     if (!seen.has(k)) seen.set(k, n.onset)
   }
@@ -216,22 +225,22 @@ export function onsetPositions(model: Pick<ScoreModel, 'notes'>, hands: HandSele
 
 /** Last attack of the hands in `[start, end)` (the loop's last note); `start` when there is none. */
 export function lastOnsetIn(
-  model: Pick<ScoreModel, 'notes'>,
+  model: Pick<ScoreModel, 'notes' | 'duet'>,
   hands: HandSelection,
   start: Rational,
   end: Rational,
 ): Rational {
-  const allowed = handsOf(hands)
+  const attack = selectedAttack(model, hands)
   let last = start
   for (const n of model.notes) {
-    if (n.grace || n.cue || n.tieContinuation || !allowed.includes(n.hand)) continue
+    if (!attack(n)) continue
     if (cmp(n.onset, last) > 0 && lt(n.onset, end)) last = n.onset
   }
   return last
 }
 
 /** What describing a passage reads from a score model (the Results view keeps just this). */
-export type PassageWords = Words & Pick<ScoreModel, 'notes' | 'totalDuration'>
+export type PassageWords = Words & Pick<ScoreModel, 'notes' | 'totalDuration' | 'duet'>
 
 /**
  * One edge of a loop in words, for the Repeat panel: the start is the bar ("Bar 12") or its first

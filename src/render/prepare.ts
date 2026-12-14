@@ -16,6 +16,7 @@ export async function prepareLayout(
   options: PrepareOptions,
 ): Promise<{ layout: PreparedLayout; cached: boolean }> {
   const key = layoutKey({
+    ...(options.onlyPiano ? { onlyPiano: options.onlyPiano } : {}),
     scoreVersionId: input.scoreVersionId,
     renderer: { name: adapter.name, version: adapter.version },
     labelChars: options.labels.maxChars,

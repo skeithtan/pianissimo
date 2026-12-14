@@ -6,6 +6,7 @@ import { msg } from '../../i18n/messages'
  * practice; the examples below recompute from the same `core/naming` code the hints use.
  */
 import { settings, updateSettings } from '../../app/state'
+import { stepName, stepNames } from '../../core/naming'
 import { Segmented, Toggle } from '../../ui/controls'
 import { Group, Help, Setting } from './parts'
 import { exampleLabels } from './namingExamples'
@@ -13,16 +14,20 @@ import styles from './settings.module.css'
 
 export function NamingSection() {
   const naming = settings.value.naming
+  const middle = stepName('C', naming)
   return (
     <>
       <Group>
-        <Setting label={msg('Naming system')} description={msg('Fixed do means C is always do.')}>
+        <Setting
+          label={msg('Naming system')}
+          description={msg('In fixed do, each note keeps the same name in every key.')}
+        >
           <Segmented
             label={msg('Naming system')}
             value={naming.system}
             options={[
-              { value: 'letter', label: msg('Letter names'), title: 'C D E F G A B' },
-              { value: 'fixed-do', label: msg('Fixed do'), title: msg('do re mi fa sol la si') },
+              { value: 'letter', label: msg('Letter names'), title: stepNames({ ...naming, system: 'letter' }) },
+              { value: 'fixed-do', label: msg('Fixed do'), title: stepNames({ ...naming, system: 'fixed-do' }) },
             ]}
             onChange={(system) => updateSettings({ naming: { system } })}
           />
@@ -42,20 +47,27 @@ export function NamingSection() {
         ) : null}
         <Toggle
           label={msg('Show octave number')}
-          description={msg('C4 is middle C.')}
+          description={msg('{0}4 is middle {0}.', middle)}
           checked={naming.showOctave}
           onChange={(showOctave) => updateSettings({ naming: { showOctave } })}
         />
         <Toggle
           label={msg('Always show effective accidentals')}
-          description={msg('Name the actual pitch as if there were no key signature: a C made sharp by the key is C♯.')}
+          description={msg(
+            'Show the accidental even when it comes from the key signature. For example, {0} becomes {0}♯.',
+            middle,
+          )}
           checked={naming.alwaysShowEffectiveAccidentals}
           onChange={(alwaysShowEffectiveAccidentals) => updateSettings({ naming: { alwaysShowEffectiveAccidentals } })}
         />
         <Toggle
           label={msg('Simplify enharmonic names')}
           description={msg(
-            'B♯ becomes C, C♭ becomes B, E♯ becomes F, F♭ becomes E, and double accidentals are reduced.',
+            '{0}♯ becomes {1}, {1}♭ becomes {0}, {2}♯ becomes {3}, {3}♭ becomes {2}, and double accidentals are reduced.',
+            stepName('B', naming),
+            middle,
+            stepName('E', naming),
+            stepName('F', naming),
           )}
           checked={naming.simplifyEnharmonics}
           onChange={(simplifyEnharmonics) => updateSettings({ naming: { simplifyEnharmonics } })}
@@ -63,13 +75,13 @@ export function NamingSection() {
       </Group>
       <Group title={msg('Example')}>
         <ul class={styles.examples} aria-label={msg('Example names')}>
-          {exampleLabels(naming).map(({ example, label }) => (
-            <li key={example.id} class={styles.example}>
-              <span class={styles.exampleWritten}>{msg(example.description)}</span>
+          {exampleLabels(naming).map(({ id, description, label }) => (
+            <li key={id} class={styles.example}>
+              <span class={styles.exampleWritten}>{description}</span>
               <span class={styles.exampleArrow} aria-hidden="true">
                 →
               </span>
-              <strong class={styles.exampleLabel} data-testid={`example-${example.id}`}>
+              <strong class={styles.exampleLabel} data-testid={`example-${id}`}>
                 {label}
               </strong>
             </li>

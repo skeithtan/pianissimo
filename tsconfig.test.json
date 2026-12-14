@@ -8,5 +8,5 @@
     "noEmit": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "vite.config.ts", "playwright.config.ts", "scripts/**/*.ts"],
-  "exclude": ["src/workers/**"]
+  "exclude": ["src/workers/**", "scripts/renderer-lab/**"]
 }

@@ -8,14 +8,13 @@ import { msg } from '../../i18n/messages'
 import type { ClefKey } from '../../core/model/score'
 import { TREBLE_PRESET, type ClefLabelRule, type LabelCondition } from '../../core/model/settings'
 import { clefDisplayName, describeRule, formatSpelling, sampleRule, validateRule } from '../../core/naming'
+import { settings } from '../../app/state'
 import { deepEqual } from '../../app/settingsMerge'
 import { Button, Toggle } from '../../ui/controls'
-import { PitchInput, type PitchEdit } from './PitchInput'
+import { PitchInput } from './PitchInput'
 import styles from './settings.module.css'
 
 type ConditionKey = 'below' | 'above'
-
-export type TextErrors = Partial<Record<ConditionKey, string>>
 
 const CONDITION_COPY: Readonly<Record<ConditionKey, { title: string; wording: string }>> = {
   below: { title: 'Show below', wording: 'lower than' },
@@ -28,17 +27,16 @@ function Condition({
   condition,
   error,
   onChange,
-  onTextError,
 }: {
   clef: ClefKey
   which: ConditionKey
   condition: LabelCondition
   error: string | null
   onChange: (next: LabelCondition) => void
-  onTextError: (message: string | null) => void
 }) {
+  const naming = settings.value.naming
   const copy = CONDITION_COPY[which]
-  const pitch = condition.threshold ? formatSpelling(condition.threshold) : null
+  const pitch = condition.threshold ? formatSpelling(condition.threshold, naming) : null
   return (
     <div class={styles.condition}>
       <Toggle
@@ -49,13 +47,13 @@ function Condition({
       />
       <div class={styles.conditionPitch}>
         <PitchInput
-          label={msg('{0} {1} pitch', clefDisplayName(clef), msg(copy.title).toLowerCase())}
+          label={msg('{0} {1} pitch', clefDisplayName(clef, naming), msg(copy.title).toLowerCase())}
           value={condition.threshold}
           disabled={!condition.enabled}
           error={condition.enabled ? error : null}
-          onEdit={(edit: PitchEdit) => {
-            onTextError(edit.error)
-            if (!deepEqual(edit.spelling, condition.threshold)) onChange({ ...condition, threshold: edit.spelling })
+          naming={naming}
+          onEdit={(threshold) => {
+            if (!deepEqual(threshold, condition.threshold)) onChange({ ...condition, threshold })
           }}
         />
         {condition.enabled && pitch && !error ? (
@@ -66,11 +64,6 @@ function Condition({
           </span>
         ) : null}
       </div>
-      {condition.enabled && error ? (
-        <p class={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
     </div>
   )
 }
@@ -78,45 +71,34 @@ function Condition({
 export function RuleEditor({
   clef,
   rule,
-  textErrors,
   onRuleChange,
-  onTextErrors,
 }: {
   clef: ClefKey
   rule: ClefLabelRule
-  textErrors: TextErrors
   onRuleChange: (rule: ClefLabelRule) => void
-  onTextErrors: (errors: TextErrors) => void
 }) {
-  const validation = validateRule(rule)
+  const naming = settings.value.naming
+  const validation = validateRule(rule, naming)
   const issueFor = (field: ConditionKey): string | null =>
     validation.issues.find((i) => i.field === field)?.message ?? null
   const rangeIssue = validation.issues.find((i) => i.field === 'range')?.message ?? null
-  const setTextError = (which: ConditionKey, message: string | null) => {
-    const next: TextErrors = { ...textErrors }
-    if (message === null) delete next[which]
-    else next[which] = message
-    if (!deepEqual(next, textErrors)) onTextErrors(next)
-  }
   const isTreble = clef === 'G2'
   return (
-    <div class={styles.rule} role="group" aria-label={msg('{0} note name rule', clefDisplayName(clef))}>
-      <h4 class={styles.groupTitle}>{clefDisplayName(clef)}</h4>
+    <div class={styles.rule} role="group" aria-label={msg('{0} note name rule', clefDisplayName(clef, naming))}>
+      <h4 class={styles.groupTitle}>{clefDisplayName(clef, naming)}</h4>
       <Condition
         clef={clef}
         which="below"
         condition={rule.below}
-        error={textErrors.below ?? issueFor('below')}
+        error={issueFor('below')}
         onChange={(below) => onRuleChange({ ...rule, below })}
-        onTextError={(m) => setTextError('below', m)}
       />
       <Condition
         clef={clef}
         which="above"
         condition={rule.above}
-        error={textErrors.above ?? issueFor('above')}
+        error={issueFor('above')}
         onChange={(above) => onRuleChange({ ...rule, above })}
-        onTextError={(m) => setTextError('above', m)}
       />
       {rangeIssue ? (
         <p class={styles.error} role="alert">
@@ -126,7 +108,11 @@ export function RuleEditor({
       {isTreble && !deepEqual(rule, TREBLE_PRESET) ? (
         <div>
           <Button variant="ghost" onClick={() => onRuleChange(TREBLE_PRESET)}>
-            {msg('Use preset: below C4 or above C5')}
+            {msg(
+              'Use preset: below {0} or above {1}',
+              formatSpelling(TREBLE_PRESET.below.threshold!, naming),
+              formatSpelling(TREBLE_PRESET.above.threshold!, naming),
+            )}
           </Button>
         </div>
       ) : null}
@@ -136,7 +122,7 @@ export function RuleEditor({
         </p>
       ) : null}
       <p class={styles.summary} data-testid={`summary-${clef}`}>
-        {describeRule(rule, clef)}
+        {describeRule(rule, clef, naming)}
       </p>
       <Sample clef={clef} rule={rule} />
     </div>
@@ -144,10 +130,11 @@ export function RuleEditor({
 }
 
 function Sample({ clef, rule }: { clef: ClefKey; rule: ClefLabelRule }) {
-  const pitches = sampleRule(rule, clef)
+  const naming = settings.value.naming
+  const pitches = sampleRule(rule, clef, naming)
   return (
     <div>
-      <ol class={styles.sample} aria-label={msg('Sample notes for {0}', clefDisplayName(clef))}>
+      <ol class={styles.sample} aria-label={msg('Sample notes for {0}', clefDisplayName(clef, naming))}>
         {pitches.map((p) => (
           <li
             key={p.midi}

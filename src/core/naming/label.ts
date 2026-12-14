@@ -1,6 +1,6 @@
 import type { AccidentalContext, PerformedNote } from '../model/score'
 import type { NamingSettings } from '../model/settings'
-import type { Spelling, Step } from '../music/pitch'
+import { STEPS, type Spelling, type Step } from '../music/pitch'
 import { contextAlter } from './context'
 import { accidentalGlyph, NATURAL, visibleLength } from './glyphs'
 import { normalizeSpelling, simplifySpelling, spellMidi } from './simplify'
@@ -23,10 +23,17 @@ export interface NoteLabel {
 const LETTER_NAMES: Readonly<Record<Step, string>> = { C: 'C', D: 'D', E: 'E', F: 'F', G: 'G', A: 'A', B: 'B' }
 const SOLFEGE: Readonly<Record<Step, string>> = { C: 'do', D: 're', E: 'mi', F: 'fa', G: 'sol', A: 'la', B: 'si' }
 
+/** Written pitches and thresholds keep their spelling and octave regardless of label options. */
+export type StepNaming = Pick<NamingSettings, 'system' | 'seventh'>
+
 /** Name of a step in the configured naming system (fixed do: C is always do). */
-export function stepName(step: Step, naming: Pick<NamingSettings, 'system' | 'seventh'>): string {
+export function stepName(step: Step, naming: StepNaming): string {
   if (naming.system === 'letter') return LETTER_NAMES[step]
   return step === 'B' && naming.seventh === 'ti' ? 'ti' : SOLFEGE[step]
+}
+
+export function stepNames(naming: StepNaming): string {
+  return STEPS.map((step) => stepName(step, naming)).join(' ')
 }
 
 function build(name: string, accidental: string, octave: number | null): NoteLabel {

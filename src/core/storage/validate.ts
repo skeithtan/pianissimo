@@ -5,7 +5,7 @@ import { msg } from '../../i18n/messages'
  * check structure the app relies on, not every field of the large score model.
  */
 import { PRACTICE_MODES, TRANSPORT_KINDS } from '../model/practice'
-import { SCORE_PACKAGE_FORMAT } from '../model/score'
+import { isDuetSelection, SCORE_PACKAGE_FORMAT } from '../model/score'
 
 type Raw = Readonly<Record<string, unknown>>
 
@@ -80,6 +80,8 @@ export function pieceProblem(v: unknown): string | null {
       tempo === undefined ||
         (isObj(tempo) && isNum(tempo['beatBpm']) && (tempo['beatBpm'] as number) > 0 && rational(tempo['beatUnit'])),
     ],
+    ['showPartnerNotes', v['showPartnerNotes'] === undefined || typeof v['showPartnerNotes'] === 'boolean'],
+    ['duet', v['duet'] === undefined || isDuetSelection(v['duet'])],
     ['lastHands', isOneOf(v['lastHands'], HANDS)],
     [
       'resume',
@@ -106,6 +108,7 @@ function contextProblem(v: unknown): string | null {
   return firstBad([
     ['context.scoreVersionId', isStr(v['scoreVersionId'])],
     ['context.passage', passage(v['passage'])],
+    ['context.duet', v['duet'] === undefined || isDuetSelection(v['duet'])],
     ['context.hands', isOneOf(v['hands'], HANDS)],
     ['context.handsId', isStr(v['handsId'])],
     ['context.tempoMapId', isStr(v['tempoMapId'])],
@@ -266,6 +269,7 @@ export function packageProblem(v: unknown): string | null {
       ['model.occurrences', Array.isArray(m['occurrences'])],
       ['model.notes', Array.isArray(m['notes'])],
       ['model.tempo', isObj(m['tempo']) && Array.isArray(m['tempo']['segments'])],
+      ['model.duet', m['duet'] === undefined || isDuetSelection(m['duet'])],
       ['model.hands', isObj(m['hands'])],
       ['renderXml', isStr(v['renderXml'])],
     ]) ?? null

@@ -35,7 +35,15 @@ export interface SuggestionsDeps {
 
 /** What "Practice these bars" opens from the Library: range, hands and speed (never auto-start). */
 export function practiceRequestFor(pieceId: string, s: Suggestion): PracticeRequest {
-  return { pieceId, preset: { passage: s.passage, hands: s.hands, multiplier: s.multiplier } }
+  return {
+    pieceId,
+    preset: {
+      ...(s.context.duet ? { duet: s.context.duet } : {}),
+      passage: s.passage,
+      hands: s.hands,
+      multiplier: s.multiplier,
+    },
+  }
 }
 
 export class PieceSuggestionsModel {
