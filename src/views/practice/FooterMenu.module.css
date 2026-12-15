@@ -126,6 +126,28 @@
   font-size: var(--text-s);
 }
 
+/* Your part (a duet): the chosen piano, which opens Choose your piano. */
+.part {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--bg-sunken);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-s);
+  font-weight: 550;
+  cursor: pointer;
+}
+.part:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* A filled circle as large as the hands (U155). */
 .root > .menuButton {
   position: relative;

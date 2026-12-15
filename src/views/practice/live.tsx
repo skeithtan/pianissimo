@@ -91,7 +91,8 @@ const ACCIDENTAL_WORDS: Readonly<Record<string, string>> = {
 /**
  * A correction cue at the learner's eyes (U30 revised): just left of the fixed cursor line, over
  * notes already played and never over the notes still to play. An octave cue is an up / down
- * arrow; an accidental cue names the target with its accidental emphasized ("F♯4").
+ * arrow with "Higher octave" or "Lower octave" beside it (U183); an accidental cue names the target
+ * with its accidental emphasized ("F♯4").
  */
 export function StageCue({ session }: { session: PracticeSession }) {
   const f = useStore(session.feedback)
@@ -121,7 +122,7 @@ export function StageCue({ session }: { session: PracticeSession }) {
         role="img"
         aria-label={cue.direction === 'up' ? msg('Play an octave higher') : msg('Play an octave lower')}
       >
-        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
           <path
             d={cue.direction === 'up' ? 'M12 20V4m-7 7 7-7 7 7' : 'M12 4v16m-7-7 7 7 7-7'}
             fill="none"
@@ -131,6 +132,7 @@ export function StageCue({ session }: { session: PracticeSession }) {
             stroke-linejoin="round"
           />
         </svg>
+        <span aria-hidden="true">{cue.direction === 'up' ? msg('Higher octave') : msg('Lower octave')}</span>
       </div>
     )
   }

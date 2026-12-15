@@ -92,6 +92,9 @@ repositioning the transport so arrivals belong to the new attempt. Schedule `tic
    `'early'` counts as a wrong attack (totals, bar traversal, first-pass, red wash) but not
    toward the automatic hint threshold, and triggers neither the ottava warning nor the
    wrong-key marking. `'ahead'` behaves like a pitch error.
+   A pitch error emphasizes an ottava only when the key has the letter of a still-missing pitch of
+   the group in another octave: the spans displacing that pitch's notes (`ottavasByPitch`, DECISIONS
+   U182). Any other wrong key has the ordinary feedback.
 5. **Clock and keys.** The first fresh press in Ready starts the clock at its own time even
    when pending or too early; physical key state updates immediately.
 6. Pending presses are dropped without errors on interrupt, seek, restart, reconfigure and
@@ -303,7 +306,7 @@ happened (`waitingForTransport` meanwhile).
 | Modes: reading (pause keeps progress) vs scored (pause interrupts); free vs accompaniment gates | ✅ |
 | Scored lifecycle, Ready blockers, first-press clock, repeat reset | ✅ |
 | Wrong feedback (monotonic `wrongFeedbackUntil`), local marker, held wrong keys | ✅ |
-| Ottava warning: applicable spans at the expected position on selected parts, first error, held to completion, cleared on seek/restart/interrupt | ✅ (engine side; drawing is the renderer's) |
+| Ottava warning: a wrong-octave press of a still-missing pitch, the spans displacing it (U182), held to completion, cleared on seek/restart/interrupt | ✅ (engine side; drawing is the renderer's) |
 | Hints: threshold (incl. off), re-arm after expiry, manual restart, active-time lifetime, until-correct, eased fades, pause freeze, keyboard assistance, hint pedal | ✅ |
 | Persistent-label assistance per note/group/bar, fresh per attempt, distinct from requests | ✅ (exposure detection is the renderer's) |
 | AttemptRecord / MeasureTraversal / AbandonEvent | ✅ |
@@ -325,8 +328,8 @@ happened (`waitingForTransport` meanwhile).
    attack: a fermata on the final chord (final sustain) or before the first attack does not;
    verbal tempo/rubato before the final attack does.
 5. **Missing tempo** blocks scored practice (`tempo-missing`); ordinary reading still works.
-6. **One-hand ottava scope:** spans active at the position whose staff holds the group's
-   notes or that displace any learner-hand note. Both hands: every active span.
+6. **Ottava scope:** only the spans that displace the pitch pressed in the wrong octave
+   (U182), in one hand or both.
 7. **Accompaniment** (replaces the earlier rule; see "Early-press grace"): correct presses
    count only within 120 ms of their gate; next-group presses get the same window; anything
    else while waiting is a wrong attack. The attempt completes when the final gate is also

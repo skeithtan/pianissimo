@@ -110,6 +110,7 @@ export interface FooterProps {
   readonly recordDisabled?: boolean | undefined
   readonly onStopRecording?: (() => void) | undefined
   readonly onDiscardRecording?: (() => void) | undefined
+  readonly onDuet?: (() => void) | undefined
   readonly ui: SessionUi
   readonly session: PracticeSession
   readonly zone: RecedeZone
@@ -139,6 +140,7 @@ export function Footer({
   recordDisabled,
   onStopRecording,
   onDiscardRecording,
+  onDuet,
   ui,
   session,
   zone,
@@ -186,6 +188,7 @@ export function Footer({
                   recordDisabled={recordDisabled}
                   onStopRecording={onStopRecording}
                   onDiscardRecording={onDiscardRecording}
+                  onDuet={onDuet}
                   ui={ui}
                   session={session}
                   receded={receded}

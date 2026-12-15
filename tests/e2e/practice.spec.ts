@@ -201,7 +201,7 @@ test.describe('practice', () => {
     expect((await cursor.boundingBox())!.x).toBeCloseTo(initialX, 2)
   })
 
-  test('a correct pitch in the wrong octave shows only an arrow in the needed direction', async ({ page }) => {
+  test('a correct pitch in the wrong octave shows an arrow and words in the needed direction', async ({ page }) => {
     await seedPiece(page)
     await openSeededPractice(page)
     await page.getByRole('button', { name: 'Start', exact: true }).click()
@@ -209,10 +209,10 @@ test.describe('practice', () => {
     const arrow = page.getByTestId('stage-cue')
     await play(page, 72)
     await expect(arrow).toHaveAttribute('data-direction', 'down')
-    await expect(arrow).toHaveText('')
+    await expect(arrow).toHaveText('Lower octave')
     await play(page, 36)
     await expect(arrow).toHaveAttribute('data-direction', 'up')
-    await expect(arrow).toHaveText('')
+    await expect(arrow).toHaveText('Higher octave')
     await expect(page.getByTestId('feedback-chip')).toHaveCount(0)
     await playWhenDue(page, 60, 48)
     await expect(arrow).toHaveCount(0)

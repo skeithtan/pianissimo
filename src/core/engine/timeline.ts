@@ -5,7 +5,7 @@ import { msg } from '../../i18n/messages'
  * prepared once before practice so matching only does small lookups per MIDI event
  * (spec: "Score following", "Repeating passages", "Results and timing").
  */
-import { type Rational, ZERO, add, cmp, ge, gt, key, le, lt } from '../music/rational'
+import { type Rational, ZERO, add, cmp, ge, gt, key, lt } from '../music/rational'
 import { type TempoMapData, hasTempo, isValidMultiplier, secondsBetween, tempoMapId } from '../music/tempo'
 import {
   MATCHING_RULES_VERSION,
@@ -68,10 +68,10 @@ export interface OnsetGroup {
   /** Latest reference attack in the group (onset + largest roll offset). */
   readonly refAttackSec: number | null
   /**
-   * Ottava spans applicable at this position for the selected parts (staff scope and exact
-   * half-open [start, end)); emphasized on a wrong attack. Never derived from a played pitch.
+   * Per entry of `pitches`, the ottava spans that displace one of its notes, ascending. A wrong press
+   * of that pitch class in another octave emphasizes them (DECISIONS U182).
    */
-  readonly ottavas: readonly number[]
+  readonly ottavasByPitch: readonly (readonly number[])[]
   /**
    * Learner pitches tied into this onset: tie continuations (of a chain attacked earlier in the
    * passage) whose tie end lies after the previous group's position and at or before this one,
@@ -303,16 +303,6 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
   const sorted = [...buckets.values()].sort((a, b) => cmp(a.position, b.position))
   const secs = hasTempo(tempo) ? (p: Rational) => secondsBetween(tempo, start, p, multiplier) : null
   const bothHands = hands === 'both'
-  const learnerSpans = new Set<number>()
-  for (const s of model.ottavas) {
-    if (
-      s.notes.some((i) => {
-        const n = model.notes[i]
-        return n !== undefined && isLearner(n)
-      })
-    )
-      learnerSpans.add(s.index)
-  }
 
   const groups: OnsetGroup[] = []
   const noteToGroup = new Map<number, number>()
@@ -343,11 +333,6 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
       const notesByPitch = pitches.map((p) => byPitch.get(p) ?? [])
       const notes = notesByPitch.flat()
       for (const n of notes) noteToGroup.set(n, groupIndex)
-      const staves = new Set<number>()
-      for (const n of notes) {
-        const pn = model.notes[n]
-        if (pn) staves.add(pn.staff)
-      }
       groups.push({
         index: groupIndex,
         position: b.position,
@@ -361,11 +346,7 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
         onsetSec,
         firstAttackSec: onsetSec === null ? null : onsetSec + Math.min(...offsets) / multiplier,
         refAttackSec: onsetSec === null ? null : onsetSec + Math.max(...offsets) / multiplier,
-        ottavas: applicableOttavas(
-          model,
-          b.position,
-          bothHands ? (s) => !partnerStaff(model, s.staff) : (s) => staves.has(s.staff) || learnerSpans.has(s.index),
-        ),
+        ottavasByPitch: notesByPitch.map((ns) => displacingOttavas(model, ns)),
         tiedPitches: [],
       })
     }
@@ -577,22 +558,16 @@ function tiedPitchesOf(
   return out
 }
 
-/**
- * Ottava spans active at `position` (half-open [start, end)). With `applies` null (both-hands
- * practice) every span of the selected parts counts, including one over a staff that is
- * resting or continuing a tie; otherwise only spans the predicate accepts. A held or tied
- * note never extends a span.
- */
-export function applicableOttavas(
-  model: ScoreModel,
-  position: Rational,
-  applies: ((span: ScoreModel['ottavas'][number]) => boolean) | null,
-): readonly number[] {
-  const out: number[] = []
-  for (const s of model.ottavas) {
-    if (le(s.start, position) && lt(position, s.end) && (applies === null || applies(s))) out.push(s.index)
+const NO_OTTAVAS: readonly number[] = []
+
+/** The ottava spans that displace any of `notes`, ascending. */
+function displacingOttavas(model: ScoreModel, notes: readonly number[]): readonly number[] {
+  let out: number[] | null = null
+  for (const n of notes) {
+    const span = model.notes[n]?.ottava
+    if (span !== undefined && !out?.includes(span)) (out ??= []).push(span)
   }
-  return out
+  return out ? out.sort((a, b) => a - b) : NO_OTTAVAS
 }
 
 /** Index of the first group at or after `position` (groups.length when none). */

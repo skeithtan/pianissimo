@@ -1633,7 +1633,7 @@
   "6153": "Dalawang staff sa ibaba",
   "6154": "Pakinggan ang Piano {0}",
   "6155": "Patugtugin ang kabilang parte habang nagsasanay at nakikinig.",
-  "6156": "Maaari kang magpalit ng parte anumang oras sa Pagsasanay.",
+  "6156": "Maaari kang magpalit ng parte anumang oras sa menu ng pagsasanay.",
   "6157": "Apat na kamay",
   "6158": "Pumili ng isang piano o parehong parte ng duet. Puedeng gumamit ang bawat piano ng dalawang staff o dalawang parteng tig-isang staff.",
   "6159": "Patahimikin ang kabilang piano o piliin ang audio ng browser o isang nasubok na output na walang echo.",
@@ -1657,5 +1657,8 @@
   "6180": "Mga tanda ng pedal",
   "6181": "Dinamika",
   "6182": "Mga notang gabay (hindi tinutugtog)",
-  "6183": "Mababasa ang mga siping ito ngunit hindi matatasa ang pagtugtog dito."
+  "6183": "Mababasa ang mga siping ito ngunit hindi matatasa ang pagtugtog dito.",
+  "6184": "Iyong parte",
+  "6185": "Mas mataas na octava",
+  "6186": "Mas mababang octava"
 }

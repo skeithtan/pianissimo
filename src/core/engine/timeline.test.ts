@@ -443,7 +443,7 @@ describe('scored-practice blockers', () => {
   })
 })
 
-describe('ottava applicability (spec: Ottava scope and visibility)', () => {
+describe('ottava displacement (DECISIONS U182)', () => {
   const m = buildScore({
     notes: [
       { at: 0, midi: 72, hand: 'R' },
@@ -458,21 +458,8 @@ describe('ottava applicability (spec: Ottava scope and visibility)', () => {
     ],
   })
 
-  it('both hands: every span active at the position, including a resting staff', () => {
+  it('lists per required pitch only the spans that displace its notes (half-open scope)', () => {
     const t = buildTimeline(m, both)
-    expect(t.groups.map((g) => g.ottavas)).toEqual([[0], [0, 1], [0, 1], [1]])
-  })
-
-  it('half-open scope: a span ending at a position does not apply there', () => {
-    const t = buildTimeline(m, both)
-    expect(t.groups[3]!.position).toEqual(quarters(3))
-    expect(t.groups[3]!.ottavas).toEqual([1])
-  })
-
-  it('one hand: only spans over the selected part', () => {
-    const right = buildTimeline(m, { hands: 'right', range: null, multiplier: 1 })
-    expect(right.groups.map((g) => g.ottavas)).toEqual([[0], [0], []])
-    const left = buildTimeline(m, { hands: 'left', range: null, multiplier: 1 })
-    expect(left.groups.map((g) => g.ottavas)).toEqual([[], [1]])
+    expect(t.groups.map((g) => g.ottavasByPitch)).toEqual([[[], [0]], [[0]], [[1]], [[]]])
   })
 })

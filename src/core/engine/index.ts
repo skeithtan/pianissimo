@@ -16,7 +16,6 @@ export {
 } from './engine'
 export {
   buildTimeline,
-  applicableOttavas,
   barLabel,
   groupAtOrAfter,
   transportGates,

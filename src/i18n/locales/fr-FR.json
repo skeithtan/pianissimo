@@ -1633,7 +1633,7 @@
   "6153": "Deux portées du bas",
   "6154": "Écouter le piano {0}",
   "6155": "Jouer l’autre partie pendant le travail et l’écoute.",
-  "6156": "Vous pouvez changer de partie à tout moment pendant le travail.",
+  "6156": "Vous pouvez changer de partie à tout moment depuis le menu de travail.",
   "6157": "Quatre mains",
   "6158": "Choisissez un piano ou les deux parties d’un duo. Chaque piano peut avoir deux portées ou deux parties d’une portée chacune.",
   "6159": "Coupez le son de l’autre piano ou choisissez le son du navigateur ou une sortie vérifiée sans écho.",
@@ -1657,5 +1657,8 @@
   "6180": "Indications de pédale",
   "6181": "Nuances",
   "6182": "Notes de repère (non jouées)",
-  "6183": "Vous pouvez lire ces passages, mais ils ne peuvent pas être évalués."
+  "6183": "Vous pouvez lire ces passages, mais ils ne peuvent pas être évalués.",
+  "6184": "Votre partie",
+  "6185": "Octave supérieure",
+  "6186": "Octave inférieure"
 }

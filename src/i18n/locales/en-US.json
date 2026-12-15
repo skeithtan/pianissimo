@@ -1633,7 +1633,7 @@
   "6153": "Lower two staves",
   "6154": "Hear Piano {0}",
   "6155": "Play the other part during practice and Listen.",
-  "6156": "You can switch parts anytime in Practice.",
+  "6156": "You can switch parts anytime from the Practice menu.",
   "6157": "Four hands",
   "6158": "Choose one piano or both parts of a duet. Each piano can use two staves or two single-staff parts.",
   "6159": "Mute the other piano or choose browser audio or a verified, echo-free output.",
@@ -1657,5 +1657,8 @@
   "6180": "Pedal marks",
   "6181": "Dynamics",
   "6182": "Cue notes (not played)",
-  "6183": "You can view these passages, but they cannot be scored."
+  "6183": "You can view these passages, but they cannot be scored.",
+  "6184": "Your part",
+  "6185": "Higher octave",
+  "6186": "Lower octave"
 }

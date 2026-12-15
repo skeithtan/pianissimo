@@ -767,6 +767,10 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const whileOpen = (go: () => void) => () => {
     if (menuOpen) go()
   }
+  const openDuet = () => {
+    setMenuOpen(false)
+    setDuetOpen(true)
+  }
   const openProgress = () => {
     setMenuOpen(false)
     progressOpen.value = true
@@ -889,30 +893,6 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       </svg>
     </button>
   )
-  const compactPiano = phone && !sideways
-  const pianoButton = ui.duet ? (
-    <button
-      class={styles.pianoButton}
-      type="button"
-      aria-label={msg('Piano {0}', ui.duet.piano)}
-      aria-haspopup="dialog"
-      aria-expanded={duetOpen}
-      onClick={() => setDuetOpen(true)}
-    >
-      {compactPiano ? (
-        <>
-          <Icon name="keys" size={18} />
-          {ui.duet.piano}
-        </>
-      ) : (
-        <>
-          {phone ? null : <Icon name={ui.duet.partner && !ui.metronomeMuted ? 'sound' : 'mute'} size={18} />}
-          {msg('Piano {0}', ui.duet.piano)}
-        </>
-      )}
-      <Icon name="down" size={14} />
-    </button>
-  ) : null
   const titleText = (
     <div class={styles.titleText}>
       <h1 class={styles.title}>{piece.title}</h1>
@@ -1013,7 +993,6 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
                     <ModeTitle {...modeButton} title={piece.title} class={`${styles.barTitle} ${styles.recedes}`} />
                   </>
                 )}
-                {pianoButton}
                 {hands}
                 {recorder.controls(openRecorder, sideways)}
                 <button
@@ -1077,7 +1056,6 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
               {fits.modes ? null : <ModeButton {...modeButton} />}
             </div>
             <div class={styles.headerTools} data-header-tools>
-              {pianoButton}
               {recorder.controls(openRecorder)}
               {/* A take has a piano: its status is not worth the room (U156). */}
               {recorder.busy ? null : <ConnectionChip dot={!fits.chip} plain />}
@@ -1211,6 +1189,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
           recordDisabled={recorder.busy}
           onStopRecording={stopRecording}
           onDiscardRecording={discardRecording}
+          onDuet={openDuet}
           ui={ui}
           session={session}
           zone={recede.zone}
@@ -1306,6 +1285,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
             recordDisabled={recorder.busy}
             onStopRecording={stopRecording && whileOpen(stopRecording)}
             onDiscardRecording={discardRecording && whileOpen(discardRecording)}
+            onDuet={whileOpen(openDuet)}
             ui={ui}
             session={session}
             labels={appSettings.labels.mode}

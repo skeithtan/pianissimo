@@ -111,7 +111,7 @@ describe('PracticeView', () => {
     expect($(view.container, '[data-testid="stage-cue"]')).toBeNull()
   })
 
-  it('shows only an arrow at the cursor for a correct pitch class in the wrong octave', async () => {
+  it('shows an arrow with its words at the cursor for a correct pitch class in the wrong octave', async () => {
     const r = await rig()
     practiceRequest.value = { pieceId: r.pieceId }
     view = mount(<PracticeViewWith env={r.env} />)
@@ -124,7 +124,7 @@ describe('PracticeView', () => {
     expect(cue?.dataset['kind']).toBe('octave')
     expect(cue?.dataset['direction']).toBe('up')
     expect(cue?.getAttribute('aria-label')).toBe('Play an octave higher')
-    expect(cue?.textContent).toBe('')
+    expect(cue?.textContent).toBe('Higher octave')
     // Inside the stage, next to the cursor line.
     expect(cue?.closest('[data-testid="strip-host"]')).toBeNull()
     expect(cue?.parentElement?.contains($(view.container, '[data-testid="strip-host"]'))).toBe(true)
@@ -132,7 +132,7 @@ describe('PracticeView', () => {
     await settle(r, 1)
     cue = $(view.container, '[data-testid="stage-cue"]')
     expect(cue?.dataset['direction']).toBe('down')
-    expect(cue?.textContent).toBe('')
+    expect(cue?.textContent).toBe('Lower octave')
     tap(r, 70)
     await settle(r, 1)
     expect($(view.container, '[data-testid="stage-cue"]')).toBeNull()

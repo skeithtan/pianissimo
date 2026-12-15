@@ -2,12 +2,21 @@ import { duetXml } from '../fixtures/generate-duet'
 import { chooseMode, openFooterMenu } from './practice-helpers'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import type { Page } from '@playwright/test'
 import { test, expect } from '../browser-test'
 import { fixtureFile, idbAll, importFile, sheet } from './app-helpers'
 import { openHarness } from './render-helpers'
 import type { PieceRecord } from '../../src/core/storage/records'
 
 const reference = 'reference-duet.musicxml'
+
+/** Your part, in the Practice menu, names the chosen piano and opens Choose your piano. */
+async function openPianoChoice(page: Page, piano: 1 | 2): Promise<void> {
+  const header = page.locator('[data-app-header]')
+  await expect(header.getByRole('button', { name: /Piano [12]/ })).toHaveCount(0)
+  await (await openFooterMenu(page)).getByRole('button', { name: `Your part Piano ${piano}`, exact: true }).click()
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your piano' })).toBeVisible()
+}
 const present = existsSync(fileURLToPath(new URL(`../fixtures/private/${reference}`, import.meta.url)))
 
 test('choose the lower piano on import, change roles and mute the partner after opening', async ({ page }) => {
@@ -55,7 +64,8 @@ test('choose the lower piano on import, change roles and mute the partner after 
   await expect(page.getByRole('dialog', { name: 'Practice menu' })).toBeHidden()
   await expect(page.locator('.pn-music [data-piano]')).toHaveCount(0)
   await expect(page.locator('.pn-music [data-n="2"]').first()).toBeAttached()
-  await page.getByRole('button', { name: 'Piano 2', exact: true }).click()
+  await openPianoChoice(page, 2)
+  await expect(page.getByRole('dialog', { name: 'Practice menu' })).toBeHidden()
   await expect(panel.getByRole('radiogroup', { name: 'Choose your piano' }).locator('svg .staffline')).toHaveCount(4)
   await panel.getByRole('button', { name: 'Play Piano 1' }).click()
   await expect(panel.getByRole('button', { name: 'Pause Piano 1' })).toBeVisible()
@@ -63,13 +73,12 @@ test('choose the lower piano on import, change roles and mute the partner after 
   await panel.getByRole('radio', { name: 'Piano 1' }).check()
   await panel.getByRole('switch', { name: 'Hear Piano 2' }).uncheck()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Piano 1', exact: true })).toBeVisible()
   await expect(page.locator('.pn-music [data-n="1"]').first()).toBeAttached()
   await expect
     .poll(async () => (await idbAll<PieceRecord>(page, 'pieces')).find((p) => p.duet)?.duet)
     .toEqual({ piano: 1, partner: false })
   await page.reload()
-  await page.getByRole('button', { name: 'Piano 1', exact: true }).click()
+  await openPianoChoice(page, 1)
   await expect(panel.getByRole('switch', { name: 'Hear Piano 2' })).not.toBeChecked()
 })
 
@@ -120,7 +129,7 @@ test('phone page and landscape strip honor a saved view independently of audio',
   await expect(page.locator('.pn-strip .pn-music [data-piano="2"]').first()).toBeAttached()
   await page.reload()
   await expect(page.locator('.pn-strip .pn-music [data-piano="2"]').first()).toBeAttached()
-  await page.getByRole('button', { name: 'Piano 1', exact: true }).click()
+  await openPianoChoice(page, 1)
   await expect(sheet(page).getByRole('switch', { name: 'Hear Piano 2' })).toBeChecked()
 })
 
@@ -172,5 +181,7 @@ test('Listen and Wait share the saved piano and partner visibility', async ({ pa
   await expect(page.locator('.pn-music [data-piano="1"]').first()).toBeAttached()
   await page.reload()
   await expect(page.locator('.pn-music [data-piano="1"]').first()).toBeAttached()
-  await expect(page.getByRole('button', { name: 'Piano 2', exact: true })).toBeVisible()
+  await expect(
+    (await openFooterMenu(page)).getByRole('button', { name: 'Your part Piano 2', exact: true }),
+  ).toBeVisible()
 })

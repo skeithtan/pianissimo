@@ -215,7 +215,7 @@ export function DuetPicker({
       {importing ? (
         <div class={styles.intro}>
           <h4>{title}</h4>
-          <p>{msg('You can switch parts anytime in Practice.')}</p>
+          <p>{msg('You can switch parts anytime from the Practice menu.')}</p>
         </div>
       ) : null}
       <div class={styles.browse}>

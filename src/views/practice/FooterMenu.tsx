@@ -7,12 +7,13 @@ import { msg, percentage } from '../../i18n/messages'
  * chrome recedes; in Listen, whose chrome never recedes, it stays open while the piece plays. Focus
  * moves into the panel on open and back to the button on close.
  *
- * `PracticeMenuItems` are the rows, in the popover and in a phone's menu sheet: Note names; Playback
- * (Keep time); Metronome; Show keys; Progress; then Record performance beside Recordings (Stop recording
- * beside Discard recording during a take).
+ * `PracticeMenuItems` are the rows, in the popover and in a phone's menu sheet: Note names; in a duet,
+ * Your part (opens Choose your piano) over Show other piano's notes; Playback (Keep time); Metronome;
+ * Show keys; Progress; then Record performance beside Recordings (Stop recording beside Discard
+ * recording during a take).
  */
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import type { PracticeSession, SessionUi } from '../../app/session'
 import type { PersistentLabelMode } from '../../core/model/settings'
 import { Button, Segmented, Slider, Toggle } from '../../ui/controls'
@@ -49,6 +50,8 @@ export interface FooterMenuProps {
   /** Set while a take records: Stop and Discard recording take the place of Record performance and Recordings. */
   readonly onStopRecording?: (() => void) | undefined
   readonly onDiscardRecording?: (() => void) | undefined
+  /** Opens Choose your piano (a duet). */
+  readonly onDuet?: (() => void) | undefined
   readonly ui: SessionUi
   readonly session: PracticeSession
   readonly receded: boolean
@@ -94,6 +97,7 @@ export function PracticeMenuItems({
   recordDisabled,
   onStopRecording,
   onDiscardRecording,
+  onDuet,
   ui,
   session,
   labels,
@@ -115,6 +119,7 @@ export function PracticeMenuItems({
 }) {
   const toggleRow = [rowClass, toggleClass].filter(Boolean).join(' ')
   const showScorePlayback = ui.mode === 'time' && ui.pianoConnected && hasTempo
+  const partId = useId()
   return (
     <>
       <div class={menuStyles.group}>
@@ -137,12 +142,30 @@ export function PracticeMenuItems({
         </MenuReveal>
       </div>
       {ui.duet ? (
-        <Toggle
-          class={toggleRow}
-          label={msg('Show other piano’s notes')}
-          checked={ui.showPartnerNotes === true}
-          onChange={(value) => session.setShowPartnerNotes(value)}
-        />
+        <div class={menuStyles.group}>
+          <div class={rowClass}>
+            <span class={labelClass} id={partId + '-label'}>
+              {msg('Your part')}
+            </span>
+            <button
+              type="button"
+              id={partId}
+              class={menuStyles.part}
+              aria-labelledby={`${partId}-label ${partId}`}
+              aria-haspopup="dialog"
+              onClick={onDuet}
+            >
+              {msg('Piano {0}', ui.duet.piano)}
+              <Icon name="forward" size={16} />
+            </button>
+          </div>
+          <Toggle
+            class={toggleRow}
+            label={msg('Show other piano’s notes')}
+            checked={ui.showPartnerNotes === true}
+            onChange={(value) => session.setShowPartnerNotes(value)}
+          />
+        </div>
       ) : null}
       {showScorePlayback ? (
         <div class={menuStyles.group}>
@@ -222,6 +245,7 @@ export function FooterMenu({
   onRecordings,
   onStopRecording,
   onDiscardRecording,
+  onDuet,
   ...items
 }: FooterMenuProps) {
   // Closes when playback starts (Listen's does not recede and stays), the chrome recedes or the
@@ -294,6 +318,7 @@ export function FooterMenu({
             onRecordings={leaving(onRecordings)}
             onStopRecording={leaving(onStopRecording)}
             onDiscardRecording={leaving(onDiscardRecording)}
+            onDuet={leaving(onDuet)}
             ui={ui}
             onNoteRules={() => leaving(onNoteRules)?.()}
             rowClass={menuStyles.row}

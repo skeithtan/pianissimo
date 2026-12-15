@@ -824,15 +824,30 @@ export class PracticeEngine {
     }
     if (this.#physical.isHeld(pitch)) this.#heldWrong.add(pitch)
     this.#boundStrike(g, pitch, time)
-    if (g.ottavas.length > 0 && this.#ottava !== g.ottavas) {
-      this.#ottava = g.ottavas
-      this.#emit({ type: 'ottava-warning', group: gi, spans: g.ottavas })
+    const spans = this.#octaveOttavas(g, pitch)
+    if (spans.some((s) => !this.#ottava.includes(s))) {
+      this.#ottava = [...new Set([...this.#ottava, ...spans])].sort((a, b) => a - b)
+      this.#emit({ type: 'ottava-warning', group: gi, spans: this.#ottava })
     }
     if (this.#inputComplete || this.#hints.isActive(gi)) return
     this.#sinceArm++
     const threshold = this.#hintSettings.autoThreshold
     if (threshold !== null && threshold > 0 && this.#sinceArm >= threshold)
       this.#showHint('auto', Math.max(time, this.#lastNow))
+  }
+
+  /**
+   * The spans displacing a still-missing pitch of `g` that `pitch` names in another octave: only a
+   * wrong octave points at an ottava, any other wrong key has the ordinary feedback (U182).
+   */
+  #octaveOttavas(g: OnsetGroup, pitch: number): readonly number[] {
+    const out: number[] = []
+    for (let i = 0; i < g.pitches.length; i++) {
+      const required = g.pitches[i]!
+      if (required === pitch || (required - pitch) % 12 !== 0 || this.#accepted.has(required)) continue
+      for (const s of g.ottavasByPitch[i]!) if (!out.includes(s)) out.push(s)
+    }
+    return out
   }
 
   #complete(gi: number, g: OnsetGroup, time: number, slipChecked = false): void {

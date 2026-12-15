@@ -1,33 +1,3 @@
-.pianoButton {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  min-height: var(--touch);
-  background: var(--bg-sunken);
-  color: var(--fg);
-  border-radius: var(--radius-s);
-  border: none;
-  font-size: var(--text-s);
-  font-weight: 550;
-  cursor: pointer;
-}
-.pianoButton:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.bar .pianoButton {
-  padding-inline: var(--space-2);
-  font-size: var(--text-xs);
-  gap: var(--space-1);
-}
-.screen:not([data-sideways]) .bar .pianoButton {
-  padding-inline: 5px;
-  gap: 2px;
-}
-
 /* Practice view. Theme tokens only (U8); touch targets ≥ 44 px; motion tokens. Landscape first:
    header and overview (the lid) / stage (flex, full width, touches the footer) / keyboard guide /
    footer. The lid is green and rounded below (U154); the keyboard guide and the footer continue the
@@ -279,7 +249,7 @@
 /*
  * The correction cue (U30 revised) sits where the eyes are: just left of the fixed cursor line
  * (one third of the stage, U28), vertically centered, over notes already played and never over
- * the notes still to play. A 48 px pill: a circle for the octave arrow, wider for a note name.
+ * the notes still to play. A 48 px pill: the octave arrow with its words, or a note name.
  */
 .stageCue {
   position: absolute;
@@ -305,8 +275,29 @@
   pointer-events: none;
   z-index: 3;
 }
+/* The arrow with its words beside it (U183), never past the stage's left edge: on a narrow stage the
+   words go under the arrow and wrap. */
 .stageCue[data-kind='octave'] {
-  padding: 0;
+  gap: var(--space-2);
+  height: auto;
+  min-height: 48px;
+  max-width: calc(var(--cursor-line, 33.333%) - 28px - var(--space-2));
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  font-size: var(--text-s);
+  line-height: 1.2;
+  white-space: normal;
+}
+.stageCue[data-kind='octave'] svg {
+  flex: none;
+}
+@media (max-width: 719px) {
+  .stageCue[data-kind='octave'] {
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
 }
 .stageCue[data-kind='retry'] {
   left: max(calc(var(--cursor-line, 33.333%) - 28px), 92px);

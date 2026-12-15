@@ -16,7 +16,7 @@ const D4 = 62
 const E4 = 64
 const F4 = 65
 const G4 = 67
-const A4 = 69
+const C5 = 72
 
 // Groups: 0 = [C4, E4], 1 = [G4], 2 = [D4], 3 = [F4]. An 8va span covers group 0.
 const model = buildScore({
@@ -78,8 +78,8 @@ describe('Accompaniment gate window for the current group', () => {
       hint: null,
     })
     expect(d.of('ottava-warning')).toHaveLength(0)
-    // The threshold is 1, yet only a pitch error reveals names.
-    d.down(A4)
+    // The threshold is 1, yet only a pitch error reveals names. C5 is C4's letter an octave up.
+    d.down(C5)
     expect(d.of('hint-shown')).toHaveLength(1)
     expect(d.state.ottavaWarning).toEqual([0])
     expect(d.state.lastWrongReason).toBe('pitch')
@@ -160,8 +160,9 @@ describe('Next-group grace (both modes)', () => {
     expect(d.of('wrong')).toEqual([
       { type: 'wrong', group: 0, pitch: G4, time: 1000, feedbackUntil: 1300, reason: 'ahead' },
     ])
-    // "ahead" behaves like a pitch error: ottava warning, hint threshold, held wrong key.
-    expect(d.state).toMatchObject({ ottavaWarning: [0], heldWrongKeys: [G4], pendingPitches: [] })
+    // "ahead" behaves like a pitch error: hint threshold, held wrong key. G is no letter of the
+    // group in another octave, so the ottava is not emphasized (U182).
+    expect(d.state).toMatchObject({ ottavaWarning: [], heldWrongKeys: [G4], pendingPitches: [] })
     expect(d.of('hint-shown')).toHaveLength(1)
     // Like one, it leaves the rest of its strike to complete the group, then asks for all of it (P33).
     expect(d.engine.nextDeadline()).toBe(1000 + STRIKE_GAP_MS)

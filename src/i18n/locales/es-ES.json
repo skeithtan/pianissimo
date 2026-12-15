@@ -1633,7 +1633,7 @@
   "6153": "Dos pentagramas inferiores",
   "6154": "Escuchar el piano {0}",
   "6155": "Reproduce la otra parte al practicar y al escuchar.",
-  "6156": "Puedes cambiar de parte en cualquier momento al practicar.",
+  "6156": "Puedes cambiar de parte en cualquier momento desde el menú de práctica.",
   "6157": "Cuatro manos",
   "6158": "Elige un piano o las dos partes de un dúo. Cada piano puede tener dos pentagramas o dos partes de un pentagrama.",
   "6159": "Silencia el otro piano o usa el audio del navegador o una salida verificada sin eco.",
@@ -1657,5 +1657,8 @@
   "6180": "Indicaciones de pedal",
   "6181": "Matices",
   "6182": "Notas guía (no se tocan)",
-  "6183": "Puedes ver estos pasajes, pero no se pueden evaluar."
+  "6183": "Puedes ver estos pasajes, pero no se pueden evaluar.",
+  "6184": "Tu parte",
+  "6185": "Octava más aguda",
+  "6186": "Octava más grave"
 }

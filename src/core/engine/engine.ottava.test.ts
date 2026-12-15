@@ -1,5 +1,6 @@
 /**
- * Acceptance rows "Ottava error emphasis" and "Ottava scope and visibility" (engine side).
+ * Acceptance rows "Ottava error emphasis" and "Ottava scope and visibility" (engine side), as revised
+ * by DECISIONS U182: only a press in the wrong octave emphasizes the marking over that note.
  * Pitches in the model are sounding (DECISIONS M1): written C4 under 8va is MIDI 72.
  */
 import { describe, expect, it } from 'vitest'
@@ -10,8 +11,10 @@ import type { LearnerHands } from './timeline'
 
 const C2 = 36
 const C3 = 48
+const E3 = 52
 const C4 = 60
 const D4 = 62
+const E4 = 64
 const C5 = 72
 const D5 = 74
 const C6 = 84
@@ -30,9 +33,12 @@ describe('Acceptance: Ottava error emphasis', () => {
     ottavas: [{ staff: 0, start: 0, end: 1, shift }],
   })
 
-  it('8va: written C4 (sounding C5) — C4 and unrelated D5 both highlight at once; C5 advances cleanly', () => {
+  it('8va: written C4 (sounding C5) — C4 highlights at once, unrelated D5 does not; C5 advances cleanly', () => {
     const d = driver(under(1, C5))
-    d.tap(C4)
+    d.tap(D5)
+    expect(d.of('wrong')).toHaveLength(1)
+    expect(d.state.ottavaWarning).toEqual([])
+    d.wait(500).tap(C4)
     expect(d.of('ottava-warning')).toEqual([{ type: 'ottava-warning', group: 0, spans: [0] }])
     expect(d.state.ottavaWarning).toEqual([0])
     // One mistake reveals the names (default threshold 1); the emphasis is independent of it.
@@ -91,11 +97,29 @@ describe('Acceptance: Ottava scope and visibility (engine side)', () => {
     ],
   }
 
-  it('both hands: every applicable active span, including a staff that is holding or resting', () => {
-    const d = driver(twoSpans)
-    d.tap(C3, C5).wait(200)
-    d.tap(C4)
+  it('both hands: only the marking over the note played in the wrong octave', () => {
+    const d = driver({
+      notes: [
+        { at: 0, midi: C5, hand: 'R' },
+        { at: 0, midi: E3, hand: 'L' },
+      ],
+      ottavas: [
+        { staff: 0, start: 0, end: 1, shift: 1 },
+        { staff: 1, start: 0, end: 1, shift: -1 },
+      ],
+    })
+    d.tap(E4)
+    expect(d.state.ottavaWarning).toEqual([1])
+    d.wait(500).tap(C4)
     expect(d.state.ottavaWarning).toEqual([0, 1])
+    expect(d.of('ottava-warning').map((e) => e.spans)).toEqual([[1], [0, 1]])
+  })
+
+  it('a pitch already played in the group points at no marking', () => {
+    const d = driver(twoSpans, 'right')
+    d.tap(C5).wait(500).tap(C6)
+    expect(d.of('wrong')).toHaveLength(1)
+    expect(d.state.ottavaWarning).toEqual([])
   })
 
   it('one hand: only the selected part’s spans', () => {
@@ -104,12 +128,13 @@ describe('Acceptance: Ottava scope and visibility (engine side)', () => {
     expect(d.state.ottavaWarning).toEqual([0])
   })
 
-  it('a span never extends past its end, even under a held note', () => {
+  it('a note past a span’s end is not under it, even while a held note’s span goes on', () => {
     const d = driver(twoSpans)
     d.tap(C3, C5).tap(D5)
     expect(d.state.groupIndex).toBe(2)
-    d.wait(200).tap(C4)
-    expect(d.state.ottavaWarning).toEqual([1])
+    d.wait(200).tap(D5)
+    expect(d.of('wrong')).toHaveLength(1)
+    expect(d.state.ottavaWarning).toEqual([])
   })
 
   it('persists through repeated errors until correct completion', () => {
