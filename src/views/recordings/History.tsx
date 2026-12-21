@@ -4,6 +4,7 @@ import { msg, percentage } from '../../i18n/messages'
 import { pushNotice } from '../../app/state'
 import { Button, Sheet } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
+import { Reveal } from '../../ui/Reveal'
 import type { ScoreModel } from '../../core/model/score'
 import type { PassageWords } from '../../core/model/passage'
 import { noteAccuracy } from '../../core/recording/performance'
@@ -196,7 +197,7 @@ function RecordingRow({
           </small>
         </span>
       </button>
-      {open && (
+      <Reveal show={open}>
         <div class={styles.open}>
           {error ? <p role="alert">{error}</p> : null}
           <RecordingLinks files={files} info={info} onDelete={onDelete} />
@@ -206,7 +207,7 @@ function RecordingRow({
             {msg('Audio input')} · {info.input}
           </p>
         </div>
-      )}
+      </Reveal>
     </li>
   )
 }
@@ -222,10 +223,14 @@ export interface RecordingListProps {
   readonly model?: ScoreModel | undefined
 }
 
-/** The Recordings sheet over whatever opened it, once this module is loaded (`RecordingsSheet` loads it). */
+/**
+ * The Recordings sheet over whatever opened it, once this module is loaded (`RecordingsSheet` loads it).
+ * `onClose` comes once it has left the screen.
+ */
 export function RecordingHistory({ onClose, ...list }: RecordingListProps & { onClose: () => void }) {
+  const [open, setOpen] = useState(true)
   return (
-    <Sheet open title={msg('Recordings')} onClose={onClose} side>
+    <Sheet open={open} title={msg('Recordings')} onClose={() => setOpen(false)} onClosed={onClose} side>
       <RecordingList {...list} />
     </Sheet>
   )

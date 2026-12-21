@@ -59,8 +59,15 @@
 }
 
 /* Empty, the live region takes no row (and no gap) of the page. */
+.connectSlot {
+  transition: margin-bottom var(--dur-slow) var(--ease-standard);
+}
 .connectSlot:empty {
   position: absolute;
+}
+/* The page's gap opens and folds with the card. */
+.connectSlot:has(> :is([data-phase='entering'], [data-phase='leaving'])) {
+  margin-bottom: calc(-1 * var(--space-5));
 }
 
 .connect {

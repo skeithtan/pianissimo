@@ -236,16 +236,32 @@ export function Slider({
   )
 }
 
+/** What had the focus as each sheet opened, for its return. */
+const openers = new WeakMap<Element, Element | null>()
+
+/**
+ * Focus goes back to whatever opened `dialog`; when that was in a sheet that has closed since (one
+ * sheet led to the other), to what opened that one.
+ */
+function returnFocus(dialog: HTMLDialogElement): void {
+  let to = openers.get(dialog) ?? null
+  for (let closed = to?.closest('dialog:not([open])'); closed; closed = to?.closest('dialog:not([open])'))
+    to = openers.get(closed) ?? null
+  if (to instanceof HTMLElement && to.isConnected) to.focus()
+}
+
 /**
  * Modal sheet over the current view; the view stays mounted underneath so nothing is lost.
  * Escape and the close button call `onClose`, which may fire twice (once for the user's action,
  * once for the dialog's own close event after it closes), so it must be idempotent. The sheet
- * fades in and out, and focus returns to whatever opened it.
+ * fades in and out, its contents staying as they were while it leaves, and focus returns to whatever
+ * opened it. A parent that drops its sheet when done must wait for `onClosed`, or it never fades.
  */
 export function Sheet({
   title,
   open,
   onClose,
+  onClosed,
   children,
   wide,
   tall,
@@ -258,6 +274,8 @@ export function Sheet({
   title: string
   open: boolean
   onClose: () => void
+  /** It has left the screen. */
+  onClosed?: (() => void) | undefined
   children: ComponentChildren
   wide?: boolean
   /** Fill the viewport height (Settings), instead of sizing to content. */
@@ -275,20 +293,23 @@ export function Sheet({
   className?: string | undefined
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const opener = useRef<Element | null>(null)
   const presence = useFadePresence(open, 200)
+  const contents = useRef(children)
+  if (open) contents.current = children
   useEffect(() => {
     const d = ref.current
     if (!d) return
     if (presence.mounted && !d.open) {
-      opener.current = document.activeElement
+      // WebKit leaves the focus nowhere after a click on a button: in a sheet, that sheet opened this one.
+      const active = document.activeElement
+      const nowhere = active === null || active === document.body
+      openers.set(d, nowhere ? ([...document.querySelectorAll('dialog[open]')].at(-1) ?? null) : active)
       d.showModal()
     }
     if (!presence.mounted && d.open) {
       d.close()
-      const previous = opener.current
-      opener.current = null
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
+      returnFocus(d)
+      onClosed?.()
     }
   }, [presence.mounted])
   // After the dialog is shown, until it starts to leave. A phone's menu, where a toast would cover
@@ -322,7 +343,9 @@ export function Sheet({
         {untitled ? null : <h2>{title}</h2>}
         <Button icon="close" variant="ghost" aria-label={msg('Close')} onClick={onClose} />
       </header>
-      <div class={[styles.sheetBody, flush ? styles.flush : ''].join(' ')}>{presence.mounted ? children : null}</div>
+      <div class={[styles.sheetBody, flush ? styles.flush : ''].join(' ')}>
+        {presence.mounted ? contents.current : null}
+      </div>
       {presence.mounted ? <SheetOverlay dialog={ref} /> : null}
     </dialog>
   )

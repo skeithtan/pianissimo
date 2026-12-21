@@ -203,6 +203,27 @@
   box-shadow: var(--shadow);
   display: grid;
   gap: var(--space-1);
+  scroll-margin-bottom: 20px;
+  --menu-rise: -6px;
+  animation: menu-in var(--dur-base) var(--ease-out) both;
+}
+.menu[data-side='up'] {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+  --menu-rise: 6px;
+}
+/* Room under it to scroll to, when it opens past the end of the page. */
+.menu:not([data-side='up'])::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 20px;
+  pointer-events: none;
+}
+@keyframes menu-in {
+  from {
+    transform: translateY(var(--menu-rise)) scale(0.98);
+  }
 }
 /* Its rows' hover and press fills are concentric with it: its radius less its padding. */
 .menu > button {

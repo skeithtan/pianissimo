@@ -141,8 +141,11 @@ describe('useFadeList', () => {
     const b = { id: 2, text: 'b' }
     view = mount(<List items={[a, b]} />)
     expect(texts(view.container)).toEqual(['a', 'b'])
+    const element = view.container.querySelector('li')
     view.rerender(<List items={[b]} />)
-    expect(texts(view.container)).toEqual(['b', 'a*'])
+    // In its place, and the same element: what leaves can move from where it is.
+    expect(texts(view.container)).toEqual(['a*', 'b'])
+    expect(view.container.querySelector('li')).toBe(element)
     advance(250)
     expect(texts(view.container)).toEqual(['b'])
   })
@@ -154,9 +157,9 @@ describe('useFadeList', () => {
     view.rerender(<List items={[items[1]!, items[2]!]} />)
     advance(100)
     view.rerender(<List items={[items[2]!]} />)
-    expect(texts(view.container)).toEqual(['n3', 'n1*', 'n2*'])
+    expect(texts(view.container)).toEqual(['n1*', 'n2*', 'n3'])
     advance(110)
-    expect(texts(view.container)).toEqual(['n3', 'n2*']) // n1 done, n2 still fading
+    expect(texts(view.container)).toEqual(['n2*', 'n3']) // n1 done, n2 still fading
     advance(100)
     expect(texts(view.container)).toEqual(['n3'])
   })

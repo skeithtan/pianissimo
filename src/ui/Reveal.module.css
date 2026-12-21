@@ -1,0 +1,21 @@
+.reveal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  min-width: 0;
+  transition:
+    grid-template-rows var(--dur-slow) var(--ease-standard),
+    opacity var(--dur-base) var(--ease-standard);
+}
+.reveal:is([data-phase='entering'], [data-phase='leaving']) {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.reveal > div {
+  min-height: 0;
+  min-width: 0;
+  overflow: clip;
+  /* Clips vertically, with room for a keyboard focus ring at the sides. */
+  margin-inline: -5px;
+  padding-inline: 5px;
+}

@@ -200,7 +200,8 @@ describe('the hands', () => {
 })
 
 describe('without a piano', () => {
-  const note = () => $(root(), '[role="note"]')
+  // Not one that is folding away.
+  const note = () => $(root(), ':not([inert]) > div > [role="note"]')
   const connect = () => byText(root(), 'Connect piano')
 
   it('Wait and Keep time stay chosen with their hands, and say why they cannot start', async () => {

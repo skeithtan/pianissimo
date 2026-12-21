@@ -21,6 +21,8 @@ export interface PopoverPlacementInput {
   readonly size: { readonly width: number; readonly height: number }
   readonly viewport: { readonly width: number; readonly height: number }
   readonly preferred: PopoverSide
+  /** Where the room above begins, below a fixed header (default: the viewport's top). */
+  readonly top?: number
   /** Distance kept from the viewport edges. */
   readonly margin?: number
   /** Distance between the anchor and the panel. */
@@ -48,6 +50,7 @@ export function placePopover({
   size,
   viewport,
   preferred,
+  top = 0,
   margin = POPOVER_MARGIN,
   gap = POPOVER_GAP,
   align = 'center',
@@ -58,7 +61,7 @@ export function placePopover({
   const viewportLeft = Math.max(margin, Math.min(wanted, maxLeft))
 
   const below = viewport.height - (anchor.top + anchor.height) - gap - margin
-  const above = anchor.top - gap - margin
+  const above = anchor.top - top - gap - margin
   const space = (side: PopoverSide) => (side === 'down' ? below : above)
   const other: PopoverSide = preferred === 'down' ? 'up' : 'down'
   const side = size.height <= space(preferred) || space(preferred) >= space(other) ? preferred : other

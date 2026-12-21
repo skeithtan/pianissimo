@@ -22,6 +22,14 @@
  * expanded layout.
  */
 
+/**
+ * How far the pill rises under a finger that has moved `distance` px up: with it at first, then ever
+ * less, never `reach`.
+ */
+export function pulledBy(distance: number, reach: number): number {
+  return distance <= 0 ? 0 : reach * (1 - Math.exp(-distance / reach))
+}
+
 export interface Box {
   readonly left: number
   readonly top: number

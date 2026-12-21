@@ -81,32 +81,62 @@ export interface FadeListEntry<T> {
   readonly leaving: boolean
 }
 
+/** `items`, with those of `previous` that are gone kept where they were, flagged `leaving`. */
+function withLeaving<T extends { readonly id: number | string }>(
+  previous: readonly FadeListEntry<T>[],
+  items: readonly T[],
+): readonly FadeListEntry<T>[] {
+  const live = new Set(items.map((i) => i.id))
+  const next: FadeListEntry<T>[] = items.map((item) => ({ item, leaving: false }))
+  previous.forEach(({ item }, i) => {
+    if (live.has(item.id)) return
+    const before = previous[i - 1]?.item.id
+    const at = before === undefined ? 0 : next.findIndex((e) => e.item.id === before) + 1
+    next.splice(at, 0, { item, leaving: true })
+  })
+  return next
+}
+
 /**
  * `useFadePresence` for a keyed list (toasts). Items that disappear from `items` stay in the
- * returned list, flagged `leaving`, for `ms`, so the caller can render them fading out.
+ * returned list, in their place and flagged `leaving`, for `ms`, so the caller can render them
+ * fading out. They are flagged in the very render that drops them: one frame without them would
+ * unmount them, and what came back would be a new element, already at the end of its exit.
  */
 export function useFadeList<T extends { readonly id: number | string }>(
   items: readonly T[],
   ms: number = HINT_FADE_MS,
 ): readonly FadeListEntry<T>[] {
   const duration = fadeDuration(ms)
-  const [leaving, setLeaving] = useState<readonly T[]>([])
-  const previous = useRef<readonly T[]>(items)
+  const [, refresh] = useState(0)
+  const shown = useRef<readonly FadeListEntry<T>[]>([])
+  const timers = useRef(new Map<T['id'], ReturnType<typeof setTimeout>>())
+  shown.current = withLeaving(shown.current, items)
 
   useEffect(() => {
-    const present = new Set(items.map((i) => i.id))
-    const gone = previous.current.filter((i) => !present.has(i.id))
-    previous.current = items
-    if (gone.length === 0) return
-    setLeaving((l) => [...l.filter((i) => !present.has(i.id)), ...gone])
-    const ids = new Set(gone.map((i) => i.id))
-    // Not canceled on re-run: each batch of departures owns its own removal timer.
-    setTimeout(() => setLeaving((l) => l.filter((i) => !ids.has(i.id))), duration)
+    const leaving = new Set(shown.current.filter((e) => e.leaving).map((e) => e.item.id))
+    for (const [id, timer] of timers.current) {
+      if (leaving.has(id)) continue
+      clearTimeout(timer)
+      timers.current.delete(id)
+    }
+    for (const id of leaving) {
+      if (timers.current.has(id)) continue
+      const remove = () => {
+        timers.current.delete(id)
+        shown.current = shown.current.filter((e) => !e.leaving || e.item.id !== id)
+        refresh((n) => n + 1)
+      }
+      timers.current.set(id, setTimeout(remove, duration))
+    }
   }, [items, duration])
+  useEffect(
+    () => () => {
+      for (const timer of timers.current.values()) clearTimeout(timer)
+      timers.current.clear()
+    },
+    [],
+  )
 
-  const live = new Set(items.map((i) => i.id))
-  return [
-    ...items.map((item) => ({ item, leaving: false })),
-    ...leaving.filter((i) => !live.has(i.id)).map((item) => ({ item, leaving: true })),
-  ]
+  return shown.current
 }

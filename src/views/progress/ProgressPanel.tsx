@@ -11,6 +11,7 @@ import type { Suggestion } from '../../core/history'
 import type { PianissimoStorage } from '../../core/storage'
 import { Button } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
+import { Reveal } from '../../ui/Reveal'
 import { HistoryPanel } from '../results/HistoryPanel'
 import { ScorecardPanel } from '../results/ScorecardPanel'
 import { loadResultsData, type ResultsData } from '../results/data'
@@ -196,7 +197,9 @@ function PassGroupRow({
           <Icon name={open ? 'up' : 'down'} size={18} />
         </span>
       </button>
-      {open ? <PassGroupDetail group={group} data={data} bars={bars} /> : null}
+      <Reveal show={open}>
+        <PassGroupDetail group={group} data={data} bars={bars} />
+      </Reveal>
     </li>
   )
 }

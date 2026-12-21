@@ -219,7 +219,8 @@ describe('Library list', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     expect(options.getAttribute('aria-expanded')).toBe('false')
-    expect(button(root, 'Delete…')).toBeUndefined()
+    // Nothing in it can be pressed while it fades.
+    expect(button(root, 'Delete…')?.closest('[inert]')).not.toBeNull()
   })
 
   describe('a tap outside an open Options menu', () => {
@@ -270,7 +271,7 @@ describe('Library list', () => {
       expect(expanded(root, 'Nocturne')).toBe('false')
       expect(expanded(root, 'Etude')).toBe('true')
       expect(byLabel(root, 'Manage Etude')).not.toBeNull()
-      expect(byLabel(root, 'Manage Nocturne')).toBeNull()
+      expect(byLabel(root, 'Manage Nocturne')?.closest('[inert]')).not.toBeNull()
       // The same row's Options button still closes its own menu.
       tap(byLabel(root, 'Options for Etude'))
       expect(expanded(root, 'Etude')).toBe('false')

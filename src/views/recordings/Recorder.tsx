@@ -64,6 +64,14 @@ export function Recorder({
   host.current = controlsHost
   const stopHadFocus = useRef(false)
   const connection = connectionStatus.value
+  const inSetup = phase === 'setup' || phase === 'enabling' || phase === 'ready'
+  /** The setup sheet is on the screen: it stays while it fades. */
+  const [sheetUp, setSheetUp] = useState(inSetup)
+  /** It was closed, not left for a take or the list. */
+  const [dismissed, setDismissed] = useState(false)
+  useLayoutEffect(() => {
+    if (inSetup) setSheetUp(true)
+  }, [inSetup])
   const reported: TakePhase = phase === 'enabling' || phase === 'ready' ? 'setup' : listOpen ? 'list' : phase
   useLayoutEffect(() => onPhase(reported), [reported])
   const savedGone = saved !== null && discarded.value.has(saved.info.id)
@@ -271,30 +279,6 @@ export function Recorder({
       }}
     />
   )
-  if (phase === 'list') return list
-  if (phase === 'opening' || phase === 'recording' || phase === 'saving' || phase === 'saved')
-    return (
-      <>
-        {/* On the page before the pill is, so that the change is announced. */}
-        <span class={styles.announcer} role="status">
-          {saved ? savedTakeText(saved.info) : ''}
-        </span>
-        {saved ? (
-          <SavedTakePill
-            take={saved}
-            host={controlsHost}
-            listOpen={listOpen}
-            covered={covered}
-            takeFocus={stopHadFocus.current}
-            onRecordings={() => setListOpen(true)}
-            onClose={onClose}
-          />
-        ) : (
-          controlsHost && createPortal(transport(), controlsHost)
-        )}
-        {listOpen ? list : null}
-      </>
-    )
   /** The take's place while its input opens, then its timer, Stop and Discard. */
   function transport() {
     if (phase === 'opening')
@@ -360,83 +344,127 @@ export function Recorder({
       </span>
     )
   }
-  return (
-    <Sheet open title={msg('Record performance')} onClose={onClose}>
-      <div class={styles.setup}>
-        <div class={styles.piece}>
-          <strong>{target.title}</strong>
-          <p>
-            {describePassage(target.model, target.range, target.hands)} · {handName(target.hands)}
-          </p>
-        </div>
-        {connection.state !== 'connected' && (
-          <div>
-            <p role="status">{msg('Connect and select a MIDI piano to record a performance.')}</p>
+  // The setup sheet fades out over what follows it: the take, the list, or nothing.
+  const setup =
+    inSetup || sheetUp ? (
+      <Sheet
+        open={inSetup && !dismissed}
+        title={msg('Record performance')}
+        onClose={() => {
+          // Its input goes at once, not with the sheet.
+          release()
+          setInput(null)
+          setDismissed(true)
+        }}
+        onClosed={() => (dismissed ? onClose() : setSheetUp(false))}
+      >
+        <div class={styles.setup}>
+          <div class={styles.piece}>
+            <strong>{target.title}</strong>
+            <p>
+              {describePassage(target.model, target.range, target.hands)} · {handName(target.hands)}
+            </p>
+          </div>
+          {connection.state !== 'connected' && (
+            <div>
+              <p role="status">{msg('Connect and select a MIDI piano to record a performance.')}</p>
+              <Button
+                onClick={() => {
+                  onClose()
+                  openConnection()
+                }}
+              >
+                {msg('Connect piano')}
+              </Button>
+            </div>
+          )}
+          <div class={styles.source}>
+            <p>
+              {msg('Select the piano’s USB audio input to record its own sound. Check the level by playing a note.')}
+            </p>
+            {phase === 'ready' && input && (
+              <>
+                <label>
+                  {msg('Audio input')}
+                  <select
+                    aria-label={msg('Audio input')}
+                    value={input.deviceId}
+                    onChange={(e) => void open(e.currentTarget.value)}
+                  >
+                    {!input.devices.some((d) => d.deviceId === input.deviceId) && (
+                      <option value={input.deviceId}>{input.label}</option>
+                    )}
+                    {input.devices.map((d, i) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label || msg('Input {0}', i + 1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <meter ref={meter} min={0} max={1} value={0} aria-label={msg('Audio level')} />
+              </>
+            )}
+            <p>{msg('This choice is kept for next time.')}</p>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <div class={styles.actions}>
+            {phase === 'ready' ? (
+              <Button variant="primary" disabled={connection.state !== 'connected'} onClick={start}>
+                <span class={styles.startContent}>
+                  <span class={pill.dot} aria-hidden="true" />
+                  {msg('Start recording')}
+                </span>
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={phase === 'enabling' || connection.state !== 'connected'}
+                onClick={() => void open('', true)}
+              >
+                {phase === 'enabling' ? msg('Opening audio input…') : msg('Enable audio input')}
+              </Button>
+            )}
             <Button
+              variant="ghost"
               onClick={() => {
-                onClose()
-                openConnection()
+                release()
+                setPhase('list')
               }}
             >
-              {msg('Connect piano')}
+              {msg('Recordings')}
             </Button>
           </div>
+        </div>
+      </Sheet>
+    ) : null
+  if (phase === 'opening' || phase === 'recording' || phase === 'saving' || phase === 'saved')
+    return (
+      <>
+        {setup}
+        {/* On the page before the pill is, so that the change is announced. */}
+        <span class={styles.announcer} role="status">
+          {saved ? savedTakeText(saved.info) : ''}
+        </span>
+        {saved ? (
+          <SavedTakePill
+            take={saved}
+            host={controlsHost}
+            listOpen={listOpen}
+            covered={covered}
+            takeFocus={stopHadFocus.current}
+            onRecordings={() => setListOpen(true)}
+            onClose={onClose}
+          />
+        ) : (
+          controlsHost && createPortal(transport(), controlsHost)
         )}
-        <div class={styles.source}>
-          <p>{msg('Select the piano’s USB audio input to record its own sound. Check the level by playing a note.')}</p>
-          {phase === 'ready' && input && (
-            <>
-              <label>
-                {msg('Audio input')}
-                <select
-                  aria-label={msg('Audio input')}
-                  value={input.deviceId}
-                  onChange={(e) => void open(e.currentTarget.value)}
-                >
-                  {!input.devices.some((d) => d.deviceId === input.deviceId) && (
-                    <option value={input.deviceId}>{input.label}</option>
-                  )}
-                  {input.devices.map((d, i) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || msg('Input {0}', i + 1)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <meter ref={meter} min={0} max={1} value={0} aria-label={msg('Audio level')} />
-            </>
-          )}
-          <p>{msg('This choice is kept for next time.')}</p>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        <div class={styles.actions}>
-          {phase === 'ready' ? (
-            <Button variant="primary" disabled={connection.state !== 'connected'} onClick={start}>
-              <span class={styles.startContent}>
-                <span class={pill.dot} aria-hidden="true" />
-                {msg('Start recording')}
-              </span>
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              disabled={phase === 'enabling' || connection.state !== 'connected'}
-              onClick={() => void open('', true)}
-            >
-              {phase === 'enabling' ? msg('Opening audio input…') : msg('Enable audio input')}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              release()
-              setPhase('list')
-            }}
-          >
-            {msg('Recordings')}
-          </Button>
-        </div>
-      </div>
-    </Sheet>
+        {listOpen ? list : null}
+      </>
+    )
+  return (
+    <>
+      {setup}
+      {phase === 'list' ? list : null}
+    </>
   )
 }

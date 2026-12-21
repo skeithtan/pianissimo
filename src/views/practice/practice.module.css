@@ -480,11 +480,12 @@
 
 /* The attempt result: a badge in the outcome's tone (a check
    for a clean pass, the count of wrong notes otherwise), the headline with the Repeat goal as
-   dots, one muted status line and an optional note line, then Hide. Below it the top of the card
-   shows, cut off at the pill's bottom edge, and a chevron just above the pill says it opens. No shadow
-   (A11): a 1 px border tinted by the tone. It fades and rises in from below, fades and sinks out
-   (`data-phase` from `useFadePresence`, RESULT_FADE_MS in Banners.tsx); reduced motion keeps only
-   a short fade.
+   dots, one muted status line and an optional note line, then Hide. It is a complete pill: under
+   the summary the card's first things show, and they alone fade out toward its bottom edge, so there
+   is more of them. A chevron just above it says it opens. No shadow (A11): a 1 px border tinted by
+   the tone.
+   It fades and rises in from below, fades and sinks out (`data-phase` from `useFadePresence`,
+   RESULT_FADE_MS in Banners.tsx); reduced motion keeps only a short fade.
 
    A tap or upward swipe expands it in place: the details open above the pill as one card with it,
    positioned over the score (absolute, so the dock keeps the pill's height and the strip's
@@ -499,6 +500,8 @@
   /* The chevron's room above the pill, the air around its badge (the peek under it included). */
   --result-lift: 24px;
   --result-air: var(--space-3);
+  /* How much of the peek, above the pill's bottom edge, fades out. */
+  --result-fade: 30px;
   /* Concentric with the badge in the pill's corner (and Hide in the other): its radius (half of
      44 px) plus the air and the border between them. The expanded card keeps it, so the opening
      motion (resultMotion.ts CARD_RADIUS) never changes the corners. */
@@ -513,7 +516,8 @@
   transform: none;
   transition:
     opacity 220ms var(--ease-standard),
-    transform 220ms var(--ease-out);
+    transform 220ms var(--ease-out),
+    translate 320ms var(--ease-out);
 }
 .resultCard[data-expanded] {
   width: var(--result-panel-width);
@@ -613,40 +617,104 @@
   gap: var(--space-3);
   min-width: 0;
 }
-/* The pill: the summary, then the peek down to its bottom edge, without padding. Its sides are the
-   expanded row's too, so opening moves the badge by the card's growth only. */
+/* The pill: the summary, then the room for the peek. Its paper and outline are drawn behind it
+   (`.resultWindow`). Its sides are the expanded row's too, so opening moves the badge by the card's
+   growth only. */
 .resultCard[data-preview]:not([data-expanded]) .result {
-  padding: var(--result-air) var(--space-2) 0;
+  isolation: isolate;
+  padding: var(--result-air) var(--space-2) calc(var(--result-air) + var(--result-peek));
+  border-color: transparent;
+  background: none;
 }
 .resultCard[data-preview] .resultSummary {
   padding: 0 calc(var(--result-air) - var(--space-2));
 }
-/* The top of the card, cut off partway: a short fade leaves what is cut recognizable. The content is
-   clipped at a fixed height and never widens the pill, so nothing drawn later changes its size. */
-.resultPeek {
-  --result-peek-fade: linear-gradient(#000 calc(100% - 8px), rgb(0 0 0 / 35%));
+/* The pill's shape. Its bottom edge and corners hold still, and its top (`.resultSheet`) rises as far
+   as it is pulled (--result-reach): it is closed all round at every height, and no size animates. */
+.resultWindow {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1px - var(--result-reach)) -1px -1px;
+  overflow: hidden;
+  border-radius: 0 0 var(--result-radius) var(--result-radius);
+  pointer-events: none;
+}
+.resultWindow::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
   box-sizing: border-box;
-  contain: inline-size;
-  height: var(--result-peek);
-  margin: var(--result-air) calc(-1 * var(--space-2)) 0;
+  height: var(--result-radius);
+  border: 1px solid var(--result-border);
+  border-top: 0;
+  border-radius: 0 0 var(--result-radius) var(--result-radius);
+}
+.resultSheet {
+  position: absolute;
+  inset: var(--result-reach) 0 calc(-1 * var(--result-reach));
+  box-sizing: border-box;
+  border: 1px solid var(--result-border);
+  border-bottom: 0;
+  border-radius: var(--result-radius) var(--result-radius) 0 0;
+  background: var(--bg-elevated);
+}
+/* Only what the pill shows of the card fades, never the pill. */
+.resultFade {
+  position: absolute;
+  inset: 0 1px;
+  --result-dissolve: linear-gradient(#000 calc(100% - var(--result-fade)), transparent calc(100% - 4px));
+  -webkit-mask-image: var(--result-dissolve);
+  mask-image: var(--result-dissolve);
+}
+/* The top of the card, from under the summary down past the pill's bottom edge, by as much as can be
+   pulled into sight. It never widens the pill, so nothing drawn later changes its size. */
+.resultPeek {
+  position: absolute;
+  inset: calc(100% - var(--result-peek)) 0 auto;
+  box-sizing: border-box;
+  height: calc(var(--result-peek) + var(--result-reach));
   padding: 0 var(--space-3);
   overflow: hidden;
-  border-radius: 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px);
   color: var(--fg);
   font-size: var(--text-s);
-  -webkit-mask-image: var(--result-peek-fade);
-  mask-image: var(--result-peek-fade);
 }
-/* While the card grows from the pill (its motion shows it), where it was: under the summary. */
-.resultPeek[data-ghost] {
-  position: absolute;
-  bottom: -1px;
-  left: 50%;
+/* It follows a finger that pulls it up (`--result-pull`, set as it moves), and settles by itself. */
+.resultCard[data-preview]:not([data-expanded])
+  :is(.resultSheet, .resultPeek, .resultBadge, .resultText, .resultActions > button:not(.resultSurface), .resultLift) {
+  transform: translateY(var(--result-pull, 0px));
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    transform 320ms var(--ease-out);
+}
+/* Pulled down, all of it goes along, and leaves from there. */
+.resultCard[data-dropped] {
+  translate: 0 var(--result-drop, 0px);
+}
+.resultCard[data-pulling],
+.resultCard[data-pulling][data-preview]:not([data-expanded])
+  :is(.resultSheet, .resultPeek, .resultBadge, .resultText, .resultActions > button:not(.resultSurface), .resultLift) {
+  transition: none;
+}
+/* While the card grows from the pill (its motion shows it), what it peeked at stays where it was, as
+   high as it was pulled; the card's own outline takes over the pill's. */
+.resultWindow[data-ghost] {
+  z-index: auto;
+  inset: auto auto -1px 50%;
   width: calc(var(--result-pill-width) - 2px);
-  margin: 0;
+  height: calc(var(--result-peek) + var(--result-pulled, 0px));
   translate: -50% 0;
   opacity: 0;
-  pointer-events: none;
+}
+.resultWindow[data-ghost]::after,
+.resultWindow[data-ghost] > .resultSheet {
+  display: none;
+}
+.resultWindow[data-ghost] > .resultFade {
+  inset: 0;
+}
+.resultWindow[data-ghost] .resultPeek {
+  inset: 0 0 auto;
 }
 .resultCard[data-opening] .resultSummary {
   position: relative;
@@ -682,7 +750,8 @@
 }
 .peekMistake {
   box-sizing: border-box;
-  min-height: 160px;
+  /* Past the pill's bottom edge, however far it is pulled. */
+  min-height: 200px;
   padding: 3px var(--space-3) 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
@@ -697,85 +766,6 @@
 @keyframes result-peek-in {
   from {
     opacity: 0;
-  }
-}
-/* A new Repeat result first shows a taller preview, then settles (U110). The pill's box keeps its
-   settled size throughout, so the dock (and the review frame it sets) never changes: the extra
-   height is drawn above the box. A cap (`::before`, the pill's top edge) slides down from the
-   taller top onto the box's own; the summary slides down with it; the peek, taller by as much (given
-   back by a negative margin), slides down while it is clipped at the box's bottom, where a gradient
-   stands in for its fade until the intro ends. */
-.result {
-  --result-intro-shift: 33px;
-}
-.resultCard[data-intro] .result {
-  isolation: isolate;
-}
-.resultCard[data-intro] .result::before,
-.resultCard[data-intro] .result::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-}
-.resultCard[data-intro] .result::before {
-  z-index: -1;
-  top: calc(-1px - var(--result-intro-shift));
-  left: -1px;
-  right: -1px;
-  box-sizing: border-box;
-  height: calc(var(--result-intro-shift) + var(--result-radius) + 1px);
-  border: 1px solid var(--result-border);
-  border-bottom: 0;
-  border-radius: var(--result-radius) var(--result-radius) 0 0;
-  background: inherit;
-  animation: result-intro-cap var(--result-preview-duration) var(--ease-out) both;
-}
-.resultCard[data-intro] .result::after {
-  z-index: 1;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 8px;
-  border-radius: 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px);
-  background: linear-gradient(transparent, color-mix(in srgb, var(--bg-elevated) 65%, transparent));
-}
-.resultCard[data-intro] .resultPeek {
-  height: calc(var(--result-peek) + var(--result-intro-shift));
-  margin-bottom: calc(-1 * var(--result-intro-shift));
-  -webkit-mask-image: none;
-  mask-image: none;
-  animation: result-intro-preview var(--result-preview-duration) var(--ease-out) both;
-}
-.resultCard[data-intro] :is(.resultBadge, .resultText, .resultActions > button:not(.resultSurface), .resultLift) {
-  animation: result-intro-lift var(--result-preview-duration) var(--ease-out) both;
-}
-@keyframes result-intro-cap {
-  0%,
-  48% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(var(--result-intro-shift));
-  }
-}
-@keyframes result-intro-lift {
-  0%,
-  48% {
-    transform: translateY(calc(-1 * var(--result-intro-shift)));
-  }
-  100% {
-    transform: translateY(0);
-  }
-}
-@keyframes result-intro-preview {
-  0%,
-  48% {
-    transform: translateY(calc(-1 * var(--result-intro-shift)));
-    clip-path: inset(0 0 0 0 round 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px));
-  }
-  100% {
-    transform: translateY(0);
-    clip-path: inset(0 0 var(--result-intro-shift) 0 round 0 0 calc(var(--result-radius) - 1px) calc(var(--result-radius) - 1px));
   }
 }
 .resultCard[data-expanded] .result {
@@ -1032,6 +1022,16 @@
 }
 .result:has(.resultSurface:active) {
   background-color: color-mix(in srgb, var(--fg) 9%, var(--bg-elevated));
+}
+.result:has(.resultSurface:hover) .resultSheet {
+  background-color: color-mix(in srgb, var(--fg) 4%, var(--bg-elevated));
+}
+.result:has(.resultSurface:active) .resultSheet {
+  background-color: color-mix(in srgb, var(--fg) 9%, var(--bg-elevated));
+}
+/* Pulled, it is paper again: the press became a drag. */
+.resultCard[data-pulling] .result:has(.resultSurface) .resultSheet {
+  background-color: var(--bg-elevated);
 }
 .resultSurface:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -1493,11 +1493,11 @@
     opacity var(--dur-base) var(--ease-standard);
 }
 .screen[data-recede='true'] .repeatSlot,
-.repeatSlot[data-leaving] {
+.repeatSlot:is([data-phase='entering'], [data-phase='leaving']) {
   grid-template-rows: 0fr;
 }
 .screen[data-recede='true'] .repeatSlotClip > *,
-.repeatSlot[data-leaving] .repeatSlotClip > * {
+.repeatSlot:is([data-phase='entering'], [data-phase='leaving']) .repeatSlotClip > * {
   transform: translateY(-100%);
   opacity: 0;
 }
@@ -1569,10 +1569,12 @@
   gap: var(--space-1) var(--space-2);
   transition: opacity var(--dur-base) var(--ease-standard);
 }
-/* One row in both orientations (U88): while playing the tools dim where they are. */
+/* One row in both orientations (U88): while playing the tools dim where they are, as slowly as the
+   other chrome. */
 .screen[data-recede='true'] .footerSide {
   opacity: var(--practice-recede);
   pointer-events: none;
+  transition-duration: calc(var(--dur-slow) * 2);
 }
 .footerEnd {
   grid-column: 3;
@@ -1586,6 +1588,10 @@
   align-items: center;
   gap: var(--space-1);
 }
+/* Its line opens and folds with the column's gap, so the score above glides. */
+.startReasonSlot {
+  margin-top: calc(-1 * var(--space-1));
+}
 .startReason {
   display: flex;
   flex-wrap: wrap;
@@ -1593,6 +1599,7 @@
   justify-content: center;
   column-gap: var(--space-2);
   margin: 0;
+  padding-top: var(--space-1);
   /* The center column is as wide as its content. Each side column needs about 170 px for Speed
      (plus the gap and the padding: 404 px for both), or the hands would sit off center. */
   max-width: min(420px, calc(100vw - 404px));
@@ -1669,6 +1676,9 @@
 .menuSlot {
   display: contents;
 }
+.menuSlot > * {
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
 /* In focus mode Memorize's Peek stays at full strength and takes a tap (U13's exception, like a
    take's controls): only the Menu beside it recedes. */
 .screen[data-recede='true'] .footerEnd[data-peek] {
@@ -1678,7 +1688,7 @@
 .screen[data-recede='true'] .footerEnd[data-peek] > .menuSlot > * {
   opacity: var(--practice-recede);
   pointer-events: none;
-  transition: opacity calc(var(--dur-slow) * 2) var(--ease-standard);
+  transition-duration: calc(var(--dur-slow) * 2);
 }
 /* Memorize's Peek beside the Menu: a footer tool with its word, ringed like Speed. */
 .peek {
@@ -1686,7 +1696,18 @@
   padding-inline: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: var(--text-sm);
+  font-size: var(--text-s);
+}
+/* Memorize brings it in beside the Menu, and takes it out the same way. */
+:is(.peek, .peekFloat) {
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-base) var(--ease-standard),
+    translate var(--dur-base) var(--ease-out);
+}
+:is(.peek, .peekFloat):is([data-phase='entering'], [data-phase='leaving']) {
+  opacity: 0;
+  translate: 12px 0;
 }
 /* A phone has no footer: the Peek floats over the bottom of the score, at the end side (the
    Return button's place while browsing, when it gives way), above a result pill when one shows. */
@@ -1994,6 +2015,13 @@
   font-size: var(--text-xs);
   text-align: center;
   z-index: 4;
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    translate var(--dur-base) var(--ease-out);
+}
+.stageNote:is([data-phase='entering'], [data-phase='leaving']) {
+  opacity: 0;
+  translate: 0 8px;
 }
 /* The home indicator's strip, on the keyboard guide's surface. */
 .safeBottom {
@@ -2034,17 +2062,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .resultCard[data-intro] .result::before,
-  .resultCard[data-intro] .resultPeek,
-  .peekMistake > *,
-  .resultCard[data-intro]
-    :is(.resultBadge, .resultText, .resultActions > button:not(.resultSurface), .resultLift) {
+  .peekMistake > * {
     animation: none;
   }
   .screen[data-recede='true'] .headerClip > *,
   .screen[data-recede='true'] .footerTools,
   .screen[data-recede='true'] .repeatSlotClip > *,
-  .repeatSlot[data-leaving] .repeatSlotClip > * {
+  .repeatSlot:is([data-phase='entering'], [data-phase='leaving']) .repeatSlotClip > * {
     transform: none;
   }
   .goalPopover {

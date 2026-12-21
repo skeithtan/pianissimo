@@ -6,6 +6,7 @@ import {
   joinMotion,
   MOTION_PROPERTIES,
   panelOpening,
+  pulledBy,
   screenOpening,
   startMotion,
   steerMotion,
@@ -59,6 +60,13 @@ describe('the result opening (P4)', () => {
     const phone = screenOpening(el('screen'), PILL, { left: 0, top: 0, right: 390, bottom: 844 }, 22, [], 8, peek)
     for (const steps of [tablet, phone])
       expect(named(steps, 'peek').keyframes).toEqual([{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }])
+  })
+
+  it('lets the pill follow a finger up, ever less, never past its reach', () => {
+    expect([pulledBy(-20, 72), pulledBy(0, 72)]).toEqual([0, 0])
+    expect(pulledBy(6, 72)).toBeGreaterThan(5.5)
+    expect(pulledBy(80, 72) - pulledBy(60, 72)).toBeLessThan(pulledBy(30, 72) - pulledBy(10, 72))
+    expect(pulledBy(1000, 72)).toBeLessThanOrEqual(72)
   })
 
   it("starts the tablet card at the pill's rectangle and ends at its own", () => {

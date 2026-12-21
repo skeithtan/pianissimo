@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import { useFadeList } from '../ui/fade'
 import { Icon, type IconName } from '../ui/icons'
 import notice from '../ui/notice.module.css'
-import { fadeDuration } from '../ui/motion'
+import { fadeDuration, prefersReducedMotion } from '../ui/motion'
 import { sheetOverlay, topSheet } from '../ui/sheetOverlay'
 import { dismissNotice, notices, type AppNotice, type NoticeKind } from './state'
 import styles from './NoticeArea.module.css'
@@ -38,6 +38,8 @@ function Toasts() {
   const brief = entries.filter((e) => e.item.brief)
   const rest = entries.filter((e) => !e.item.brief)
   const briefArea = useRef<HTMLDivElement>(null)
+  const area = useRef<HTMLDivElement>(null)
+  useGlide(area)
   // The brief capsule opens on the connection status it is about (the header's chip), covering it,
   // so it never hides the mode tabs. Where the header shows no chip (the upright phone's), it drops
   // in just under the header, centered, clear of the header's play controls.
@@ -77,13 +79,55 @@ function Toasts() {
           </div>
         ))}
       </div>
-      <div class={styles.area} aria-live="polite" data-testid="notice-area">
+      <div ref={area} class={styles.area} aria-live="polite" data-testid="notice-area">
         {rest.map(({ item, leaving }) => (
           <Toast key={item.id} item={item} leaving={leaving} duration={duration} />
         ))}
       </div>
     </>
   )
+}
+
+const GLIDE_MS = 250
+/** The one that leaves gets clear first: it starts slowly. */
+const GLIDE_AFTER_MS = 110
+
+/**
+ * A toast that leaves gives up its place at once (it slides out from where it was, over the others), and
+ * the toasts that move for it, or for a new one, glide there. Places are read from the layout, which the
+ * toasts' own slides do not change.
+ */
+function useGlide(area: { current: HTMLElement | null }): void {
+  const places = useRef(new Map<Element, number>())
+  useLayoutEffect(() => {
+    const box = area.current
+    if (!box) return
+    const toasts = [...box.children].filter((el): el is HTMLElement => el instanceof HTMLElement)
+    for (const el of toasts) if ('leaving' in el.dataset) el.style.position = 'absolute'
+    const next = new Map<Element, number>()
+    const wait = toasts.some((el) => 'leaving' in el.dataset) ? GLIDE_AFTER_MS : 0
+    for (const el of toasts) {
+      const before = places.current.get(el)
+      if ('leaving' in el.dataset) {
+        const at = before ?? box.offsetTop + el.offsetTop
+        el.style.top = `${at - box.offsetTop}px`
+        next.set(el, at)
+        continue
+      }
+      el.style.position = ''
+      el.style.top = ''
+      const now = box.offsetTop + el.offsetTop
+      next.set(el, now)
+      if (before === undefined || before === now || prefersReducedMotion() || typeof el.animate !== 'function') continue
+      el.animate([{ translate: `0 ${before - now}px` }, { translate: '0 0' }], {
+        duration: GLIDE_MS,
+        delay: wait,
+        fill: 'backwards',
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      })
+    }
+    places.current = next
+  })
 }
 
 /** How far a toast is swiped before it goes. */

@@ -4,14 +4,17 @@ import { msg, messageLanguage } from '../../i18n/messages'
  * control. Saved practice context can be featured for continuing, with the piece's first suggestion
  * beside it; every piece keeps the same management actions.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { openPractice, openSettings } from '../../app/navigation'
 import { pushNotice } from '../../app/state'
 import type { Suggestion } from '../../core/history/selection'
 import type { PieceRecord } from '../../core/storage/records'
 import type { ScoreModel } from '../../core/model/score'
 import { Button, Notice, Sheet } from '../../ui/controls'
+import { useFadePresence } from '../../ui/fade'
+import { prefersReducedMotion } from '../../ui/motion'
 import { notePaths, openingNotes, type Opening } from '../../ui/noteDrawing'
+import { placePopover, type PopoverSide } from '../../ui/popoverPlacement'
 import { ProgressSheet } from '../progress/ProgressSheet'
 import { RecordingsSheet } from '../recordings/RecordingsSheet'
 import { PieceSuggestionsModel, practiceRequestFor } from '../shared/suggestions/pieceSuggestions'
@@ -132,6 +135,25 @@ export function PieceCard({
   const [confirm, setConfirm] = useState<PieceSheet | null>(null)
   const [optionsOpen, setOptionsOpen] = useState(false)
   const options = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const optionsMenu = useFadePresence(optionsOpen, 160)
+  // Up when it has no room below and all of it fits above, under the header. Where it fits on neither
+  // side it opens down, and the page scrolls to it.
+  const [side, setSide] = useState<PopoverSide>('down')
+  useLayoutEffect(() => {
+    const el = menu.current
+    if (!optionsMenu.mounted || !el || !options.current) return
+    const fit = placePopover({
+      anchor: options.current.getBoundingClientRect(),
+      size: { width: el.offsetWidth, height: el.offsetHeight },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      preferred: 'down',
+      top: el.closest('main')?.getBoundingClientRect().top ?? 0,
+    })
+    setSide(fit.maxHeight === null ? fit.side : 'down')
+    if (fit.maxHeight !== null)
+      el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }, [optionsMenu.mounted])
   const [score, setScore] = useState<ScoreModel | null>(null)
   // Only the Continue card shows a suggestion (a search keeps it read): the other rows read none.
   const suggestions = useMemo(
@@ -244,7 +266,7 @@ export function PieceCard({
             {card && next ? <WorkOn suggestion={next} onPractice={() => void practiceSuggestion(next)} /> : null}
             <div
               class={cardStyles.options}
-              data-open={optionsOpen ? '' : undefined}
+              data-open={optionsMenu.mounted ? '' : undefined}
               ref={options}
               onFocusOut={(event) => {
                 if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
@@ -261,8 +283,17 @@ export function PieceCard({
                 aria-controls={menuId}
                 onClick={() => setOptionsOpen((open) => !open)}
               />
-              {optionsOpen ? (
-                <div class={cardStyles.menu} id={menuId} role="group" aria-label={msg('Manage {0}', piece.title)}>
+              {optionsMenu.mounted ? (
+                <div
+                  ref={menu}
+                  class={cardStyles.menu}
+                  id={menuId}
+                  role="group"
+                  aria-label={msg('Manage {0}', piece.title)}
+                  data-side={side}
+                  inert={!optionsOpen || undefined}
+                  style={optionsMenu.style}
+                >
                   <Button variant="ghost" icon="pencil" onClick={() => show('rename')}>
                     {msg('Rename…')}
                   </Button>

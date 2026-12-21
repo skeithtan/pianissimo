@@ -60,6 +60,9 @@ describe('placePopover', () => {
   it('flips up when there is no room below, and down when there is no room above', () => {
     expect(edges({ left: 100, top: 600, width: 200, height: 48 }, 'down').side).toBe('up')
     expect(edges({ left: 100, top: 40, width: 200, height: 48 }, 'up').side).toBe('down')
+    // Room above begins under a header.
+    const low = { anchor: { left: 0, top: 450, width: 48, height: 48 }, size, viewport, preferred: 'down' } as const
+    expect([placePopover(low), placePopover({ ...low, top: 72 })].map((p) => p.maxHeight)).toEqual([null, 358])
   })
 
   it('keeps the preferred side when it is the taller one, capping the height so the panel scrolls', () => {

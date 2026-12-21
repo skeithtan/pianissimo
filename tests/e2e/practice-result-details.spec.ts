@@ -52,8 +52,6 @@ async function expectStripAt(page: Page, before: string): Promise<void> {
 
 /** Waits until the score's view (strip transform or page scroll) has not changed for 200 ms (the review zoom has landed). */
 async function settled(page: Page): Promise<void> {
-  const card = page.getByTestId('attempt-result')
-  if ((await card.count()) > 0) await expect(card).not.toHaveAttribute('data-intro', 'true')
   await page.waitForTimeout(800)
   let last = await viewSignature(page)
   for (let i = 0; i < 30; i++) {
@@ -177,7 +175,7 @@ function animatedProperties(page: Page, ms: number): Promise<string[]> {
  * From the moment the result appears: every frame for `ms`, the time since then, the dock's height,
  * the score view's transform (or the stage's height upright) and where the pill's badge is drawn.
  */
-function introFrames(page: Page, ms: number) {
+function pillFrames(page: Page, ms: number) {
   return page.evaluate(
     (ms) =>
       new Promise<{ t: number; dock: number; view: string; badge: number }[]>((resolve) => {
@@ -317,36 +315,32 @@ test.describe('the result details open in place (U99)', () => {
   }) => {
     await page.setViewportSize({ width: 1194, height: 834 })
     await openLoop(page)
-    const intro = introFrames(page, 1100)
+    const arriving = pillFrames(page, 2400)
     await pass(page)
     const card = page.getByTestId('attempt-result')
     await expect(card).toContainText('Clean pass')
     const preview = card.getByTestId('result-details-preview')
-    await expect(card).toHaveAttribute('data-intro', 'true')
-    await expect(card).not.toHaveAttribute('data-intro', 'true')
-    // The taller preview is drawn above the pill: the dock keeps one height from the first frame, so
-    // the review frame never re-fits. Once the zoom out has landed (650 ms), the score holds still
-    // through the end of the intro (960 ms).
-    const frames = await intro
+    // The pill comes in and holds still: it never moves by itself. The dock keeps one height from the
+    // first frame, so the review frame never re-fits, and once the zoom out has landed (650 ms) the score
+    // holds still too.
+    const frames = await arriving
     const docks = frames.map((f) => f.dock)
     expect(Math.max(...docks) - Math.min(...docks)).toBeLessThan(0.5)
-    const held = frames
-      .filter((f) => f.t >= 760 && f.t <= 960)
-      .map((f) => (f.view.match(/-?[\d.]+/g) ?? []).map(Number))
+    const held = frames.filter((f) => f.t >= 760).map((f) => (f.view.match(/-?[\d.]+/g) ?? []).map(Number))
     expect(held.length).toBeGreaterThan(3)
     // (The strip's own sub-pixel rounding aside.)
     for (const numbers of held) numbers.forEach((n, i) => expect(Math.abs(n - held[0]![i]!)).toBeLessThan(0.05))
-    const early = frames.find((f) => f.t > 50 && f.t < 400)!
-    expect(frames.at(-1)!.badge - early.badge).toBeGreaterThan(20)
+    const badges = frames.filter((f) => f.t >= 760).map((f) => f.badge)
+    expect(Math.max(...badges) - Math.min(...badges)).toBeLessThan(0.5)
     await settled(page)
     const url = page.url()
     const before = await stripTransform(page)
     const dock = (await page.getByTestId('result-dock').boundingBox())!
 
     const peek = await preview.evaluate((el) => ({
-      height: el.clientHeight,
+      height: el.parentElement!.getBoundingClientRect().bottom - el.getBoundingClientRect().top,
       contentHeight: el.scrollHeight,
-      mask: getComputedStyle(el).maskImage,
+      mask: getComputedStyle(el.parentElement!).maskImage,
     }))
     expect(peek.contentHeight).toBeGreaterThan(peek.height)
     expect(peek.mask).toContain('linear-gradient')
@@ -418,7 +412,6 @@ test.describe('the result details open in place (U99)', () => {
     await expect(details(page)).toHaveCount(0)
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(preview).toBeVisible()
-    await expect(card).not.toHaveAttribute('data-intro', 'true')
     await expectStripAt(page, before)
 
     // Escape folds it too; nothing navigates.
@@ -437,7 +430,6 @@ test.describe('the result details open in place (U99)', () => {
       await pass(page, { 1: [61] })
       const card = page.getByTestId('attempt-result')
       await expect(card).toContainText('1 wrong note')
-      await expect(card).not.toHaveAttribute('data-intro', 'true')
       await page.setViewportSize(size)
       await settled(page)
       const pill = (await card.boundingBox())!
@@ -850,27 +842,6 @@ test.describe('result opening screenshots', () => {
       await pass(page, { 1: [61] })
       const card = page.getByTestId('attempt-result')
       await expect(card).toContainText('1 wrong note')
-      if (size === TABLET_SIZES[0]) {
-        // The intro: the taller preview, then settling (its own timer ends it at 960 ms).
-        await expect(card).toHaveAttribute('data-intro', 'true')
-        for (const [label, time] of [
-          ['intro-tall', 300],
-          ['intro-settling', 720],
-        ] as const) {
-          await card.evaluate((el, time) => {
-            for (const a of el.getAnimations({ subtree: true })) {
-              a.pause()
-              a.currentTime = time
-            }
-          }, time)
-          const box = (await card.boundingBox())!
-          await page.screenshot({
-            path: join(OPEN_SHOTS!, `${browserName}-${LABEL}-${label}.png`),
-            clip: { x: box.x - 20, y: box.y - 80, width: box.width + 40, height: box.height + 100 },
-          })
-        }
-      }
-      await expect(card).not.toHaveAttribute('data-intro', 'true')
       await page.setViewportSize(size)
       await page.waitForTimeout(2500)
       await settled(page)

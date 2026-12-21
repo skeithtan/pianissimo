@@ -187,3 +187,16 @@ it('Clear all takes the takes of this piece, and an incomplete take is never the
   expect(shown()).toEqual([])
   expect(document.body.textContent).toContain('No recordings yet.')
 })
+
+it('the sheet fades out with its contents before its owner drops it', async () => {
+  const storage = { listRecordings: async () => [] } as unknown as PianissimoStorage
+  const onClose = vi.fn()
+  view = mount(<RecordingHistory storage={() => Promise.resolve(storage)} onClose={onClose} />)
+  await settle()
+  const words = $(document.body, 'dialog')!.textContent
+  click(byLabel(document.body, 'Close'))
+  expect($(document.body, 'dialog')?.hasAttribute('data-leaving')).toBe(true)
+  expect($(document.body, 'dialog')?.textContent).toBe(words)
+  expect(onClose).not.toHaveBeenCalled()
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+})

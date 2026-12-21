@@ -169,7 +169,10 @@ function peekOf(page: Page) {
     const chevron = toggle.querySelector('svg > *')!.getBoundingClientRect()
     const box = row.getBoundingClientRect()
     const dock = document.querySelector('[data-testid="result-dock"]')!.getBoundingClientRect()
-    const clip = peek.getBoundingClientRect()
+    // The peek runs on below the pill, to be pulled into sight; what holds it ends at the pill's edge.
+    const { top } = peek.getBoundingClientRect()
+    const { bottom } = peek.parentElement!.getBoundingClientRect()
+    const clip = { top, bottom }
     const lines = [...peek.querySelectorAll('li, p, span')].map((el) => el.getBoundingClientRect())
     const music = peek.querySelector('svg.pn-excerpt-svg')?.getBoundingClientRect()
     const surface = toggle.getBoundingClientRect()
@@ -177,7 +180,7 @@ function peekOf(page: Page) {
       height: box.height,
       dock: dock.height,
       contentHeight: peek.scrollHeight,
-      clipHeight: peek.clientHeight,
+      clipHeight: bottom - top,
       // The peek runs to the pill's bottom edge (inside its border).
       gap: box.bottom - clip.bottom,
       // Just above the pill, inside the dock the review keeps free.
@@ -404,7 +407,6 @@ test('a loop’s pill is cut the same, has no actions, and covers none of the pa
   await expect(page.getByTestId('result-details-preview').locator('svg.pn-excerpt-svg')).toHaveCount(1, {
     timeout: 10_000,
   })
-  await expect(pill(page)).not.toHaveAttribute('data-intro', 'true')
   await expectCut(page)
   await page.waitForTimeout(800)
   const covered = await page.evaluate(() => {

@@ -1079,7 +1079,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         <div
           class={styles.repeatSlot}
           data-testid="repeat-slot"
-          data-leaving={repeatPresence.phase === 'leaving' || undefined}
+          data-phase={repeatPresence.phase}
           inert={receded}
           {...recede.zone}
         >

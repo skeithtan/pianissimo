@@ -237,7 +237,8 @@ describe('<TempoControl> speed options', () => {
     const { root } = setup()
     open(root)
     expect($(root, '[role="dialog"]')).not.toBeNull()
-    press($(root, '[role="dialog"] button'), 'Escape')
+    // Wherever the focus is: WebKit leaves it outside after a press on a preset.
+    press(document.body, 'Escape')
     act(() => {
       vi.advanceTimersByTime(400)
     })

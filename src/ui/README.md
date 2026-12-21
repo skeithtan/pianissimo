@@ -36,7 +36,7 @@ link/editing menus are unchanged.
 ## Controls (`controls.tsx`)
 
 `Button`, `Segmented` (radio group with arrow keys and roving tab index; an option may be `disabled`: dimmed, skipped by the arrows, U92; `quiet`: a thin tone-on-tone capsule, U154), `Toggle`, `Field`,
-`Slider`, `Sheet` (modal dialog that fades and restores focus), `Notice`. A sheet supports
+`Slider`, `Sheet` (modal dialog that fades with its contents, restores focus, also through a sheet it led to, then calls `onClosed`), `Notice`. A sheet supports
 `wide`, `tall`, `side` (the end side, its subject beside it), and `flush` variants. `sheetOverlay.ts` knows the topmost
 open sheet, which draws the app's toasts: outside it they would be inert and under its backdrop. Its `className` can set a custom width cap using
 `--sheet-width`. No big shadows (U12): sheets, the tempo popover and the selected segment use
@@ -50,6 +50,7 @@ always the danger red, on every Record performance button).
   transitions to 0, then unmounts; showing again mid-fade cancels the removal and the opacity
   returns from where it was.
 - `<Fade show ms>` wrapper, and `useFadeList(items, ms)` for keyed lists (toasts).
+- `<Reveal show>` (`Reveal.tsx`): a row or card that opens and folds in place; what is under it glides.
 - Used by toasts, `Sheet`, the capability banner, the tempo popover and overlays. Use it
   for the keyboard-guide panel hide too. Reduced motion shortens the fade to 90 ms.
 

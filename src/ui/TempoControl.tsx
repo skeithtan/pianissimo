@@ -21,6 +21,7 @@ import {
   parseSpeedInput,
   stepMultiplier,
 } from './speed'
+import { usePopoverDismiss } from './usePopoverDismiss'
 import { usePopoverPlacement } from './usePopoverPlacement'
 import styles from './TempoControl.module.css'
 
@@ -241,19 +242,12 @@ export function TempoControl({
     return true
   }
 
-  const close = (restoreFocus: boolean) => {
+  const close = () => {
     setOpen(false)
-    if (restoreFocus) trigger.current?.focus()
+    trigger.current?.focus()
   }
 
-  useEffect(() => {
-    if (!open) return
-    const away = (event: PointerEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
-  }, [open])
+  usePopoverDismiss(open, root, trigger, setOpen)
 
   useEffect(() => {
     if (locked) setOpen(false)
@@ -264,16 +258,7 @@ export function TempoControl({
   }, [popover.phase])
 
   return (
-    <div
-      class={filled ? `${styles.control} ${styles.filled}` : styles.control}
-      ref={root}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation()
-          close(true)
-        }
-      }}
-    >
+    <div class={filled ? `${styles.control} ${styles.filled}` : styles.control} ref={root}>
       <StepButton dir={-1} enabled={!locked && canStepMultiplier(multiplier, -1)} onStep={step(-1)} />
       {noTempo ? (
         <button type="button" class={styles.value} onClick={() => onRequestTempo?.()} disabled={disabled}>
@@ -321,7 +306,7 @@ export function TempoControl({
             sourceBeatBpm={sourceBeatBpm}
             unitName={unitName}
             onChange={onChange}
-            onClose={() => close(true)}
+            onClose={close}
           />
         </div>
       ) : null}

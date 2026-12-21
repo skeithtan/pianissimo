@@ -244,7 +244,9 @@
   max-height: calc(100dvh - 32px);
   overflow: hidden;
   opacity: 1;
-  transition: opacity var(--dur-base) var(--ease-standard);
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-in);
 }
 .wide {
   --sheet-width: 960px;
@@ -276,6 +278,10 @@
 .sheet[data-leaving]::backdrop {
   opacity: 0;
 }
+/* Out the way it came in. */
+.sheet[data-leaving] {
+  transform: translateY(14px) scale(0.985);
+}
 @keyframes sheet-in {
   from {
     opacity: 0;
@@ -285,6 +291,17 @@
 @keyframes backdrop-in {
   from {
     opacity: 0;
+  }
+}
+/* A short fade in and out, without the movement (over global.css, which stops every keyframe). */
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open],
+  .sheet[open]::backdrop {
+    animation-name: backdrop-in;
+    animation-duration: var(--dur-base) !important;
+  }
+  .sheet[data-leaving] {
+    transform: none;
   }
 }
 .sheetHeader {

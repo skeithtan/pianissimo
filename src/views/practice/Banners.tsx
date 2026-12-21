@@ -32,6 +32,7 @@ import {
   QUICK_FOLD_MS,
   joinMotion,
   panelOpening,
+  pulledBy,
   screenOpening,
   startMotion,
   steerMotion,
@@ -243,8 +244,8 @@ export const DETAILS_MAX_HEIGHT = 880
 export const DETAILS_FOLD_MS = 420
 /** The opening's easing (`--ease-standard`). */
 const OPEN_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)'
-/** A newly completed loop briefly reveals more of its preview before settling. */
-const RESULT_PREVIEW_MS = 960
+/** As far as the pill can be pulled up (px); the CSS keeps this much more of its peek out of sight. */
+const RESULT_REACH_PX = 72
 const RESULT_SWIPE_PX = 40
 const RESULT_TAP_SLOP_PX = 10
 
@@ -258,6 +259,8 @@ interface ResultMotion {
 interface ResultOpening {
   readonly id: string
   readonly phone: boolean
+  /** How far it was pulled up (px); `bounds` and `summaryTop` have it. */
+  readonly pull: number
   /** The pill's rectangle and corner radius when it was tapped: the opening starts from them. */
   readonly bounds: DOMRect
   readonly radius: number
@@ -295,17 +298,6 @@ export function AttemptResult(p: AttemptResultProps) {
   // A result that Repeat opening (its Loop action) sends away leaves as it was.
   const inRepeat = useRef(ui.repeat)
   if (r) inRepeat.current = ui.repeat
-  const seenResult = useRef(r?.id)
-  const [introId, setIntroId] = useState<string | null>(null)
-  useLayoutEffect(() => {
-    const id = r?.id
-    if (seenResult.current === id) return
-    seenResult.current = id
-    if (!id || !ui.repeat || !p.details || prefersReducedMotion()) return
-    setIntroId(id)
-    const timer = setTimeout(() => setIntroId(null), RESULT_PREVIEW_MS)
-    return () => clearTimeout(timer)
-  }, [r?.id])
   // Worded here, on a render, never in the input path; it follows the naming settings live.
   const first = shown?.repeatedMistakes?.[0]
   const note = useMemo(
@@ -354,7 +346,8 @@ export function AttemptResult(p: AttemptResultProps) {
     return () => document.removeEventListener('keydown', onKey)
   }, [expanded])
 
-  const toggle = () => {
+  /** `pull`: how far the pill was pulled up when it was let go. */
+  const toggle = (pull = 0) => {
     if (!r) return
     if (expanded) {
       setExpandedId(null)
@@ -374,14 +367,15 @@ export function AttemptResult(p: AttemptResultProps) {
         ? {
             id: r.id,
             phone,
-            bounds,
+            pull,
+            bounds: new DOMRect(bounds.x, bounds.y - pull, bounds.width, bounds.height + pull),
             radius: Number.isFinite(radius) ? radius : 22,
-            summaryTop: pill?.querySelector(`.${styles.resultSummary}`)?.getBoundingClientRect().top ?? bounds.top,
+            summaryTop:
+              (pill?.querySelector(`.${styles.resultSummary}`)?.getBoundingClientRect().top ?? bounds.top) - pull,
           }
         : null,
     )
     setMaxHeight(null)
-    setIntroId(null)
     setExpandedId(r.id)
   }
 
@@ -413,7 +407,6 @@ export function AttemptResult(p: AttemptResultProps) {
       goal={inRepeat.current ? ui.repeatTarget : null}
       drill={ui.drill}
       expanded={expanded}
-      intro={!!r && introId === r.id && !expanded && !ui.resultDimmed}
       opening={shown.id === opening?.id && opening.phone === phone ? opening : null}
       // The tablet card's height is known: its opening can be laid out and started.
       measured={phone || maxHeight !== null}
@@ -567,8 +560,8 @@ export function wrapTab(panel: HTMLElement, event: { shiftKey: boolean }, active
  * One slim row: a badge (a check for a clean pass, else the number of wrong notes), the headline
  * with the Repeat goal as dots, one status line (Keep time's timing, the streak, what the speed
  * ladder did, the goal reached), an optional second line (`note`: the latest pass's most repeated
- * mistake (P24), and Hide. No other action (U142): under it the pill is the top of its card, cut off
- * partway (`ResultPeek`), and all of it opens the card.
+ * mistake (P24), and Hide. No other action (U142): under it the pill shows the top of its card, fading
+ * out (`ResultPeek`), and all of it opens the card.
  * The summary is one large expand control and stays in place when the details open above it.
  */
 function ResultCard({
@@ -582,7 +575,6 @@ function ResultCard({
   goal,
   drill,
   expanded,
-  intro,
   opening,
   measured,
   unfold,
@@ -612,7 +604,6 @@ function ResultCard({
   /** A spot drill is on (U168): its goal does not turn Repeat off. */
   drill: SessionUi['drill']
   expanded: boolean
-  intro: boolean
   /** Where the pill was when it was tapped (null: no motion, as with reduced motion). */
   opening: ResultOpening | null
   /** The expanded layout is final (the tablet card's height is set): the opening may start. */
@@ -627,10 +618,10 @@ function ResultCard({
   /** Phone-size screen: the expanded result is full screen with its own header. */
   phone: boolean
   details: ComponentChildren
-  /** The top of the card, cut off at the pill's bottom edge (null: none). */
+  /** The top of the card, fading toward the pill's bottom edge (null: none). */
   peek: ComponentChildren
   hasDetails: boolean
-  onToggle: () => void
+  onToggle: (pull?: number) => void
   onDismiss: () => void
 }) {
   const detailsId = useId()
@@ -679,7 +670,7 @@ function ResultCard({
     const content = Array.from(section.children)
     const inset = paddedInset(section, content)
     const summary = row.current?.querySelector(`.${styles.resultSummary}`) ?? null
-    const peeked = row.current?.querySelector(`.${styles.resultPeek}`) ?? null
+    const peeked = row.current?.querySelector(`.${styles.resultWindow}`) ?? null
     const starts = [`.${styles.resultBadge}`, `.${styles.resultText}`].map((q) => summary?.querySelector(q))
     if (from.phone)
       return screenOpening(section, from.bounds, section.getBoundingClientRect(), from.radius, content, inset, peeked)
@@ -736,7 +727,34 @@ function ResultCard({
       document.removeEventListener('focusin', onFocusIn)
     }
   }, [full])
-  const gesture = useRef<{ pointerId: number; x: number; y: number } | null>(null)
+  const gesture = useRef<{ pointerId: number; x: number; y: number; dragging: boolean; pull: number } | null>(null)
+  // The pill follows the finger, drawn without a render: up, more of its card comes into sight; down,
+  // it goes along. Let go, it settles, opens or leaves from where it is.
+  const follow = (dy: number): number => {
+    const card = rootRef.current
+    if (!card) return 0
+    const pull = hasPreview ? pulledBy(-dy, RESULT_REACH_PX) : 0
+    card.dataset['pulling'] = ''
+    card.style.setProperty('--result-pull', `${-pull}px`)
+    card.toggleAttribute('data-dropped', dy > 0)
+    card.style.setProperty('--result-drop', `${Math.max(0, dy)}px`)
+    return pull
+  }
+  /** Let go: `keep` where it is (it opens, or leaves, from there), else back to rest. */
+  const letGo = (keep: boolean) => {
+    const card = rootRef.current
+    if (!card) return
+    delete card.dataset['pulling']
+    if (keep) return
+    card.style.removeProperty('--result-pull')
+    card.removeAttribute('data-dropped')
+  }
+  // Folded, the motion ends where it began, as high as the pill had been pulled: from there it settles.
+  useLayoutEffect(() => {
+    if (open) return
+    rootRef.current?.getBoundingClientRect()
+    letGo(false)
+  }, [open, r.id])
   // After a drag, the click a mouse sends on release must not also toggle; a touch drag sends none,
   // so the flag lasts only until the next task and covers only the element the drag started on.
   const skipClick = useRef<Element | null>(null)
@@ -755,9 +773,21 @@ function ResultCard({
       const target = event.target as Element
       const button = target.closest('button')
       if (button && button !== toggleRef.current) return
-      gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+      gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, pull: 0 }
       // Capture on the original target so a tap still clicks the native summary button.
       target.setPointerCapture?.(event.pointerId)
+    },
+    onPointerMove(event: PointerEvent) {
+      const start = gesture.current
+      if (!start || start.pointerId !== event.pointerId || open) return
+      const dx = Math.abs(event.clientX - start.x)
+      const dy = event.clientY - start.y
+      if (!start.dragging) {
+        if (Math.abs(dy) < RESULT_TAP_SLOP_PX || Math.abs(dy) <= dx * 1.2) return
+        start.dragging = true
+        onRestore()
+      }
+      start.pull = follow(dy)
     },
     onPointerUp(event: PointerEvent) {
       const start = gesture.current
@@ -765,26 +795,36 @@ function ResultCard({
       gesture.current = null
       const dx = Math.abs(event.clientX - start.x)
       const dy = event.clientY - start.y
-      if (Math.max(dx, Math.abs(dy)) >= RESULT_TAP_SLOP_PX && event.currentTarget instanceof Element) {
+      const swiped = Math.abs(dy) >= RESULT_SWIPE_PX && Math.abs(dy) > dx * 1.2
+      if (start.dragging) letGo(swiped && (dy > 0 || (!expanded && hasDetails)))
+      // Pulled and brought back is no tap either.
+      if (
+        (start.dragging || Math.max(dx, Math.abs(dy)) >= RESULT_TAP_SLOP_PX) &&
+        event.currentTarget instanceof Element
+      ) {
         clearSkip()
         skipClick.current = event.currentTarget
         skipTimer.current = setTimeout(clearSkip, 0)
       }
-      if (Math.abs(dy) < RESULT_SWIPE_PX || Math.abs(dy) <= dx * 1.2) return
+      if (!swiped) return
       if (dy > 0) onDismiss()
       else if (!expanded && hasDetails) {
         onRestore()
-        onToggle()
+        onToggle(start.pull)
       }
     },
     // Capture lost before the release (the element went away): no click follows this drag.
     onLostPointerCapture(event: PointerEvent) {
       if (gesture.current?.pointerId !== event.pointerId) return
+      if (gesture.current.dragging) letGo(false)
       gesture.current = null
       clearSkip()
     },
     onPointerCancel(event: PointerEvent) {
-      if (gesture.current?.pointerId === event.pointerId) gesture.current = null
+      if (gesture.current?.pointerId === event.pointerId) {
+        if (gesture.current.dragging) letGo(false)
+        gesture.current = null
+      }
       clearSkip()
     },
   }
@@ -820,7 +860,6 @@ function ResultCard({
       data-phase={phase}
       data-expanded={open || undefined}
       data-preview={hasPreview || undefined}
-      data-intro={(intro && hasPreview && !open) || undefined}
       data-opening={(open && !!opening) || undefined}
       data-layout={phone ? 'screen' : 'panel'}
       data-dimmed={dimmed || undefined}
@@ -828,8 +867,9 @@ function ResultCard({
       style={{
         '--result-open-duration': `${DETAILS_FOLD_MS}ms`,
         '--result-details-max': `${maxHeight}px`,
-        '--result-preview-duration': `${RESULT_PREVIEW_MS}ms`,
+        '--result-reach': `${RESULT_REACH_PX}px`,
         '--result-pill-width': opening ? `${opening.bounds.width}px` : undefined,
+        '--result-pulled': opening ? `${opening.pull}px` : undefined,
       }}
       // Dimmed, the first tap only brings the pill back: its controls do not act on it.
       onClickCapture={(event) => {
@@ -872,7 +912,7 @@ function ResultCard({
                 aria-label={msg('Hide details')}
                 title={msg('Hide details')}
                 data-testid="result-details-hide"
-                onClick={onToggle}
+                onClick={() => onToggle()}
               >
                 <Icon name="down" size={24} />
               </button>
@@ -965,7 +1005,7 @@ function ResultCard({
                 aria-label={expanded ? msg('Hide details') : msg('Show details of this pass')}
                 title={expanded ? msg('Hide details') : undefined}
                 data-testid="result-details-toggle"
-                onClick={onToggle}
+                onClick={() => onToggle()}
               >
                 {open ? (
                   <>
@@ -993,13 +1033,13 @@ function ResultCard({
           </div>
         </div>
         {hasPreview && (!open || ghost) ? (
-          <div
-            class={styles.resultPeek}
-            data-ghost={ghost || undefined}
-            data-testid={open ? undefined : 'result-details-preview'}
-            aria-hidden="true"
-          >
-            <div class={styles.resultPeekContent}>{peek}</div>
+          <div class={styles.resultWindow} data-ghost={ghost || undefined} aria-hidden="true">
+            <div class={styles.resultSheet} />
+            <div class={styles.resultFade}>
+              <div class={styles.resultPeek} data-testid={open ? undefined : 'result-details-preview'}>
+                {peek}
+              </div>
+            </div>
           </div>
         ) : null}
       </div>

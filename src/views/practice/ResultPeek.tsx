@@ -1,9 +1,10 @@
 /**
- * What the pill shows of its card (U142): the card's first things below its actions, cut off partway,
- * so the pill reads as the top of something larger. A pass that was not clean peeks at the first place
- * to correct, any other at its facts. Text and shell are there with the pill; the excerpt is drawn once
- * the learner rests (`idle`), from the prepared layout, by the details module, which is fetched then
- * and not with Practice. It never changes the pill's size (the CSS clips it at a fixed height).
+ * What the pill shows of its card (U142): the card's first things below its actions, fading out
+ * toward its bottom edge, so the pill reads as a preview of something larger (U184). A pass that was
+ * not clean peeks at the first place to correct, any other at its facts. Text and shell are there with
+ * the pill; the excerpt is drawn once the learner rests (`idle`), from the prepared layout, by the
+ * details module, which is fetched then and not with Practice. It never changes the pill's size (the
+ * CSS clips it at a fixed height).
  */
 import type { ComponentType } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
@@ -15,7 +16,7 @@ import { cleanText, passFacts } from './format'
 import type { ResultDetailsProps } from './resultDetailsTypes'
 import styles from './practice.module.css'
 
-/** After the result shows: past the review's zoom out and the pill's own intro (ms). */
+/** After the result shows: past the review's zoom out (ms). */
 export const PEEK_DELAY_MS = 1000
 /** Where `requestIdleCallback` is missing, the drawing is a task of its own this long after (ms). */
 const PEEK_TASK_MS = 50

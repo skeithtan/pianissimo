@@ -63,6 +63,9 @@ describe('the connect card (U149)', () => {
     await act(async () => key(piano))
     expect(root.textContent).toContain('Your piano is ready.')
     await act(async () => void vi.advanceTimersByTime(3000))
+    // It folds away with its words, then is gone.
+    expect($(root, '[inert]')?.textContent).toContain('Your piano is ready.')
+    await act(async () => void vi.advanceTimersByTime(300))
     expect(root.textContent).toBe('')
   })
 
@@ -110,6 +113,6 @@ describe('the connect card (U149)', () => {
     await act(async () => void (await setSettingsPersistence(null)))
     expect($(root, '[data-testid="connect-piano"]')).not.toBeNull()
     act(() => updateSettings({ route: { inputId: 'in-1', inputName: 'Digital Piano' } }))
-    expect($(root, '[data-testid="connect-piano"]')).toBeNull()
+    expect($(root, '[data-testid="connect-piano"]')?.closest('[inert]')).not.toBeNull()
   })
 })

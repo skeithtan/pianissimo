@@ -10,6 +10,7 @@ import { openConnection } from '../../app/navigation'
 import { getMidiService, type MidiService } from '../../app/services'
 import { settings, settingsLoading } from '../../app/state'
 import { Button } from '../../ui/controls'
+import { Reveal } from '../../ui/Reveal'
 import styles from './LibraryPage.module.css'
 
 /** How long "Your piano is ready." stays. */
@@ -88,7 +89,7 @@ export function ConnectPiano({ service }: { service: MidiService }) {
   return (
     // The live region stays in the page, so what appears in it is announced.
     <div class={styles.connectSlot} aria-live="polite">
-      {show ? (
+      <Reveal show={show}>
         <section class={styles.connect} data-testid="connect-piano" aria-labelledby="connect-piano">
           <div>
             <h2 id="connect-piano">{step === 'ready' ? msg('Your piano is ready.') : msg('Connect your piano')}</h2>
@@ -120,7 +121,7 @@ export function ConnectPiano({ service }: { service: MidiService }) {
             ) : null}
           </div>
         </section>
-      ) : null}
+      </Reveal>
     </div>
   )
 }

@@ -9,16 +9,22 @@ import { msg } from '../../i18n/messages'
  * which collapses in portrait focus mode (U60). The hand/play row stays available.
  */
 import type { ComponentChildren } from 'preact'
+import { useRef } from 'preact/hooks'
 import { isPractice, type PracticeSession, type SessionUi } from '../../app/session'
 import { pushNotice } from '../../app/state'
 import type { PersistentLabelMode } from '../../core/model/settings'
 import { rat, type Rational } from '../../core/music/rational'
+import { useFadePresence } from '../../ui/fade'
 import { HandToggles, type HandTogglesProps } from '../../ui/HandToggles'
 import { Icon } from '../../ui/icons'
+import { Reveal } from '../../ui/Reveal'
 import { TempoControl } from '../../ui/TempoControl'
 import { FooterMenu, type FooterMenuProps, type MetronomeRow } from './FooterMenu'
 import type { RecedeZone } from './recede'
 import styles from './practice.module.css'
+
+/** The Peek and a phone's reason fade in and out in this long (`--dur-base`, which the CSS uses). */
+const TOOL_FADE_MS = 200
 
 /** The hand toggles' selection and words: the hands the learner plays or, in Listen, hears. */
 export function handToggles(
@@ -54,15 +60,33 @@ export function StartReason({
   readonly phone: boolean
   readonly onConnect: () => void
 }) {
-  if (ui.playing || !ui.startReason) return null
-  return (
-    <div class={phone ? styles.stageNote : styles.startReason} role="note">
+  const show = !ui.playing && !!ui.startReason
+  const presence = useFadePresence(show, TOOL_FADE_MS)
+  const words = (
+    <>
       <span>{ui.startReason}</span>
       {needsPiano(ui) ? (
         <button type="button" class={styles.connectPiano} onClick={onConnect}>
           {msg('Connect piano')}
         </button>
       ) : null}
+    </>
+  )
+  // It keeps its words while it leaves.
+  const kept = useRef(words)
+  if (show) kept.current = words
+  if (!phone)
+    return (
+      <Reveal show={show} class={styles.startReasonSlot}>
+        <div class={styles.startReason} role="note">
+          {words}
+        </div>
+      </Reveal>
+    )
+  if (!presence.mounted) return null
+  return (
+    <div class={styles.stageNote} role="note" data-phase={presence.phase} inert={!show || undefined}>
+      {kept.current}
     </div>
   )
 }
@@ -83,15 +107,19 @@ export function PeekButton({
   /** Floating over the score: a result pill takes the bottom, so it sits above it. */
   readonly raised?: boolean
 }) {
-  if (ui.mode !== 'memorize' || !ui.pianoConnected) return null
+  const show = ui.mode === 'memorize' && ui.pianoConnected
+  const presence = useFadePresence(show, TOOL_FADE_MS)
+  if (!presence.mounted) return null
   return (
     <button
       type="button"
       class={cls}
       title={msg('Show the next notes')}
       disabled={!ui.canHint}
-      data-testid="peek"
+      data-testid={show ? 'peek' : undefined}
+      data-phase={presence.phase}
       data-raised={raised || undefined}
+      inert={!show || undefined}
       onClick={() => session.requestHint()}
     >
       <Icon name="peek" size={22} />

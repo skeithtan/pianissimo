@@ -156,6 +156,8 @@ async function checkTransport(page: Page) {
 /** The pill's controls are whole, uncovered, and 48 px to a finger. */
 async function checkPill(page: Page) {
   await expect(pill(page)).toBeVisible()
+  // A sheet that was just closed covers it until it has faded.
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
   expect((await pill(page).boundingBox())!.height).toBe(34)
   const buttons = pill(page).getByRole('button')
   await expect(buttons).toHaveCount(3)

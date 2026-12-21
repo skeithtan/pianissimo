@@ -1,6 +1,10 @@
 import { useEffect } from 'preact/hooks'
 
-/** In WebKit a tap on a switch can leave focus outside the open popover. */
+/**
+ * A press outside the popover closes it, and so does Escape wherever the focus is: in WebKit a tap on a
+ * button leaves it outside. Escape in a sheet over the popover is the sheet's; for a popover inside the
+ * sheet, it closes the popover first.
+ */
 export function usePopoverDismiss(
   open: boolean,
   root: { current: HTMLElement | null },
@@ -13,7 +17,9 @@ export function usePopoverDismiss(
       if (root.current && !root.current.contains(event.target as Node)) setOpen(false)
     }
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const over = [...document.querySelectorAll('dialog[open]')].some((d) => !d.contains(root.current))
+      if (over) return
       event.preventDefault()
       setOpen(false)
       trigger.current?.focus()

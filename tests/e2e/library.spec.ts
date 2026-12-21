@@ -141,9 +141,11 @@ async function titleCenter(page: Page, title: string): Promise<{ x: number; y: n
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-// An open menu drops over the right side of the rows below it, so these tests reach other rows'
-// controls above it, or titles on the left.
+// An open menu drops over the right side of the rows below it (low on the screen, above it), so these
+// tests reach other rows' controls on its other side, or titles on the left.
 test('a tap outside an open Options menu only closes it; the next tap opens the row', async ({ page }) => {
+  // Tall enough for the menu to open down, clear of the row above.
+  await page.setViewportSize({ width: 1280, height: 1200 })
   await page.goto('./')
   const view = page.locator('main')
   await page.getByRole('button', { name: 'Options for Für Elise', exact: true }).click()

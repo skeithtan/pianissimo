@@ -505,6 +505,35 @@ describe('the result card expands in place (U99)', () => {
     swipe(52, -42)
     expect(body()).toBeNull()
     expect(onDismiss).not.toHaveBeenCalled()
+    // It follows the finger, and let go early it settles back.
+    const card = $(view.container, '[data-testid="attempt-result"]')!
+    const drag = (type: string, y: number) =>
+      act(() => {
+        const at = {
+          bubbles: true,
+          pointerId: 1,
+          isPrimary: true,
+          pointerType: 'touch',
+          button: 0,
+          clientX: 0,
+          clientY: y,
+        }
+        toggle().dispatchEvent(new PointerEvent(type, at))
+      })
+    const pull = () => parseFloat(card.style.getPropertyValue('--result-pull') || '0')
+    drag('pointerdown', 0)
+    drag('pointermove', -30)
+    expect(card.hasAttribute('data-pulling')).toBe(true)
+    expect(pull()).toBeLessThan(-20)
+    drag('pointerup', -20)
+    expect([card.hasAttribute('data-pulling'), pull()]).toEqual([false, 0])
+    expect(body()).toBeNull()
+    // Brought back to where it began, it is no tap.
+    drag('pointerdown', 0)
+    drag('pointermove', -30)
+    drag('pointerup', -2)
+    act(() => void toggle().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
+    expect(body()).toBeNull()
     swipe(3, -54)
     expect(toggle().getAttribute('aria-expanded')).toBe('true')
     expect(body()).not.toBeNull()
