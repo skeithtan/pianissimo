@@ -105,7 +105,8 @@ repositioning the transport so arrivals belong to the new attempt. Schedule `tic
 
 A group is every distinct sounding pitch the selected hands attack at one exact position; it
 completes only when each has had a fresh press while it was current (or a pending press within
-the grace). Not required: tie continuations, grace and cue notes; a pitch shared by two voices
+the grace). Not required: tie continuations, grace and cue notes (ornament pitches are accepted as
+`replay`: `ornamentPitches`, `ornamentTail`, M6); a pitch shared by two voices
 or both hands is one press; rolls accept any order; ottava is already in the sounding pitch.
 `engine.required.test.ts` sweeps every two-hand group of every fixture and the reference piece
 (one hand alone, tapped or over the previous group's held keys, in reading, scored, Keep time and

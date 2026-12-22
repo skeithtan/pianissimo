@@ -19,6 +19,7 @@ import {
 } from '../model/score'
 import type { ComparisonContext, PassageRange } from '../model/practice'
 import { handAssignmentId } from '../model/practice'
+import { ornamentEnd, ornamentLeadSec } from '../model/ornaments'
 import { describePassage, normalizePassage, passageBounds } from '../model/passage'
 
 export type { LearnerHands }
@@ -79,6 +80,18 @@ export interface OnsetGroup {
    * a tie-end press, not a wrong attack (DECISIONS E16). Usually empty.
    */
   readonly tiedPitches: readonly number[]
+  /**
+   * Pitches of the ornaments on this group's notes besides the main notes: accepted while it is
+   * current, never required (DECISIONS M6). Usually empty.
+   */
+  readonly ornamentPitches: readonly number[]
+  /**
+   * Pitches (main notes included) of ornaments begun in earlier groups that may still sound: up to the first
+   * group at or after the main note's written end. Usually empty.
+   */
+  readonly ornamentTail: readonly number[]
+  /** How much later than written an ornament may bring its main note, seconds at the multiplier. */
+  readonly ornamentLeadSec: number
 }
 
 /** A position where the automatic (non-learner) part attacks. */
@@ -231,6 +244,40 @@ interface Bucket {
   readonly auto: PerformedNote[]
 }
 
+/** Fill in the ornament fields of the groups that hold, or follow, an ornamented learner note. */
+function addOrnaments(
+  model: ScoreModel,
+  groups: OnsetGroup[],
+  noteToGroup: ReadonlyMap<number, number>,
+  tempo: TempoMapData,
+  multiplier: number,
+): void {
+  for (const o of model.ornaments ?? []) {
+    const gi = noteToGroup.get(o.note)
+    const main = model.notes[o.note]
+    // A loop that starts inside the held main note asks for a plain attack.
+    if (gi === undefined || !main || cmp(groups[gi]!.position, main.onset) !== 0) continue
+    const g = groups[gi]!
+    groups[gi] = {
+      ...g,
+      ornamentPitches: union(g.ornamentPitches, o.pitches),
+      ornamentLeadSec: Math.max(g.ornamentLeadSec, ornamentLeadSec({ ...model, tempo }, o) / multiplier),
+    }
+    // A grace note that repeats a required pitch completes that pitch early: its second press comes after.
+    const tail = o.kind === 'grace' ? o.pitches.filter((p) => g.pitches.includes(p)) : [main.midi, ...o.pitches]
+    if (tail.length === 0) continue
+    const end = o.kind === 'grace' ? main.onset : ornamentEnd(model, o)
+    for (let i = gi + 1; i < groups.length; i++) {
+      groups[i] = { ...groups[i]!, ornamentTail: union(groups[i]!.ornamentTail, tail) }
+      if (ge(groups[i]!.position, end)) break
+    }
+  }
+}
+
+function union(a: readonly number[], b: readonly number[]): readonly number[] {
+  return [...new Set([...a, ...b])].sort((x, y) => x - y)
+}
+
 /**
  * Build the learner timeline for a hand selection and passage.
  *
@@ -348,6 +395,9 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
         refAttackSec: onsetSec === null ? null : onsetSec + Math.max(...offsets) / multiplier,
         ottavasByPitch: notesByPitch.map((ns) => displacingOttavas(model, ns)),
         tiedPitches: [],
+        ornamentPitches: [],
+        ornamentTail: [],
+        ornamentLeadSec: 0,
       })
     }
     if (!bothHands && b.auto.length > 0) {
@@ -367,6 +417,8 @@ export function buildTimeline(model: ScoreModel, options: TimelineOptions): Time
 
   const tied = tiedPitchesOf(groups, [...tiedAtStart, ...inRange], isLearner, start)
   for (const [i, tiedPitches] of tied) groups[i] = { ...groups[i]!, tiedPitches }
+
+  addOrnaments(model, groups, noteToGroup, tempo, multiplier)
 
   const labelToGroup = new Map<number, number>(noteToGroup)
   const boundaryHeadGroup = new Map<number, number>()

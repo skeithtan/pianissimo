@@ -255,14 +255,14 @@ describe('key, meter and clef changes, pedals, dynamics and fingering', async ()
 describe('unsupported content is marked, never dropped (DECISIONS M4)', async () => {
   const model = (await importFixture('unsupported.musicxml')).package.model
 
-  it('reports grace, ornament, tremolo and microtone bars as unsupported regions', () => {
+  it('reports unresolved grace, ornament, tremolo and microtone bars as unsupported regions', () => {
     expect(model.unsupported.map((r) => [r.kind, r.fromOcc, r.toOcc])).toEqual([
       ['grace', 1, 1],
       ['ornament', 2, 2],
       ['tremolo', 3, 3],
       ['microtone', 4, 4],
     ])
-    expect(model.unsupported[1]!.message).toContain('trill-mark')
+    expect(model.unsupported[1]!.message).toContain('schleifer')
     expect(model.diagnostics.filter((d) => d.code.startsWith('unsupported-')).map((d) => d.measure)).toEqual([
       '2',
       '3',
@@ -276,7 +276,7 @@ describe('unsupported content is marked, never dropped (DECISIONS M4)', async ()
     expect(grace).toHaveLength(1)
     expect(grace[0]!.midi).toBe(71)
     expect(grace[0]!.duration).toEqual(rat(0))
-    expect(model.notes).toHaveLength(13)
+    expect(model.notes).toHaveLength(12)
   })
 })
 

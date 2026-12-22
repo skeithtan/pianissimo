@@ -24,9 +24,10 @@ export const SCORE_PACKAGE_FORMAT = 1
  * Part of `scoreVersionId`. 0.2.0: D.C. / D.S. / Coda / Fine followed (performance order changed
  * for scores with jumps), `SourceNote.attack` kept. 0.4.0: a second ending that opens a repeat is
  * played, notes without `<voice>` take their staff's conventional voice (1 / 5), implicit C major
- * and clefs are restated after a jump.
+ * and clefs are restated after a jump. 0.5.0: grace notes, mordents, turns and trills are resolved
+ * (`ScoreModel.ornaments`).
  */
-export const IMPORTER_VERSION = '0.4.0'
+export const IMPORTER_VERSION = '0.5.0'
 /** Bump when the reference roll realization changes; part of the comparison context. */
 export const ROLL_POLICY_VERSION = 'roll-v1-120ms-half-interval'
 /**
@@ -292,6 +293,44 @@ export interface ArpeggioGroup {
   readonly spreadSec: number
 }
 
+export type OrnamentKind = 'grace' | 'mordent' | 'inverted-mordent' | 'turn' | 'inverted-turn' | 'trill'
+
+interface OrnamentBase {
+  /** Performed index of the main note, a fresh attack. */
+  readonly note: number
+  /** Sounding pitches that belong to the ornament besides the main note, ascending. */
+  readonly pitches: readonly number[]
+}
+
+export interface GraceOrnament extends OrnamentBase {
+  readonly kind: 'grace'
+  /** The main note with the rest of its chord. */
+  readonly chord: readonly number[]
+  /** Performed grace notes in playing order; those of one chord are struck together. */
+  readonly strokes: readonly (readonly number[])[]
+  /** Before the beat, or on it, taking time from the main note. */
+  readonly placement: 'before' | 'on'
+  /** Whole notes for all of them; absent = as quick as possible. */
+  readonly length?: Rational
+}
+
+export interface SignOrnament extends OrnamentBase {
+  readonly kind: Exclude<OrnamentKind, 'grace'>
+  /** Sounding neighbors the sign uses. */
+  readonly upper?: number
+  readonly lower?: number
+  /** A turn between this note and the next. */
+  readonly delayed?: boolean
+  /** A mordent with one more alternation. */
+  readonly long?: boolean
+  /** Trill details stated by the file. */
+  readonly startsUpper?: boolean
+  readonly strokes?: number
+}
+
+/** Notes around a main note: accepted in practice, never required (DECISIONS M6). */
+export type Ornament = GraceOrnament | SignOrnament
+
 export type UnsupportedKind =
   'grace' | 'ornament' | 'tremolo' | 'microtone' | 'free-time' | 'unsupported-repeat' | 'non-piano' | 'other'
 
@@ -380,6 +419,8 @@ export interface ScoreModel {
   readonly pedals: readonly PedalMark[]
   readonly dynamics: readonly DynamicMark[]
   readonly arpeggios: readonly ArpeggioGroup[]
+  /** Additive: absent in packages imported before ornaments were resolved. */
+  readonly ornaments?: readonly Ornament[]
   readonly unsupported: readonly UnsupportedRegion[]
   readonly timingIssues: readonly TimingIssue[]
   readonly diagnostics: readonly Diagnostic[]

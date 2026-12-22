@@ -126,6 +126,11 @@ interface PendingPress {
   /** The group whose pitch it is: the next one, or in strict a later one within the tolerance. */
   readonly target: number
   deadline: number
+  /**
+   * An ornament's pitch (M6): 'tail' may instead belong to an ornament still sounding, 'next' only to the
+   * ornament of `target`. Neither progresses anything unless `target` requires it.
+   */
+  readonly ornament?: 'tail' | 'next'
   /** A pitch tied into `target` (not required anywhere): a tie-end press if `target` comes in time. */
   readonly tieEnd?: boolean
 }
@@ -138,6 +143,10 @@ const STRICT_LOOK_AHEAD_GROUPS = 16
 const MAX_UNDECIDED_WRONG = 8
 /** Maximum recent right-key strike times retained per group for extra-pitch timing. */
 const MAX_RIGHT_STRIKES = 16
+/** Longest gap between two strokes of one running ornament. */
+const ORNAMENT_STROKE_GAP_MS = 400
+/** The same, for a stroke that could also be the next written note. */
+const CLOSE_STROKE_GAP_MS = 220
 
 export class PracticeEngine {
   #timeline: Timeline
@@ -259,6 +268,8 @@ export class PracticeEngine {
 
   #lastSeq = -Infinity
   #lastNow: number
+  /** The ornament being played: its pitches and its last stroke (M6). */
+  #ornament: { pitches: readonly number[]; at: number } | null = null
   #events: EngineEvent[] = []
   #version = 0
   #snapshot: EngineState | null = null
@@ -437,6 +448,10 @@ export class PracticeEngine {
         this.#emit({ type: 'replay', group: gi, pitch, time })
         return false
       }
+      if (g.ornamentTail.includes(pitch)) {
+        if (this.#isStillOrnament(gi, time)) return this.#ornamentStroke(gi, g.ornamentTail, pitch, time)
+        this.#ornament = { pitches: g.ornamentTail, at: time }
+      }
       if (this.#tooEarly(gi, time)) {
         this.#recordRightStrike(gi, time)
         this.#wrong(gi, g, pitch, time, 'early')
@@ -462,8 +477,22 @@ export class PracticeEngine {
     }
     const next = groups[gi + 1]
     const canBuffer = time >= this.#retryAfter
+    if (g.ornamentPitches.includes(pitch))
+      return this.#ornamentStroke(gi, [...g.pitches, ...g.ornamentPitches], pitch, time)
+    const tail = g.ornamentTail.includes(pitch) ? g.ornamentTail : this.#runningOrnament(pitch, time)
+    if (tail) {
+      // The next group may want the same pitch: it takes this press if it becomes current in time.
+      if (!canBuffer || !next?.pitches.includes(pitch)) return this.#ornamentStroke(gi, tail, pitch, time)
+      this.#pending.push({ pitch, time, from: gi, target: gi + 1, deadline: time + this.#windowMs, ornament: 'tail' })
+      return false
+    }
     if (canBuffer && next?.pitches.includes(pitch)) {
       this.#pending.push({ pitch, time, from: gi, target: gi + 1, deadline: time + this.#windowMs })
+      return false
+    }
+    if (next?.ornamentPitches.includes(pitch)) {
+      if (this.#inputComplete || !canBuffer) return this.#ornamentStroke(gi, next.ornamentPitches, pitch, time)
+      this.#pending.push({ pitch, time, from: gi, target: gi + 1, deadline: time + this.#windowMs, ornament: 'next' })
       return false
     }
     const later = this.#strict ? this.#laterGroupWithin(gi, pitch, time) : null
@@ -486,6 +515,34 @@ export class PracticeEngine {
     }
     this.#wrong(gi, g, pitch, time, 'pitch')
     return true
+  }
+
+  /** An accepted ornament note (M6): no progress and no error. Returns false, "not wrong". */
+  #ornamentStroke(gi: number, pitches: readonly number[], pitch: number, time: number): false {
+    this.#ornament = { pitches, at: time }
+    this.#emit({ type: 'replay', group: gi, pitch, time })
+    return false
+  }
+
+  /** The pitches of an ornament that is still running at `time`, past its written end. */
+  #runningOrnament(pitch: number, time: number): readonly number[] | null {
+    const o = this.#ornament
+    return o && time - o.at <= ORNAMENT_STROKE_GAP_MS && o.pitches.includes(pitch) ? o.pitches : null
+  }
+
+  /**
+   * A pitch group `gi` requires that an earlier ornament also uses: still the ornament while the group's
+   * moment is far. With a transport that is any press that would be too early. Without one the learner sets
+   * the pace, so it must also follow the last stroke closely, and the last quarter of the gap belongs to
+   * the group.
+   */
+  #isStillOrnament(gi: number, time: number): boolean {
+    if (this.#transport !== 'free') return this.#tooEarly(gi, time)
+    if (this.#lastCompletedGroup !== gi - 1) return false
+    if (time - Math.max(this.#lastCompleteAt, this.#ornament?.at ?? -Infinity) > CLOSE_STROKE_GAP_MS) return false
+    const since = time - this.#lastCompleteAt
+    const until = this.#untilMoment(gi, time, since)
+    return until !== null && until > (since + until) / 4
   }
 
   /**
@@ -864,8 +921,10 @@ export class PracticeEngine {
       for (const [p, at] of this.#accepted) if (at < this.#strikeStart) this.#restrikes.add(p)
       this.#restrikesUntil = time + gap
     }
-    const spreadMs = g.pitches.length > 1 ? Math.max(0, Math.round(this.#lastAcceptAt - this.#firstAcceptAt)) : 0
-    const lateHand = this.#lateHand()
+    const leadMs = g.ornamentLeadSec * 1000
+    const spread = g.pitches.length > 1 ? Math.max(0, Math.round(this.#lastAcceptAt - this.#firstAcceptAt)) : 0
+    const spreadMs = leadMs > 0 ? Math.max(0, Math.round(spread - leadMs)) : spread
+    const lateHand = leadMs > 0 && spreadMs === 0 ? undefined : this.#lateHand()
     const offsetMs = this.#strict ? this.#offsetMs(gi, time) : null
     const onsetOffsetMs =
       !this.#strict || this.#firstAcceptAt === time ? offsetMs : this.#offsetMs(gi, this.#firstAcceptAt)
@@ -898,9 +957,14 @@ export class PracticeEngine {
    */
   #offsetMs(gi: number, time: number): number | null {
     const at = this.#transportGate >= gi ? this.#arrivedAt.get(gi) : undefined
-    if (at !== undefined) return wholeMs(time - at)
+    if (at !== undefined) return wholeMs(this.#afterLead(gi, time - at))
     const eta = this.#transportEta?.(gi, time) ?? null
     return eta === null ? null : wholeMs(-eta)
+  }
+
+  /** Lateness without the time the group's ornament may take before its main note (M6). */
+  #afterLead(gi: number, late: number): number {
+    return late > 0 ? Math.max(0, late - this.#timeline.groups[gi]!.ornamentLeadSec * 1000) : late
   }
 
   /**
@@ -913,7 +977,7 @@ export class PracticeEngine {
     if (gi === this.#clockGroup && !this.#runningStart && !this.#strict) return 0
     if (this.#transport === 'free' || this.#transportGate < gi) return 0
     const at = this.#arrivedAt.get(gi)
-    return at === undefined ? 0 : Math.max(0, Math.round(time - at))
+    return at === undefined ? 0 : Math.max(0, Math.round(this.#afterLead(gi, time - at)))
   }
 
   #advance(now: number, slipChecked = false): void {
@@ -989,7 +1053,8 @@ export class PracticeEngine {
     if (p.target > cur) {
       if (!expired) return 'keep'
       const g = groups[cur]!
-      if (p.tieEnd) this.#wrong(cur, g, p.pitch, p.time, 'pitch')
+      if (p.ornament === 'tail') this.#ornamentStroke(cur, this.#ornament?.pitches ?? [p.pitch], p.pitch, p.time)
+      else if (p.tieEnd || p.ornament) this.#wrong(cur, g, p.pitch, p.time, 'pitch')
       else if (g.tiedPitches.includes(p.pitch)) this.#tieEnd(cur, p.pitch, p.time)
       else this.#wrong(cur, g, p.pitch, p.time, 'ahead')
       return 'done'
@@ -1000,6 +1065,10 @@ export class PracticeEngine {
       return 'done'
     }
     const g = groups[cur]!
+    if (p.ornament === 'next') {
+      this.#ornamentStroke(cur, [...g.pitches, ...g.ornamentPitches], p.pitch, p.time)
+      return 'done'
+    }
     const k = g.pitches.indexOf(p.pitch)
     if (k < 0) return 'done'
     if (this.#accepted.has(p.pitch)) {
@@ -1078,7 +1147,8 @@ export class PracticeEngine {
       const tol = this.#rhythm!.toleranceMs
       for (let g = this.#transportGate + 1; g <= group; g++) {
         this.#arrivedAt.set(g, now)
-        this.#closeAt.set(g, g < group ? now : now + tol)
+        const lead = this.#timeline.groups[g]?.ornamentLeadSec ?? 0
+        this.#closeAt.set(g, g < group ? now : now + tol + lead * 1000)
       }
       this.#transportGate = group
       this.#gateAt = now

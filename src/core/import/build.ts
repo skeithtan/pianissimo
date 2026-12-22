@@ -26,6 +26,7 @@ import { type TimingMark, type UnsupportedMark, timingIssuesFor, unsupportedRegi
 import type { ImportLimits } from './limits'
 import { resolveNavigation } from './navigation'
 import { buildOccurrences, occurrencesByMeasure } from './occurrences'
+import { resolveOrnaments } from './ornaments'
 import { OttavaLookup, performOttavas, sourceOttavaSpans, type SourceOttava } from './ottava'
 import { groupArpeggios, linkTies, performNotes } from './performance'
 import { noteStaff, noteVoice, readPart } from './read/part'
@@ -179,6 +180,7 @@ export function buildScore(input: BuildInput): BuiltScore {
   const notes = performNotes(src.notes, src.extras, occurrences, skeleton.measures.length)
   linkTies(notes, src.notes, barOf, diag)
   const arpeggios = groupArpeggios(notes, src.notes, barOf, diag)
+  const { ornaments, unsupported: ornamentMarks } = resolveOrnaments(notes, src.raw)
 
   progress('tempo', 0.6)
   const resolved = resolveTempos(tempos, skeleton.measures, diag)
@@ -261,7 +263,7 @@ export function buildScore(input: BuildInput): BuiltScore {
   const pedals = pedalMarks(skeleton, occurrences)
   const dynamics = dynamicMarks(skeleton, occurrences)
 
-  const unsupportedMarks: UnsupportedMark[] = [...src.unsupported]
+  const unsupportedMarks: UnsupportedMark[] = [...ornamentMarks, ...src.unsupported]
   for (const t of skeleton.times.items) {
     if (!t.senzaMisura) continue
     for (let m = t.m; m < skeleton.measures.length; m++) {
@@ -333,6 +335,7 @@ export function buildScore(input: BuildInput): BuiltScore {
     pedals,
     dynamics,
     arpeggios,
+    ornaments,
     unsupported,
     timingIssues,
     diagnostics,

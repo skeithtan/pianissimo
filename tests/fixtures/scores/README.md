@@ -21,7 +21,8 @@ what it exercises. `.mxl` archives are built in tests with fflate; long scores c
 | `rolls.musicxml` | cross-staff shared roll, independent rolls, shortened roll, single-note roll, shared pitch, explicit attacks |
 | `csharp-major.musicxml` | 7 sharps, B♯4, carried naturals |
 | `two-parts.musicxml` | voice + piano as two one-staff parts, brace, tempo only in the voice part |
-| `unsupported.musicxml` | grace note, trill, tremolo, quarter-tone |
+| `ornaments.musicxml` | grace notes, trills, mordents, turn (M6) |
+| `unsupported.musicxml` | grace note without a main note, schleifer, tremolo, quarter-tone |
 | `shared-pitch.musicxml` | the same pitch in two voices at one onset |
 | `cross-staff.musicxml` | a voice crossing staves (left hand kept, `hand-cross-staff` note, no confirmation) |
 | `split-voice.musicxml` | a voice genuinely split between the staves (hand confirmation required) |

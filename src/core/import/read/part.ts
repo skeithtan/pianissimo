@@ -26,6 +26,7 @@ import type {
   RawNavMark,
   RawSection,
   RawNote,
+  RawOrnament,
   RawOttava,
   RawPedal,
   RawTempo,
@@ -53,6 +54,29 @@ const MARK_VELOCITY: Readonly<Record<string, number>> = {
 }
 
 const DEFAULT_CLEF_LINE: Readonly<Record<string, number>> = { G: 2, F: 4, C: 3, percussion: 3, TAB: 5, none: 3 }
+
+/** Append the signs of one `<ornaments>`; an accidental mark belongs to the sign before it. */
+function readOrnaments(el: XmlElement, out: RawOrnament[]): void {
+  for (const x of elements(el)) {
+    if (x.name === 'accidental-mark') {
+      const last = out[out.length - 1]
+      if (!last) continue
+      const side = attr(x, 'placement')
+      out[out.length - 1] = { ...last, [side === 'above' || side === 'below' ? side : 'unplaced']: textOf(x) }
+      continue
+    }
+    const startNote = attr(x, 'start-note')
+    const trillStep = attr(x, 'trill-step')
+    const beats = toNum(attr(x, 'beats'))
+    out.push({
+      name: x.name,
+      ...(startNote !== undefined ? { startNote } : {}),
+      ...(trillStep !== undefined ? { trillStep } : {}),
+      ...(beats !== undefined ? { beats } : {}),
+      ...(attr(x, 'long') === 'yes' ? { long: true } : {}),
+    })
+  }
+}
 
 /** `<sound>` attributes that are navigation marks (dacapo is yes/no, the others are tokens). */
 /** A note's staff number within its part (`<staff>`, default 1). */
@@ -224,7 +248,8 @@ class PartReader {
   // Notes
 
   private readNote(c: XmlElement): void {
-    const grace = child(c, 'grace') !== undefined
+    const graceEl = child(c, 'grace')
+    const grace = graceEl !== undefined
     const chord = child(c, 'chord') !== undefined
     const cue = child(c, 'cue') !== undefined
     let duration = grace ? ZERO : this.duration(childText(c, 'duration'), 'note duration')
@@ -281,7 +306,7 @@ class PartReader {
     let arpeggiate: RawNote['arpeggiate']
     let fermata = false
     let caesura = false
-    const ornaments: string[] = []
+    const ornaments: RawOrnament[] = []
     let fingering: string | undefined
     for (const n of childrenNamed(c, 'notations')) {
       for (const x of elements(n)) {
@@ -306,7 +331,7 @@ class PartReader {
             fermata = true
             break
           case 'ornaments':
-            for (const o of elements(x)) if (o.name !== 'accidental-mark') ornaments.push(o.name)
+            readOrnaments(x, ornaments)
             break
           case 'technical':
             if (fingering === undefined) {
@@ -344,6 +369,15 @@ class PartReader {
       printObject: attr(c, 'print-object') !== 'no',
     }
     if (pitch) note.pitch = pitch
+    if (graceEl) {
+      note.graceSlash = attr(graceEl, 'slash') === 'yes'
+      const value = noteTypeValue(childText(c, 'type') ?? '', childrenNamed(c, 'dot').length)
+      if (value) note.graceValue = value
+      const previous = toNum(attr(graceEl, 'steal-time-previous'))
+      const following = toNum(attr(graceEl, 'steal-time-following'))
+      if (previous !== undefined && previous > 0) note.stealPrevious = previous
+      if (following !== undefined && following > 0) note.stealFollowing = following
+    }
     const accidental = childText(c, 'accidental')
     if (accidental) note.printedAccidental = accidental
     if (arpeggiate) note.arpeggiate = arpeggiate

@@ -13,6 +13,19 @@ export interface SrcPos {
   readonly at: Rational
 }
 
+/** One child of `<ornaments>`, with the accidental marks that follow it. */
+export interface RawOrnament {
+  readonly name: string
+  /** Accidental mark placed above or below the sign, or without a stated side. */
+  readonly above?: string
+  readonly below?: string
+  readonly unplaced?: string
+  readonly startNote?: string
+  readonly trillStep?: string
+  readonly beats?: number
+  readonly long?: boolean
+}
+
 export interface RawNote {
   readonly partId: string
   /** Order among this part's `<note>` elements (rests included). */
@@ -30,6 +43,12 @@ export interface RawNote {
   readonly unpitched: boolean
   readonly chord: boolean
   readonly grace: boolean
+  readonly graceSlash?: boolean
+  /** Written value of a grace note. */
+  readonly graceValue?: Rational
+  /** `steal-time-previous` / `steal-time-following`, percent. */
+  readonly stealPrevious?: number
+  readonly stealFollowing?: number
   readonly cue: boolean
   readonly tieStart: boolean
   readonly tieStop: boolean
@@ -38,8 +57,8 @@ export interface RawNote {
   readonly fermata: boolean
   /** A caesura after this note (articulation): an unmeasured pause. */
   readonly caesura: boolean
-  /** Names of `<ornaments>` children that need realization ("trill-mark", "tremolo", …). */
-  readonly ornaments: readonly string[]
+  /** `<ornaments>` children ("trill-mark", "tremolo", …), accidental marks folded into them. */
+  readonly ornaments: readonly RawOrnament[]
   readonly fingering?: string
   /** `attack` attribute converted to whole notes (source-resolved performance timing). */
   readonly attack?: Rational

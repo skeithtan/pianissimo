@@ -193,7 +193,7 @@ describe('buildPerformance: notes', () => {
     ])
   })
 
-  it('skips grace notes (zero-length, unsupported region)', () => {
+  it('skips grace notes that belong to no main note (unsupported region)', () => {
     const model = makeModel({
       notes: [
         { at: '0', dur: '0', midi: 50, hand: 'L', grace: true },

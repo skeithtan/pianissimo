@@ -41,6 +41,16 @@ export function diatonicIndex(s: Pick<Spelling, 'step' | 'octave'>): number {
   return s.octave * 7 + STEPS.indexOf(s.step)
 }
 
+const SHARPS: readonly Step[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
+const FLATS: readonly Step[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F']
+
+/** Alteration the key signature gives a step. */
+export function keyAlter(step: Step, fifths: number): number {
+  if (fifths > 0) return SHARPS.slice(0, fifths).includes(step) ? 1 : 0
+  if (fifths < 0) return FLATS.slice(0, -fifths).includes(step) ? -1 : 0
+  return 0
+}
+
 /** Shift a spelling by whole octaves (used for ottava written/sounding conversion). */
 export function shiftOctaves(s: Spelling, octaves: number): Spelling {
   return { step: s.step, alter: s.alter, octave: s.octave + octaves }

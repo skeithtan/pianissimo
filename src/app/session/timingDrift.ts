@@ -81,6 +81,10 @@ export class TimingDrift {
       return
     }
 
+    // An ornament's notes say nothing about the beat (M6).
+    const [last, coming] = [this.#groups[this.#playedGroup], this.#groups[this.#playedGroup + 1]]
+    if ([last, coming].some((g) => g?.ornamentPitches.includes(pitch) || g?.ornamentTail.includes(pitch))) return
+
     // A chord's other pitches don't supply a second timing sample for that onset.
     if (this.#groups[this.#playedGroup]?.pitches.includes(pitch) && !this.#playedPitches.has(pitch)) {
       this.#playedPitches.add(pitch)

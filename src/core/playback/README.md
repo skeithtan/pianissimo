@@ -160,7 +160,8 @@ Test helpers (not exported): `testkit.ts` (`makeModel`, `ManualClock`, `Recordin
   All Notes Off on the app channel only.
 - Note-off velocity 64 ("no release velocity" convention).
 - Accompaniment level 0 mutes notes; pedals still follow when enabled.
-- Grace notes (zero duration, unsupported regions) are not played.
+- Grace notes, mordents, turns and trills are played as strokes at exact positions (`model/ornaments.ts`, M6).
+  Grace notes that belong to no main note (unsupported regions) are not played.
 - Pedal change re-press gap 30 ms at 1×, scaled with tempo like other reference offsets.
 - `msUntilGate` returns 0 once the transport has arrived at/passed the gate (even for an
   `atTime` before arrival); otherwise exact time from `atTime` on the current tempo map ×

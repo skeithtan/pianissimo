@@ -103,7 +103,7 @@ validation) → `read/part.ts` (MusicXML cursor model per part) → `skeleton.ts
 lengths) → `navigation.ts` (D.C./D.S./To Coda/Fine plan from sound attributes, signs and words
 of all parts) → `repeats.ts` (unfold to performance order, following the plan) → `ottava.ts` (scope) → `sourceNotes.ts`
 (written vs sounding pitch, accidental context, clef, velocity) → `performance.ts` (performed
-notes, tie chains, roll groups) → `tempoMap.ts` → `rolls.ts` → `hands.ts` → `events.ts` (key,
+notes, tie chains, roll groups) → `ornaments.ts` (main notes and accepted pitches, M6) → `tempoMap.ts` → `rolls.ts` → `hands.ts` → `events.ts` (key,
 meter, clef maps, pedals, dynamics) → `issues.ts` (unsupported regions, timing issues) →
 `renderXml.ts` / `summary.ts` / `version.ts`. Positions are exact whole notes; after a repeat
 jump, context is what the written score states at the jump target. renderXml has one
@@ -818,7 +818,7 @@ plays), and any other key stops it before being handled as usual.
   `engine.timeline`; volume changes reach the loaded backend and metronome.
 - Import: `noteVoice()` / `noteStaff()` in `read/part.ts` default a missing voice per staff;
   `keyEvents` and `partContext` synthesize the implicit opening key and clefs; endings are chosen
-  before a forward repeat on the same bar. `IMPORTER_VERSION` 0.4.0.
+  before a forward repeat on the same bar. `IMPORTER_VERSION` is now 0.5.0 (ornaments).
 - Storage: `commitImport` keeps a package shared with another piece (`replaceSharedPackage` for
   Review) and clears a version's layouts when its package changes; restore picks the package of
   the winning piece record per version; `getStorage()` wires `historyFailureNotices` (warning

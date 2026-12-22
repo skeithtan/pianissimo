@@ -14,19 +14,24 @@
  *    before the range start (E16), or a held note at a lead-in's start, suppresses nothing there.
  *  - Simultaneous unisons inside the automatic part (Preview: across both hands) merge into one
  *    attack with the loudest velocity and the latest release.
+ *  - Grace notes, mordents, turns and trills are played as strokes (`model/ornaments.ts`), unless the
+ *    main note is only held into the range. They replace or delay its attack.
  *  - Overlapping same-pitch notes keep their own on/off pair; backends count ownership so an
  *    older release never cuts a newer note.
  *  - Velocities are scaled by the accompaniment level (velocity scaling, spec default).
  *  - Pedals are sent in Preview, and in hand practice only when the route allows it
  *    (`sendPedals`). A pedal 'change' is up at the position then down again shortly after.
  */
-import { type Rational, add, cmp, gt, key, lt, min } from '../music/rational'
+import { type Rational, add, cmp, gt, key, lt, min, sub } from '../music/rational'
+import { ornamentsByNote, realizeGrace, realizeSign } from '../model/ornaments'
 import { passageBounds } from '../model/passage'
 import type { PassageRange } from '../model/practice'
 import {
   partnerStaff,
   type Hand,
   type HandSelection,
+  type Ornament,
+  type PerformedNote,
   type PedalKind,
   type PedalMark,
   type ScoreModel,
@@ -152,30 +157,64 @@ function buildNotes(
   }
 
   const drafts = new Map<string, Draft>()
-  for (const n of model.notes) {
-    if (n.grace || n.cue || n.tieHead !== n.index) continue
-    if (partnerStaff(model, n.staff) ? !model.duet?.partner : !auto.includes(n.hand)) continue
-    const c = clip(n.onset, n.soundingDuration, range)
-    if (!c) continue
-    const k = `${key(c.at)}|${n.midi}`
-    if (learnerAttacks.has(k)) continue
-    const offsetSec = lt(n.onset, range.start) ? 0 : Math.max(0, n.refOffsetSec)
+  const attack = (
+    n: PerformedNote,
+    midi: number,
+    from: Rational,
+    to: Rational,
+    offset: number,
+    notes: readonly number[],
+  ) => {
+    const c = clip(from, sub(to, from), range)
+    if (!c) return
+    const k = `${key(c.at)}|${midi}`
+    if (learnerAttacks.has(k)) return
+    const offsetSec = lt(from, range.start) ? 0 : Math.max(0, offset)
     const d = drafts.get(k)
     if (d) {
       d.offsetSec = Math.min(d.offsetSec, offsetSec)
       d.velocity = Math.max(d.velocity, n.velocity)
       if (gt(c.end, d.end)) d.end = c.end
-      d.notes.push(n.index)
+      d.notes.push(...notes)
     } else {
       drafts.set(k, {
         at: c.at,
         offsetSec,
         end: c.end,
         velocity: n.velocity,
-        note: n.midi,
+        note: midi,
         hand: n.hand,
-        notes: [n.index],
+        notes: [...notes],
       })
+    }
+  }
+  const signs = new Map<number, Ornament>()
+  /** Main notes that sound after their written onset, behind grace notes on the beat. */
+  const delayed = new Map<number, Rational>()
+  for (const [index, list] of ornamentsByNote(model)) {
+    const main = model.notes[index]!
+    if (partnerStaff(model, main.staff) ? !model.duet?.partner : !auto.includes(main.hand)) continue
+    if (lt(main.onset, range.start) || !lt(main.onset, range.end)) continue
+    for (const o of list) {
+      if (o.kind !== 'grace') {
+        signs.set(index, o)
+        continue
+      }
+      const { strokes, mainAt } = realizeGrace(model, o, range.start)
+      for (const s of strokes) s.pitches.forEach((p, i) => attack(main, p, s.at, s.end, 0, [s.notes[i]!]))
+      if (gt(mainAt, main.onset)) for (const n of o.chord) delayed.set(n, mainAt)
+    }
+  }
+  for (const n of model.notes) {
+    if (n.grace || n.cue || n.tieHead !== n.index) continue
+    if (partnerStaff(model, n.staff) ? !model.duet?.partner : !auto.includes(n.hand)) continue
+    const at = delayed.get(n.index) ?? n.onset
+    const sign = signs.get(n.index)
+    if (sign && sign.kind !== 'grace') {
+      for (const s of realizeSign(model, sign, at)) attack(n, s.pitches[0]!, s.at, s.end, 0, s.notes)
+    } else {
+      const end = add(n.onset, n.soundingDuration)
+      attack(n, n.midi, at, end, delayed.has(n.index) ? 0 : n.refOffsetSec, [n.index])
     }
   }
 

@@ -108,7 +108,9 @@ syntax and imported score text retain their original punctuation.
   continuations do not carry.
 - **Velocity (M3).** `sound/@dynamics` × 0.9; bare marks use MuseScore's values (p 49, f 96…);
   note `dynamics` attribute overrides; default 80. Dynamics apply part-wide.
-- **Unsupported (M4).** Grace, ornaments (`<ornaments>` except accidental marks), tremolo,
+- **Ornaments (M6, `ornaments.ts`).** Grace notes, mordents, turns and trills become `ScoreModel.ornaments`:
+  the main note, the ornament's sounding pitches, and the file's playback details.
+- **Unsupported (M4).** Grace notes without a main note, other ornaments, tremolo,
   non-integer alter, senza-misura, unpitched notes: bars become `UnsupportedRegion`s; notes stay
   in the model (grace notes as `grace: true`, duration 0). Cue notes (`<cue/>`) are not
   unsupported: they stay in the model as `cue: true` and every consumer skips them (I13).

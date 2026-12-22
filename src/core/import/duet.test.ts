@@ -141,6 +141,7 @@ it.skipIf(!fixtureExists(SCORES + '/' + source))(
     } = await importFixture(source)
     expect(model.sourceNotes.filter((note) => note.grace)).toHaveLength(1)
     expect(model.notes).toHaveLength(2344)
-    expect(model.unsupported.map((region) => region.kind)).toContain('grace')
+    expect(model.ornaments?.map((o) => o.kind)).toEqual(['grace'])
+    expect(model.unsupported).toEqual([])
   },
 )

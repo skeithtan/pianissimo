@@ -11,10 +11,11 @@
  *   MusicXML percentage, DECISIONS M3), else mezzo-forte (80).
  */
 import { ZERO, cmp } from '../music/rational'
-import { STEPS, type Spelling, type Step, spellingToMidi, shiftOctaves } from '../music/pitch'
+import { STEPS, type Spelling, type Step, keyAlter, spellingToMidi, shiftOctaves } from '../music/pitch'
 import type { AccidentalContext, ClefDef, ClefKey, SourceNote } from '../model/score'
 import type { DiagnosticSink } from './diagnostics'
 import type { TimingMark, UnsupportedMark } from './issues'
+import { isResolvedOrnament } from './ornaments'
 import type { OttavaLookup } from './ottava'
 import { PosIndex } from './positions'
 import type { RawClef, RawKey, RawNote, SrcPos } from './read/types'
@@ -22,15 +23,6 @@ import { clampVelocity } from './read/values'
 import type { Skeleton } from './skeleton'
 
 export const DEFAULT_VELOCITY = 80
-
-const SHARPS: readonly Step[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
-const FLATS: readonly Step[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F']
-
-function keyAlter(step: Step, fifths: number): number {
-  if (fifths > 0) return SHARPS.slice(0, fifths).includes(step) ? 1 : 0
-  if (fifths < 0) return FLATS.slice(0, -fifths).includes(step) ? -1 : 0
-  return 0
-}
 
 /** Clef identity for label rules: "G2", "F4", "C3", "G2-8", "F4+15", or the sign for others. */
 export function clefKeyOf(clef: ClefDef): ClefKey {
@@ -162,11 +154,11 @@ export function buildSourceNotes(skeleton: Skeleton, ottavas: OttavaLookup, diag
         unsupported.push({ m: n.m, kind: 'non-piano', detail: 'unpitched notes' })
         continue
       }
-      if (n.grace) unsupported.push({ m: n.m, kind: 'grace', detail: '' })
       if (!Number.isInteger(n.pitch.alter)) unsupported.push({ m: n.m, kind: 'microtone', detail: '' })
-      for (const o of n.ornaments) {
+      for (const { name } of n.ornaments) {
+        if (n.cue || isResolvedOrnament(name, n.ornaments, n.tieStop)) continue
         unsupported.push(
-          o === 'tremolo' ? { m: n.m, kind: 'tremolo', detail: '' } : { m: n.m, kind: 'ornament', detail: o },
+          name === 'tremolo' ? { m: n.m, kind: 'tremolo', detail: '' } : { m: n.m, kind: 'ornament', detail: name },
         )
       }
       if (n.fermata) timing.push({ m: n.m, at: n.at, kind: 'fermata', text: 'fermata' })
