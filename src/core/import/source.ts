@@ -13,7 +13,7 @@ import type { ImportLimits } from './limits'
 import { isZip, mxlRootfiles, resolveEntryPath, ZipReader } from './mxl'
 import { decodeXmlBytes, extensionOf } from './text'
 import { timewiseToPartwise } from './timewise'
-import { attr, childrenNamed, elements, parseXmlDocument, scanProlog, type XmlElement } from './xml'
+import { attr, elements, parseXmlDocument, scanProlog, type XmlElement } from './xml'
 
 export type Packaging = ScoreMeta['packaging']
 
@@ -192,8 +192,4 @@ export function openSource(
     diag.info('packaging-by-content', `${what} has an unusual extension but contains a MusicXML score.`)
   const packaging: Packaging = ext === 'xml' ? 'xml' : 'musicxml'
   return { packaging, documents: [toDocument(SINGLE_DOCUMENT_ID, undefined, root, diag)] }
-}
-
-export function scoreParts(root: XmlElement): XmlElement[] {
-  return childrenNamed(root, 'part')
 }

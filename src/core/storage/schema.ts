@@ -48,7 +48,11 @@ export interface PianissimoDB extends DBSchema {
 export type StoreName = StoreNames<PianissimoDB>
 export type Db = IDBPDatabase<PianissimoDB>
 
-/** Stores that hold user data and travel in an export (the layout cache is derived and excluded). */
+/**
+ * Stores that hold user data and travel in an export. The others stay behind: the layout cache is
+ * derived, `pendingRecordings` are unfinished writes and `libraryState` is about this browser. A
+ * test holds the backup to this list, so a new store must be put on one side or the other.
+ */
 export const EXPORTED_STORES = [
   'pieces',
   'sources',

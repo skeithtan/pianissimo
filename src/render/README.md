@@ -324,7 +324,7 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   rubber band and only stops scroll chaining; locked while browsing is disabled), content scaled
   by the zoom and centered when it fits, systems
   mounted for the visible range ± one viewport with the strip's bounded LRU
-  (`page/segments.ts`, a copy of `SegmentStore` by y). The cursor pill (the strip's,
+  (`page/segments.ts`: `SegmentStore` by y). The cursor pill (the strip's,
   U176, its height fixed per system; `PageGeometry.cursorSpan` stops it at the middle of the gap to a
   neighboring system's content)
   rides on the sheet at the position's x along its system's `CursorPath` (knots = that
@@ -379,11 +379,12 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
 - Reference piece at 565 px requested width: three engravings produce an 1180 px canvas,
   with complete mapping. The dense reference bar expands from 530 to 1145 px and its stacked
   or callout labels drop from 23 to 5. Real reference-tablet timing still needs measurement.
-- **Copied from the strip** (to deduplicate later): note flags + `paintNote`, label painting and
-  visible-label reporting, `withEdge`, loop-handle key stepping, cursor keyboard stepping, the
-  icons, `SegmentStore` (→ `page/segments.ts`). Corrections are shared, not copied
-  (`shared/corrections.ts`: page labels use their system's staves and marks).
-  Imported unchanged: `CursorPath`, `snap.ts`, `loop.ts`, `scroll.ts` helpers.
+- **Shared with the strip**: both views extend `ScoreView` (`shared/ScoreView.ts`), which has the note
+  states, labels, corrections, reminders, Memorize's cover, the cursor and loop elements, the loop
+  handles' keys and the frame. `StripSegmentStore` and `PageSegmentStore` (`segments.ts` beside each
+  view) extend `SegmentStore` (`shared/segments.ts`) and only say how a segment is found, numbered and
+  placed. Put a change that suits both views there; the cursor's place, scrolling, zoom and gestures
+  are each view's own. A shared field must not be declared again in a view: that resets it.
 - Not done: dragging the playhead across systems (keyboard only); the ottava
   reminder is one pill at the cursor (the strip has one per staff); pinch is synthetic-tested only.
 

@@ -4,13 +4,13 @@ Main-thread MIDI input and route setup. Framework-free; DOM types only through t
 Web MIDI shapes in `webmidi.ts` (Chrome's `MIDIAccess` and MIDIWeb's polyfill both fit them).
 Excluded from the worker tsconfig.
 
-## Public API (`index.ts`)
+## Public API
 
 | Export | Purpose |
 | --- | --- |
 | `MidiInputEvent`, `CC_*` (`types.ts`, shared contract) | Decoded, sequenced input events (consumed once by the engine). |
 | `MidiAdapter` | Feature detection, `request()` (sysex off, one in-flight request), `permission()` (`granted`/`denied`/`prompt`/`unknown`), `inputs()`/`outputs()`, `selectInput`/`selectOutput`, `output` (connected selected port or null), `subscribe` (decoded events, in order), `onRoute` (input/output disconnected/reconnected), `onPortsChanged`, `onStatus`, `physical`, `lastSeq`, `dispose`. |
-| `isWebMidiSupported`, `MIDI_*_EXPLANATION`, `MIDI_BLUETOOTH_HINT` | Status texts for the Connection view. |
+| `isWebMidiSupported`, `MIDI_*_EXPLANATION` | Status texts for the Connection view. |
 | `MidiDecoder`, `noteOnBytes`/`noteOffBytes`/`ccBytes` | Byte decoding with a monotonically increasing `seq`; output byte builders. |
 | `PhysicalState` | Held keys per channel, keys sounding only through sustain, controller values, `isClean()`, release/change listeners. |
 | `HintPedalLearner`, `HintPedalConfirmation`, `HintPedalTrigger`, `withInversion`, `withThreshold` | "Set hint pedal": learn controller/channel/threshold/inversion, confirm with a test press, fire once per press. |
@@ -62,7 +62,7 @@ Excluded from the worker tsconfig.
 | Hint pedal learning, once-per-press, inversion, threshold, missing middle pedal text | ✅ · 🔒 which CCs/ranges the real piano sends |
 | Echo test without discarding human presses; graded accompaniment rule | ✅ · 🔒 real route echo behavior |
 | Play test note | ✅ · 🔒 audible confirmation is by the user on the piano |
-| BLE pairing | Not done by the site (OS/browser), per spec; `MIDI_BLUETOOTH_HINT` explains it |
+| BLE pairing | Not done by the site (OS/browser), per spec |
 
 ## Decisions and interpretations
 

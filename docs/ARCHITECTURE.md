@@ -732,7 +732,8 @@ plays), and any other key stops it before being handled as usual.
   `render/keyboard` draws all 88 keys (U15). `app/session/output.ts` resolves Auto (S4).
 - Routing: `app/routes.ts` (parse/format) and `app/router.ts` (signal ⇄ URL sync, started in
   `boot.ts`) (A10). `?connection` is Settings on Piano and sound (`connectionOpen`, C8, U143).
-  Portrait page mode (U40): `render/page/PageView` implements the same strip contract over a
+  Portrait page mode (U40): `render/page/PageView` implements the same strip contract (both extend
+  `render/shared/ScoreView`) over a
   page layout (`PrepareOptions.mode: 'page'`, one segment per system); `views/practice/useOrientation`
   picks the view, and a rotation re-prepares and recreates it at the current position.
   Portrait engraving reuses SVG text widths across systems at the same x within one pass

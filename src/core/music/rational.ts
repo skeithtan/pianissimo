@@ -56,10 +56,6 @@ export const isZero = (a: Rational): boolean => a.n === 0
 
 export const toNumber = (a: Rational): number => a.n / a.d
 
-/** MusicXML `<duration>` in divisions-per-quarter → whole notes. */
-export const fromDivisions = (duration: number, divisionsPerQuarter: number): Rational =>
-  rat(duration, divisionsPerQuarter * 4)
-
 /** Stable string key, e.g. for Map lookups: "3/8". */
 export const key = (a: Rational): string => `${a.n}/${a.d}`
 

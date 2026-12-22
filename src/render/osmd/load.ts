@@ -36,8 +36,3 @@ export function loadOsmd(): Promise<OsmdModule> {
   })
   return pending
 }
-
-/** True once the module promise has settled successfully (for load-time accounting). */
-export function osmdRequested(): boolean {
-  return pending !== undefined
-}

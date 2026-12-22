@@ -7,11 +7,6 @@
 
 let shared: AudioContext | null = null
 
-/** True when the browser offers Web Audio. */
-export function isWebAudioSupported(): boolean {
-  return typeof globalThis.AudioContext === 'function'
-}
-
 /**
  * Get (or create) the shared context and resume it. Call from a user gesture handler the
  * first time. `create` is injectable for tests.

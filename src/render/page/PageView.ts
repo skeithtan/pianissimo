@@ -1,5 +1,3 @@
-import { pianoForStaff } from '../../core/model/score'
-import { bindScoreLanguage } from '../shared/scoreLanguage'
 /**
  * Portrait page mode (DECISIONS "Portrait page mode"): the score as an engraved page — systems
  * wrapped to the width and stacked, scrolling vertically — with the cursor moving along the
@@ -35,18 +33,9 @@ import { bindScoreLanguage } from '../shared/scoreLanguage'
 import type { TimingDirection } from '../../core/model/practice'
 import type { Rational } from '../../core/music/rational'
 import { toNumber } from '../../core/music/rational'
-import { canvasMeasurer, estimateMeasurer, loadLabelFont, type TextMeasurer } from '../labels/metrics'
-import {
-  CORRECTION_LEAVE_MS,
-  CORRECTION_STAGGER_MS,
-  buildCorrection,
-  correctionsKey,
-  layoutCorrections,
-  type CorrectionMark,
-} from '../shared/corrections'
-import { REMINDER_LEAVE_MS, buildReminder, layoutReminders, remindersKey, type ReminderMark } from '../shared/reminders'
-import { MemoryCover, type MemoryCoverWindow } from '../shared/memoryCover'
-import { clampRange, sameRange, tapSelect, type LoopRange } from '../strip/loop'
+import { loadLabelFont } from '../labels/metrics'
+import { MemoryCover } from '../shared/memoryCover'
+import { sameRange, tapSelect, type LoopRange } from '../strip/loop'
 import { occAtPosition } from '../strip/scroll'
 import {
   buildLoopKnots,
@@ -55,12 +44,13 @@ import {
   knotAtPosition,
   knotInBar,
   nearestKnot,
-  passageFromKnots,
   passagePositions,
   type CursorKnots,
   type LoopKnots,
 } from '../strip/snap'
-import type { StripOptions, StripStats, LoopSelectMode } from '../strip/StripView'
+import type { StripOptions, StripStats } from '../strip/StripView'
+import { bindScoreLanguage } from '../shared/scoreLanguage'
+import { CLEAR_SMALL_PX, FOLLOW_MAX_STEP, ScoreView, TAP_SLOP, div, r2 } from '../shared/ScoreView'
 import { ACTION_RADIUS, staffGap } from '../shared/cursorAction'
 import { TimingCue } from '../shared/timingCue'
 import {
@@ -73,18 +63,10 @@ import {
   runUp,
   type CountInShown,
 } from '../shared/countIn'
-import {
-  collectPieces,
-  lineOf,
-  startRespace,
-  wider,
-  type RespaceRun,
-  type RespaceSnapshot,
-  type ScreenFrame,
-} from '../shared/respace'
-import type { LabelBox, PreparedLayout } from '../types'
+import { collectPieces, lineOf, startRespace, wider, type RespaceSnapshot, type ScreenFrame } from '../shared/respace'
+import type { PreparedLayout } from '../types'
 import { PAGE_GUTTER, PageGeometry, type Band } from './geometry'
-import { PageSegmentStore, type MountedSegment } from './segments'
+import { PageSegmentStore } from './segments'
 import '../strip/strip.css'
 import './page.css'
 
@@ -117,15 +99,6 @@ export const MAX_MAGNIFY = 4
 
 export type PageStats = StripStats
 
-const SVG_NS = 'http://www.w3.org/2000/svg'
-// Note flags and their classes: COPIED from StripView (same values and class names).
-const TARGET = 1
-const ACCEPTED = 2
-const FLAG_CLASSES: readonly [number, string][] = [
-  [TARGET, 'pn-target'],
-  [ACCEPTED, 'pn-acc'],
-]
-const TAP_SLOP = 8
 /** Touch events exist (iOS, Android): touch pinches of an image-zoomed page come from them. */
 const TOUCH_EVENTS = typeof window !== 'undefined' && 'ontouchstart' in window
 const clampMagnify = (m: number): number => Math.max(1, Math.min(MAX_MAGNIFY, Number.isFinite(m) ? m : 1))
@@ -135,10 +108,6 @@ export const PAGE_PAD_TOP = 16
 const SCROLL_MS = 300
 /** `--ease-standard` (global.css); read from the theme when available. */
 const EASE_STANDARD = 'cubic-bezier(0.4, 0, 0.2, 1)'
-/** Below this band width on screen (px) the loop's ✕ is drawn small (U14). */
-const CLEAR_SMALL_PX = 150
-/** Consecutive `smooth: false` calls advancing at most this far are one motion (R12). */
-const FOLLOW_MAX_STEP = 0.25
 /** A held loop handle scrolls within this distance of a viewport edge. */
 const HANDLE_SCROLL_ZONE = 48
 const HANDLE_SCROLL_SPEED = 600
@@ -152,62 +121,17 @@ const CONTACT_LOST_MS = 1000
 /** The ottava reminder's distance from the cursor (screen px). */
 const REMINDER_GAP = 18
 
-interface LabelNode {
-  readonly text: SVGTextElement
-  readonly leader: SVGLineElement | null
-  str: string
-  opacity: number
-}
-
-const icon = {
-  left: '<svg viewBox="0 0 18 30" aria-hidden="true"><path d="M13 4L4 15l9 11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  right:
-    '<svg viewBox="0 0 18 30" aria-hidden="true"><path d="M5 4l9 11-9 11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  clear:
-    '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 8l18 18M26 8L8 26" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
-  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  repeat:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3 3-3 3M4 11.5v-1a5 5 0 0 1 5-5h11M7 21.5l-3-3 3-3M20 12.5v1a5 5 0 0 1-5 5H4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-}
-
-export class PageView {
-  private readonly layout: PreparedLayout
-  private readonly opts: PageOptions
+export class PageView extends ScoreView<PageOptions> {
   private readonly geo: PageGeometry
-  private readonly root: HTMLDivElement
   private readonly scroller: HTMLDivElement
   private readonly sheet: HTMLDivElement
-  private readonly content: HTMLDivElement
   private readonly loopLayer: HTMLDivElement
-  private readonly segLayer: HTMLDivElement
-  private readonly reminderLayer: HTMLDivElement
-  private readonly corrLayer: HTMLDivElement
   private readonly overlay: HTMLDivElement
-  private readonly cursorEl: HTMLDivElement
-  private readonly timingCue: TimingCue
+  protected readonly timingCue: TimingCue
   private readonly countDots: CountInDots
   /** Keep time's spotlight: in the overlay under the cursor, so it rides the sheet. */
   private readonly countSpot: CountInSpot
-  private readonly cursorBtn: HTMLButtonElement
-  private readonly cursorGrip: HTMLDivElement
-  private readonly readoutEl: HTMLDivElement
-  private readonly startHandle: HTMLButtonElement
-  private readonly endHandle: HTMLButtonElement
-  private readonly clearBtn: HTMLButtonElement
-  private readonly store: PageSegmentStore
-
-  private readonly flags: Uint8Array
-  private readonly dirtyNotes = new Set<number>()
-  private readonly lists = new Map<number, ReadonlySet<number>>()
-  private readonly marks = new Map<number, SVGEllipseElement>()
-
-  private readonly noteText = new Map<number, string>()
-  private readonly noteOpacity: Float32Array
-  private readonly visibleOpacityNotes = new Set<number>()
-  private readonly dirtyLabels = new Set<number>()
-  private readonly labelNodes = new Map<number, LabelNode>()
-  private visibleLabelIds = new Set<number>()
-  private labelsChanged = true
+  protected readonly store: PageSegmentStore
 
   /** Musical position of the cursor and where it is drawn (system, layout x). */
   private cursorPos: number
@@ -218,17 +142,12 @@ export class PageView {
   private countIn: { startX: number; after: number; from: number; t0: number } | null = null
   /** The first bar the spotlight leaves lit: its system and layout x. */
   private spotBar: { system: number; x0: number; x1: number } | null = null
-  private cursorAction = false
   /** The page should bring the current system to its resting place in the next frame. */
   private followRequest: 'smooth' | 'instant' | null = 'instant'
   private followXRequest = true
   private lastSystem = -1
-  private readonly reducedMotion =
-    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   private readonly ease: string
 
-  /** The scale shown: `requestedZoom`, or less when `fitWidth` needs it (`fitted`). */
-  private scale: number
   /** The zoom asked for (option, `setZoom`, pinch, ctrl-wheel), the one reported and saved. */
   private requestedZoom: number
   private hostW = 0
@@ -254,7 +173,6 @@ export class PageView {
     gx: NaN,
     actionTop: NaN,
   }
-  private browsing = false
   private browseEnabled = false
   /** Browsing was disabled during a learner's scroll: the lock waits until it settles. */
   private lockPending = false
@@ -273,30 +191,14 @@ export class PageView {
   private settleTimer: ReturnType<typeof setTimeout> | null = null
   /** The ottava reminder pill's width (px), measured when its text changes. */
   private reminderW = 0
-  private ottavaSpans: number[] = []
   private readonly ottavaBoxes = new Map<number, HTMLDivElement>()
   private readonly reminders = new Map<number, HTMLDivElement>()
 
-  private corrKey = ''
-  private pendingCorrections: readonly CorrectionMark[] | null = null
-  private corrLeaveTimer: ReturnType<typeof setTimeout> | null = null
-  private corrMeasurer: TextMeasurer | null = null
-  private reminderKey = ''
-  private pendingReminders: readonly ReminderMark[] | null = null
-  private reminderLeaveTimer: ReturnType<typeof setTimeout> | null = null
-
-  private loop: LoopRange | null = null
   private loopShown: { r: LoopRange | null; show: boolean; scale: number } = { r: null, show: false, scale: NaN }
   private readonly bandEls: HTMLDivElement[] = []
   private snapSource: readonly Rational[] | null = null
   private readonly cursorKnotCache = new Map<number, CursorKnots>()
   private readonly loopKnotCache = new Map<number, LoopKnots>()
-  private globalLoopKnots: LoopKnots
-  private cursorDraggable = false
-  private noteTaps = false
-  private loopEditable = true
-  private selectMode: LoopSelectMode = 'off'
-  private tapAnchor: number | null = null
 
   private readonly pointers = new Map<number, { x: number; y: number }>()
   private gesture: {
@@ -355,76 +257,29 @@ export class PageView {
   private cursorScrollSpeed = 0
   private zoomTimer: ReturnType<typeof setTimeout> | null = null
 
-  private respace: RespaceRun | null = null
-  /** Memorize's cover (`setMemoryCover`), built the first time it is asked for. */
-  private memory: MemoryCover | null = null
   private cursorRespace: {
     readonly geo: PageGeometry
     readonly prev: ScreenFrame
     readonly next: ScreenFrame
   } | null = null
 
-  private frame = 0
-  private destroyed = false
-  private readonly resize: ResizeObserver | undefined
-  private readonly cleanup: (() => void)[] = []
-
   constructor(host: HTMLElement, layout: PreparedLayout, opts: PageOptions = {}) {
-    this.layout = layout
-    this.opts = opts
+    super(host, layout, opts, { root: 'pn-strip pn-page pn-instant', content: 'pn-page-content' })
     this.geo = new PageGeometry(layout)
-    this.flags = new Uint8Array(layout.notes.length)
-    this.noteOpacity = new Float32Array(layout.notes.length)
     this.requestedZoom = this.clampZoom(opts.initialZoom ?? 1)
     this.magnify = opts.imageZoom ? clampMagnify(opts.initialMagnify ?? 1) : 1
     this.scale = this.requestedZoom * this.magnify
     this.cursorPos = layout.occurrences[0]?.start ?? 0
     this.cursor = this.geo.cursorAt(this.cursorPos)
-    this.globalLoopKnots = buildLoopKnots(layout.occurrences, null)
     const doc = host.ownerDocument
-    const div = (cls: string): HTMLDivElement => {
-      const d = doc.createElement('div')
-      d.className = cls
-      return d
-    }
-
-    this.root = div('pn-strip pn-page pn-instant')
-    this.root.setAttribute('role', 'group')
-    this.scroller = div('pn-page-scroll pn-page-locked')
+    this.scroller = div(doc, 'pn-page-scroll pn-page-locked')
     this.scroller.setAttribute('data-testid', 'page-scroll')
-    this.sheet = div('pn-page-sheet')
-    this.content = div('pn-page-content')
-    this.content.style.width = `${layout.width}px`
-    this.content.style.height = `${layout.height}px`
-    this.loopLayer = div('pn-page-loops')
-    this.segLayer = div('pn-segs')
-    this.reminderLayer = div('pn-reminders')
-    this.reminderLayer.setAttribute('aria-hidden', 'true')
-    this.corrLayer = div('pn-corrs')
-    this.corrLayer.setAttribute('aria-hidden', 'true')
+    this.sheet = div(doc, 'pn-page-sheet')
+    this.loopLayer = div(doc, 'pn-page-loops')
     this.content.append(this.loopLayer, this.reminderLayer, this.segLayer, this.corrLayer)
 
     // Screen-px overlay riding with the page: cursor, loop handles and ✕ keep their size at any zoom.
-    this.overlay = div('pn-page-over')
-    this.cursorEl = div('pn-cursor')
-    const bar = div('pn-cursor-bar')
-    const grip = div('pn-cursor-grip')
-    grip.setAttribute('data-testid', 'cursor-grip')
-    grip.setAttribute('role', 'slider')
-    grip.setAttribute('aria-orientation', 'horizontal')
-    grip.tabIndex = 0
-    grip.toggleAttribute('inert', true)
-    this.cursorGrip = grip
-    this.readoutEl = div('pn-cursor-readout')
-    this.readoutEl.setAttribute('aria-hidden', 'true')
-    this.cursorBtn = this.button('pn-cursor-action', icon.repeat, '')
-    this.cursorBtn.toggleAttribute('inert', true)
-    // Without a handler the button is never shown, so it is not in the DOM.
-    this.cursorEl.append(bar, grip, this.readoutEl)
-    if (opts.onCursorAction) this.cursorEl.append(this.cursorBtn)
-    this.startHandle = this.button('pn-loop-ctl pn-handle pn-handle-start', icon.left, '')
-    this.endHandle = this.button('pn-loop-ctl pn-handle pn-handle-end', icon.right, '')
-    this.clearBtn = this.button('pn-loop-ctl pn-loop-clear', icon.clear, '')
+    this.overlay = div(doc, 'pn-page-over')
     for (const el of [this.startHandle, this.endHandle, this.clearBtn]) el.style.display = 'none'
     this.overlay.append(this.cursorEl, this.startHandle, this.endHandle, this.clearBtn)
     this.countSpot = new CountInSpot(this.overlay, this.cursorEl)
@@ -432,13 +287,9 @@ export class PageView {
     this.sheet.append(this.content, this.overlay)
     this.scroller.append(this.sheet)
     this.root.append(this.scroller)
-    if (opts.returnButton !== false) {
-      const ret = this.button('pn-score-action pn-return', `${icon.back}<span></span>`, '')
-      ret.addEventListener('click', () => this.returnToCurrent())
-      this.root.append(ret)
-    }
+    this.addReturnButton()
     this.cleanup.push(bindScoreLanguage(this.root, opts))
-    this.timingCue = new TimingCue(host, this.root, bar)
+    this.timingCue = new TimingCue(host, this.root, this.cursorBar)
     this.countDots = new CountInDots(this.timingCue.layer)
 
     this.store = new PageSegmentStore(
@@ -538,51 +389,7 @@ export class PageView {
     this.schedule()
   }
 
-  setCursorAction(visible: boolean): void {
-    if (visible === this.cursorAction) return
-    this.cursorAction = visible
-    this.cursorEl.classList.toggle('pn-action-on', visible)
-    if (visible) this.schedule()
-    this.cursorBtn.toggleAttribute('inert', !visible)
-  }
-
-  setTargets(notes: readonly number[]): void {
-    this.setFlag(TARGET, notes)
-  }
-
-  setAccepted(notes: readonly number[]): void {
-    this.setFlag(ACCEPTED, notes)
-    if (this.memory) {
-      this.memory.setAccepted(notes)
-      if (this.memory.dirty) this.schedule()
-    }
-  }
-
-  /**
-   * Memorize (see `StripView.setMemoryCover`): on the page the cover lies over each system's staves,
-   * from after its clef and key: the systems before the shown stretch and after it whole, the
-   * stretch's first and last systems up to its edges. null removes the cover.
-   */
-  setMemoryCover(cover: MemoryCoverWindow | null): void {
-    if (!cover && !this.memory) return
-    if (cover) {
-      this.respace?.cancel()
-      this.memory ??= this.buildMemory()
-    }
-    const m = this.memory!
-    const was = m.on
-    m.set(cover)
-    if (!m.dirty) return
-    if (was !== m.on) {
-      this.root.classList.toggle('pn-memory', m.on)
-      // The loop band shows over the cover, its outline and tint never the notes beneath.
-      if (cover) this.content.append(this.loopLayer)
-      else this.content.insertBefore(this.loopLayer, this.content.firstChild)
-    }
-    this.schedule()
-  }
-
-  private buildMemory(): MemoryCover {
+  protected buildMemory(): MemoryCover {
     const L = this.layout
     const occs = L.occurrences
     const m = new MemoryCover(
@@ -608,9 +415,13 @@ export class PageView {
       (occ) => occs[occ]?.system ?? 0,
       { reducedMotion: this.reducedMotion },
     )
-    m.setAccepted([...(this.lists.get(ACCEPTED) ?? [])])
     this.content.insertBefore(m.el, this.corrLayer.nextSibling)
     return m
+  }
+
+  protected raiseLoop(raised: boolean): void {
+    if (raised) this.content.append(this.loopLayer)
+    else this.content.insertBefore(this.loopLayer, this.content.firstChild)
   }
 
   setTimingCue(direction: TimingDirection | null, enabled = direction !== null): void {
@@ -677,91 +488,14 @@ export class PageView {
     this.root.classList.toggle('pn-review', on)
   }
 
-  setCorrections(marks: readonly CorrectionMark[]): void {
-    const key = correctionsKey(marks)
-    if (key === this.corrKey) return
-    this.corrKey = key
-    this.pendingCorrections = marks
-    this.schedule()
-  }
-
-  setReminders(marks: readonly ReminderMark[]): void {
-    const key = remindersKey(marks)
-    if (key === this.reminderKey) return
-    this.reminderKey = key
-    this.pendingReminders = marks
-    this.schedule()
-  }
-
-  setOttavaEmphasis(spans: readonly number[]): void {
-    const next = [...new Set(spans)].filter((s) => this.layout.ottavas[s]).sort((a, b) => a - b)
-    if (next.length === this.ottavaSpans.length && next.every((s, i) => s === this.ottavaSpans[i])) return
-    const prev = this.ottavaSpans
-    this.ottavaSpans = next
-    for (const seg of this.store.mounted.values()) {
-      for (const s of prev) if (!next.includes(s)) seg.ottava.get(s)?.forEach((el) => el.classList.remove('pn-ott-on'))
-      for (const s of next) seg.ottava.get(s)?.forEach((el) => el.classList.add('pn-ott-on'))
-    }
-    this.schedule()
-  }
-
-  setLabels(texts: ReadonlyMap<number, string>): void {
-    for (const n of this.noteText.keys()) if (!texts.has(n)) this.touchNoteLabel(n)
-    for (const [n, t] of texts) if (this.noteText.get(n) !== t) this.touchNoteLabel(n)
-    this.noteText.clear()
-    for (const [n, t] of texts) if (t) this.noteText.set(n, t)
-    this.schedule()
-  }
-
-  setLabelOpacity(opacity: ReadonlyMap<number, number>): void {
-    for (const n of this.visibleOpacityNotes) {
-      if (!opacity.has(n)) {
-        this.noteOpacity[n] = 0
-        this.touchNoteLabel(n)
-      }
-    }
-    this.visibleOpacityNotes.clear()
-    for (const [n, v] of opacity) {
-      if (n < 0 || n >= this.noteOpacity.length) continue
-      const o = v > 0 ? Math.min(1, v) : 0
-      if (this.noteOpacity[n] !== Math.fround(o)) {
-        this.noteOpacity[n] = o
-        this.touchNoteLabel(n)
-      }
-      if (o > 0) this.visibleOpacityNotes.add(n)
-    }
-    if (this.dirtyLabels.size) this.schedule()
-  }
-
-  setLoop(range: LoopRange | null): void {
-    const r = range ? clampRange(range, this.layout.occurrences.length) : null
-    if (sameRange(r, this.loop)) return
-    // A handle held meanwhile was editing the old loop: its drag ends without committing.
-    this.endHandleDrag()
-    this.loop = r
-    this.schedule()
-  }
-
   setSnapPositions(onsets: readonly Rational[]): void {
     if (onsets === this.snapSource) return
     this.endHandleDrag()
     this.snapSource = onsets
     this.cursorKnotCache.clear()
     this.loopKnotCache.clear()
-    this.globalLoopKnots = buildLoopKnots(this.layout.occurrences, onsets)
+    this.loopKnots = buildLoopKnots(this.layout.occurrences, onsets)
     if (this.cursorDrag?.moved) this.cancelCursorDrag()
-  }
-
-  setCursorDraggable(enabled: boolean): void {
-    if (enabled === this.cursorDraggable) return
-    this.cursorDraggable = enabled
-    this.cursorEl.classList.toggle('pn-cursor-draggable', enabled)
-    this.cursorGrip.toggleAttribute('inert', !enabled)
-    if (!enabled && this.cursorDrag) this.cancelCursorDrag()
-  }
-
-  setNoteTaps(enabled: boolean): void {
-    this.noteTaps = enabled
   }
 
   setLoopEditable(editable: boolean): void {
@@ -769,13 +503,6 @@ export class PageView {
     this.root.classList.toggle('pn-loop-locked', !editable)
     if (!editable) this.endHandleDrag()
     this.schedule()
-  }
-
-  setLoopSelectMode(mode: LoopSelectMode): void {
-    if (mode === this.selectMode) return
-    this.selectMode = mode
-    this.tapAnchor = null
-    this.opts.onLoopSelectModeChange?.(mode)
   }
 
   /**
@@ -800,19 +527,6 @@ export class PageView {
   setZoom(scale: number): void {
     if (this.opts.imageZoom) this.magnifyTo(scale / this.fitted(this.requestedZoom))
     else this.userZoom(scale)
-  }
-
-  zoom(): number {
-    return this.scale
-  }
-
-  isBrowsing(): boolean {
-    return this.browsing
-  }
-
-  /** Scrolling the page leaves its notation-anchored cursor at the current musical position. */
-  browsedPosition(): Rational | null {
-    return null
   }
 
   /** Asked for (the Return button, a Start, a seek): it also ends a learner's scroll still gliding. */
@@ -860,35 +574,9 @@ export class PageView {
     return rect.left + this.gutter() + this.cursor.x * this.scale
   }
 
-  visibleLabels(): number[] {
-    const out: number[] = []
-    for (const id of this.visibleLabelIds) out.push(...this.layout.labels[id]!.notes)
-    return out.sort((a, b) => a - b)
-  }
-
-  stats(): PageStats {
-    return {
-      segments: this.layout.segments.length,
-      mountedSegments: this.store.mounted.size,
-      mountedNodes: this.store.mountedNodes(),
-      cachedSegments: this.store.cachedCount(),
-      cachedBytes: this.store.cachedBytes(),
-      labelNodes: this.labelNodes.size,
-      parsedSegments: this.store.parsed,
-      domNodes: this.root.getElementsByTagName('*').length,
-    }
-  }
-
   /** The current system index (tests, diagnostics). */
   currentSystem(): number {
     return this.cursor.system
-  }
-
-  flushFrame(): void {
-    if (!this.frame || this.destroyed) return
-    cancelAnimationFrame(this.frame)
-    this.frame = 0
-    this.flush()
   }
 
   flushNow(): void {
@@ -900,11 +588,6 @@ export class PageView {
   }
 
   // ---------------------------------------------------------------- respacing (R3 revised)
-
-  /** A replacement waits for an active glide instead of snapping its slices to their end. */
-  whenRespaced(): Promise<void> {
-    return this.respace?.finished ?? Promise.resolve()
-  }
 
   /** See `StripView.respaceSnapshot`. A follow glide is captured at its visible frame. */
   respaceSnapshot(next: PreparedLayout): RespaceSnapshot | null {
@@ -984,11 +667,6 @@ export class PageView {
     }
   }
 
-  /** See `StripView.holdLabels`. */
-  holdLabels(on: boolean): void {
-    this.root.classList.toggle('pn-labels-held', on)
-  }
-
   /** Layout px → root px as last applied (the scroller fills the root). */
   private screenFrame(): ScreenFrame {
     const s = this.scale
@@ -1005,49 +683,16 @@ export class PageView {
     }
   }
 
-  destroy(): void {
-    this.destroyed = true
+  override destroy(): void {
+    super.destroy()
     this.stopHandleScroll()
     this.stopCursorScroll()
-    this.respace?.cancel()
-    if (this.frame) cancelAnimationFrame(this.frame)
-    if (this.corrLeaveTimer) clearTimeout(this.corrLeaveTimer)
-    if (this.reminderLeaveTimer) clearTimeout(this.reminderLeaveTimer)
     if (this.zoomTimer) clearTimeout(this.zoomTimer)
     if (this.settleTimer) clearTimeout(this.settleTimer)
     this.glideAnim?.cancel()
-    this.resize?.disconnect()
-    for (const off of this.cleanup) off()
-    this.store.destroy()
-    this.timingCue.destroy()
-    this.memory?.destroy()
   }
 
   // ---------------------------------------------------------------- state helpers
-
-  private setFlag(flag: number, notes: readonly number[]): void {
-    const next = new Set(notes.filter((n) => n >= 0 && n < this.flags.length))
-    const prev = this.lists.get(flag) ?? new Set<number>()
-    for (const n of prev) {
-      if (!next.has(n)) {
-        this.flags[n]! &= ~flag
-        this.dirtyNotes.add(n)
-      }
-    }
-    for (const n of next) {
-      if (!prev.has(n)) {
-        this.flags[n]! |= flag
-        this.dirtyNotes.add(n)
-      }
-    }
-    this.lists.set(flag, next)
-    if (this.dirtyNotes.size) this.schedule()
-  }
-
-  private touchNoteLabel(n: number): void {
-    const label = this.layout.notes[n]?.label
-    if (label !== undefined && label >= 0) this.dirtyLabels.add(label)
-  }
 
   private clampZoom(s: number): number {
     const min = this.opts.minZoom ?? 0.5
@@ -1192,17 +837,9 @@ export class PageView {
     return Math.ceil(content + Math.max(PAGE_PAD_TOP, this.hostH * 0.5))
   }
 
-  private schedule(): void {
-    if (this.frame || this.destroyed) return
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0
-      this.flush()
-    })
-  }
-
   // ---------------------------------------------------------------- frame
 
-  private flush(): void {
+  protected flush(): void {
     if (this.destroyed) return
     const L = this.layout
     const s = this.scale
@@ -1436,144 +1073,7 @@ export class PageView {
     this.applied.actionTop = top
   }
 
-  private applyNotes(): void {
-    if (!this.dirtyNotes.size) return
-    for (const n of this.dirtyNotes) {
-      const g = this.layout.notes[n]
-      const seg = g ? this.store.mounted.get(this.store.segmentOfOcc(g.occ)) : undefined
-      if (seg) this.paintNote(seg, n)
-    }
-    this.dirtyNotes.clear()
-  }
-
-  // COPIED from StripView.paintNote (same classes and halo geometry).
-  private paintNote(seg: MountedSegment, n: number): void {
-    const f = this.flags[n]!
-    const head = seg.heads.get(n)
-    if (head) for (const [bit, cls] of FLAG_CLASSES) head.classList.toggle(cls, (f & bit) !== 0)
-    const markCls = f & ACCEPTED ? 'pn-ring' : f & TARGET ? 'pn-halo' : ''
-    let mark = this.marks.get(n)
-    if (!markCls) {
-      if (mark) {
-        mark.remove()
-        this.marks.delete(n)
-      }
-      return
-    }
-    const g = this.layout.notes[n]!
-    if (!mark) {
-      mark = seg.marks.ownerDocument.createElementNS(SVG_NS, 'ellipse')
-      mark.setAttribute('cx', String(r2(g.head.x + g.head.w / 2)))
-      mark.setAttribute('cy', String(r2(g.head.y + g.head.h / 2)))
-      mark.setAttribute('rx', String(r2(g.head.w * 0.5 + 4)))
-      mark.setAttribute('ry', String(r2(g.head.h * 0.5 + 3.5)))
-      seg.marks.append(mark)
-      this.marks.set(n, mark)
-    }
-    if (mark.getAttribute('class') !== markCls) mark.setAttribute('class', markCls)
-  }
-
-  private onAttached(seg: MountedSegment): void {
-    for (const n of seg.heads.keys()) this.paintNote(seg, n)
-    for (const [s, els] of seg.ottava) {
-      const on = this.ottavaSpans.includes(s)
-      els.forEach((el) => el.classList.toggle('pn-ott-on', on))
-    }
-    for (let id = seg.data.labelStart; id < seg.data.labelEnd; id++) this.paintLabel(seg, id)
-    this.labelsChanged = true
-  }
-
-  private onDetaching(seg: MountedSegment): void {
-    for (const n of seg.heads.keys()) {
-      const m = this.marks.get(n)
-      if (m) {
-        m.remove()
-        this.marks.delete(n)
-      }
-    }
-    for (let id = seg.data.labelStart; id < seg.data.labelEnd; id++) {
-      const node = this.labelNodes.get(id)
-      if (!node) continue
-      node.text.remove()
-      node.leader?.remove()
-      this.labelNodes.delete(id)
-    }
-    this.labelsChanged = true
-  }
-
-  // ---------------------------------------------------------------- labels (COPIED from StripView)
-
-  private labelState(label: LabelBox): { text: string; opacity: number } {
-    let text = ''
-    let opacity = 0
-    for (const n of label.notes) {
-      const o = this.noteOpacity[n] ?? 0
-      if (o > opacity) opacity = o
-      if (!text) text = this.noteText.get(n) ?? ''
-    }
-    return { text, opacity }
-  }
-
-  private applyLabels(): void {
-    if (!this.dirtyLabels.size) return
-    for (const id of this.dirtyLabels) {
-      const label = this.layout.labels[id]
-      if (!label) continue
-      const seg = this.store.mounted.get(this.store.segmentOfOcc(label.occ))
-      if (seg) this.paintLabel(seg, id)
-    }
-    this.dirtyLabels.clear()
-    this.labelsChanged = true
-  }
-
-  private paintLabel(seg: MountedSegment, id: number): void {
-    const label = this.layout.labels[id]!
-    const { text, opacity } = this.labelState(label)
-    let node = this.labelNodes.get(id)
-    if (opacity <= 0 || !text) {
-      if (node) {
-        node.text.remove()
-        node.leader?.remove()
-        this.labelNodes.delete(id)
-      }
-      return
-    }
-    if (!node) {
-      const doc = seg.labels.ownerDocument
-      const t = doc.createElementNS(SVG_NS, 'text')
-      t.setAttribute('class', 'pn-label')
-      t.setAttribute('x', String(label.tx))
-      t.setAttribute('y', String(label.ty))
-      t.setAttribute('font-size', String(this.layout.params.labelFontPx))
-      if (label.anchor !== 'start') t.setAttribute('text-anchor', label.anchor)
-      t.setAttribute('data-h', label.hand)
-      if (this.layout.staves.length === 4) t.setAttribute('data-piano', String(pianoForStaff(label.staff)))
-      let leader: SVGLineElement | null = null
-      if (label.leader) {
-        leader = doc.createElementNS(SVG_NS, 'line')
-        leader.setAttribute('class', 'pn-leader')
-        const [x1, y1, x2, y2] = label.leader
-        leader.setAttribute('x1', String(x1))
-        leader.setAttribute('y1', String(y1))
-        leader.setAttribute('x2', String(x2))
-        leader.setAttribute('y2', String(y2))
-        seg.labels.append(leader)
-      }
-      seg.labels.append(t)
-      node = { text: t, leader, str: '', opacity: -1 }
-      this.labelNodes.set(id, node)
-    }
-    if (node.str !== text) {
-      node.text.textContent = text
-      node.str = text
-    }
-    if (node.opacity !== opacity) {
-      const v = opacity >= 1 ? '' : String(Math.round(opacity * 1000) / 1000)
-      node.text.style.opacity = v
-      if (node.leader) node.leader.style.opacity = v
-      node.opacity = opacity
-    }
-  }
+  // ---------------------------------------------------------------- labels
 
   /** Labels intersecting the viewport count as seen (assistance tracking). */
   private reportVisibleLabels(): void {
@@ -1595,10 +1095,7 @@ export class PageView {
         if (b.y + b.h > y0 && b.y < y1 && b.x + b.w > x0 && b.x < x1) next.add(id)
       }
     }
-    const added: number[] = []
-    for (const id of next) if (!this.visibleLabelIds.has(id)) added.push(...this.layout.labels[id]!.notes)
-    this.visibleLabelIds = next
-    if (added.length) this.opts.onVisibleLabels?.(added.sort((a, b) => a - b))
+    this.labelsInView(next)
   }
   private reportedAt = ''
 
@@ -1722,70 +1219,7 @@ export class PageView {
     el.style.top = `${r2(y)}px`
   }
 
-  private applyCorrections(): void {
-    const marks = this.pendingCorrections ?? []
-    this.pendingCorrections = null
-    const leaving = [...this.corrLayer.children].filter((el) => !el.classList.contains('pn-corr-leave'))
-    for (const el of leaving) {
-      ;(el as SVGElement).style.animationDelay = ''
-      el.classList.add('pn-corr-leave')
-    }
-    if (leaving.length) {
-      if (this.corrLeaveTimer) clearTimeout(this.corrLeaveTimer)
-      this.corrLeaveTimer = setTimeout(() => {
-        this.corrLeaveTimer = null
-        for (const el of [...this.corrLayer.querySelectorAll('.pn-corr-leave')]) el.remove()
-      }, CORRECTION_LEAVE_MS)
-    }
-    const doc = this.root.ownerDocument
-    const measurer = (this.corrMeasurer ??= canvasMeasurer(doc) ?? estimateMeasurer)
-    // Rings, labels in a band beyond each system's staves, links and "Ped.": the strip's U39 rules.
-    layoutCorrections(this.layout, marks, measurer).forEach((shape, i) => {
-      const delay = !this.reducedMotion && i > 0 ? i * CORRECTION_STAGGER_MS : 0
-      this.corrLayer.append(buildCorrection(doc, shape, this.layout.top, delay))
-    })
-  }
-
-  private applyReminders(): void {
-    const marks = this.pendingReminders ?? []
-    this.pendingReminders = null
-    const leaving = [...this.reminderLayer.children].filter((el) => !el.classList.contains('pn-reminder-leave'))
-    if (this.reducedMotion) {
-      for (const el of [...this.reminderLayer.children]) el.remove()
-    } else if (leaving.length) {
-      for (const el of leaving) el.classList.add('pn-reminder-leave')
-      if (this.reminderLeaveTimer) clearTimeout(this.reminderLeaveTimer)
-      this.reminderLeaveTimer = setTimeout(() => {
-        this.reminderLeaveTimer = null
-        for (const el of [...this.reminderLayer.querySelectorAll('.pn-reminder-leave')]) el.remove()
-      }, REMINDER_LEAVE_MS)
-    }
-    const doc = this.root.ownerDocument
-    for (const shape of layoutReminders(this.layout, marks)) {
-      this.reminderLayer.append(buildReminder(doc, shape, this.layout.top))
-    }
-  }
-
   // ---------------------------------------------------------------- input
-
-  private button(cls: string, html: string, label: string): HTMLButtonElement {
-    const b = this.root.ownerDocument.createElement('button')
-    b.type = 'button'
-    b.className = cls
-    b.innerHTML = html
-    if (label) b.setAttribute('aria-label', label)
-    return b
-  }
-
-  private on<K extends keyof HTMLElementEventMap>(
-    el: HTMLElement,
-    type: K,
-    fn: (e: HTMLElementEventMap[K]) => void,
-    opts?: AddEventListenerOptions,
-  ): void {
-    el.addEventListener(type, fn as EventListener, opts)
-    this.cleanup.push(() => el.removeEventListener(type, fn as EventListener, opts))
-  }
 
   private bindEvents(): void {
     this.on(this.scroller, 'scroll', () => this.onScroll(), { passive: true })
@@ -2153,7 +1587,7 @@ export class PageView {
     this.schedule()
   }
 
-  private cancelCursorDrag(): void {
+  protected cancelCursorDrag(): void {
     const d = this.cursorDrag
     if (!d) return
     this.pointers.delete(d.pointerId)
@@ -2267,27 +1701,6 @@ export class PageView {
     if (this.touchPinch && e.touches.length < 2) this.touchPinch = null
   }
 
-  // COPIED from StripView.withEdge.
-  private withEdge(loop: LoopRange, which: 'start' | 'end', K: LoopKnots, k: number): LoopRange {
-    if (which === 'start') {
-      const p = passageFromKnots(K, k, Math.min(k + 1, K.pos.length - 1))
-      return {
-        fromOcc: Math.min(p.fromOcc, loop.toOcc),
-        toOcc: loop.toOcc,
-        ...(p.start ? { start: p.start } : {}),
-        ...(loop.end ? { end: loop.end } : {}),
-      }
-    }
-    const exact = K.exact[k] ?? null
-    const toOcc = exact ? K.occ[k]! : K.occ[k]! - 1
-    return {
-      fromOcc: loop.fromOcc,
-      toOcc: Math.max(loop.fromOcc, toOcc),
-      ...(loop.start ? { start: loop.start } : {}),
-      ...(exact ? { end: exact } : {}),
-    }
-  }
-
   /** Freeze a follow glide at its visible position before starting a direct-manipulation drag. */
   private freezeScroll(): void {
     if (!this.glideAnim) return
@@ -2307,7 +1720,7 @@ export class PageView {
     if (!this.loop || !this.loopEditable || this.handleDrag) return
     const { start, end } = passagePositions(this.layout.occurrences, this.loop)
     const system = this.geo.systemOfOcc[which === 'start' ? this.loop.fromOcc : this.loop.toOcc] ?? 0
-    const limits = edgeLimits(this.globalLoopKnots, which, which === 'start' ? end : start)
+    const limits = edgeLimits(this.loopKnots, which, which === 'start' ? end : start)
     if (!limits) return
     try {
       ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
@@ -2322,7 +1735,7 @@ export class PageView {
       which,
       range: this.loop,
       system,
-      knot: knotAtPosition(this.globalLoopKnots.pos, which === 'start' ? start : end),
+      knot: knotAtPosition(this.loopKnots.pos, which === 'start' ? start : end),
       ...limits,
       left: rect.left,
       top: rect.top,
@@ -2386,12 +1799,12 @@ export class PageView {
       if (edge && d.edge === edge && d.wrappedSystem !== null) return
       local = nearestKnot(knots.x, x)
     }
-    const candidate = knotAtPosition(this.globalLoopKnots.pos, knots.pos[Math.max(0, local)] ?? 0)
+    const candidate = knotAtPosition(this.loopKnots.pos, knots.pos[Math.max(0, local)] ?? 0)
     const k = Math.max(d.lo, Math.min(d.hi, candidate))
     if (didWrap) d.edge = edge
     if (k === d.knot) return
     d.knot = k
-    const next = this.withEdge(this.loop, d.which, this.globalLoopKnots, k)
+    const next = this.withEdge(this.loop, d.which, k)
     d.system = this.geo.systemOfOcc[d.which === 'start' ? next.fromOcc : next.toOcc] ?? system
     if (didWrap && d.system !== fromSystem) {
       d.wrappedSystem = d.system
@@ -2488,7 +1901,7 @@ export class PageView {
   }
 
   /** End without committing (the release caller commits), retaining any edge-scroll position. */
-  private endHandleDrag(): void {
+  protected endHandleDrag(): void {
     const d = this.handleDrag
     if (!d) return
     this.handleDrag = null
@@ -2501,26 +1914,6 @@ export class PageView {
       this.opts.onBrowse?.(true)
     }
     this.schedule()
-  }
-
-  /** Arrow keys move an edge to the next note (Shift: the next barline), across systems too. */
-  private handleKey(e: KeyboardEvent, which: 'start' | 'end'): void {
-    if (!this.loop || !this.loopEditable) return
-    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
-    if (!step) return
-    e.preventDefault()
-    const K = this.globalLoopKnots
-    const { start, end } = passagePositions(this.layout.occurrences, this.loop)
-    const limits = edgeLimits(K, which, which === 'start' ? end : start)
-    if (!limits) return
-    let k = knotAtPosition(K.pos, which === 'start' ? start : end) + step
-    if (e.shiftKey) while (k > limits.lo && k < limits.hi && K.exact[k] !== null) k += step
-    k = Math.min(limits.hi, Math.max(limits.lo, k))
-    const next = clampRange(this.withEdge(this.loop, which, K, k), this.layout.occurrences.length)
-    if (sameRange(next, this.loop)) return
-    this.loop = next
-    this.schedule()
-    this.opts.onLoopChange?.(next)
   }
 
   /** Keyboard playhead (U25): ← / → onsets, Shift bars, Home / End; across systems. */
@@ -2564,10 +1957,6 @@ export class PageView {
     if (this.readoutEl.textContent !== text) this.readoutEl.textContent = text
     this.schedule()
   }
-}
-
-function r2(v: number): number {
-  return Math.round(v * 100) / 100
 }
 
 /**

@@ -45,8 +45,6 @@ export interface HistoryState {
   readonly overlayFrom?: boolean
 }
 
-export const LIBRARY_ROUTE: Route = { view: 'library', overlay: null }
-
 const OVERLAYS: readonly OverlayName[] = ['settings', 'connection']
 
 function decode(segment: string): string {

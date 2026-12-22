@@ -30,13 +30,6 @@ export function buildOccurrences(
   return { occurrences, total: start }
 }
 
-/** True when occurrence `k` does not directly follow `k - 1` in the written score (a repeat jump). */
-export function isJump(occurrences: readonly MeasureOccurrence[], k: number): boolean {
-  const prev = occurrences[k - 1]
-  const cur = occurrences[k]
-  return prev !== undefined && cur !== undefined && cur.sourceMeasure !== prev.sourceMeasure + 1
-}
-
 /** Occurrence indices per source measure, in performance order. */
 export function occurrencesByMeasure(occurrences: readonly MeasureOccurrence[], measureCount: number): number[][] {
   const out: number[][] = Array.from({ length: measureCount }, () => [])

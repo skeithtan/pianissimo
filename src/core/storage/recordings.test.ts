@@ -10,7 +10,7 @@ import { exportBackup, restoreBackup } from './backup'
 import { BackupError } from './errors'
 import { ABANDONED_WRITE_MS, DISCARDED_KEEP_MS, RECORDING_BLOCK_BYTES, blockRange, writeTake } from './recordings'
 import type { RecordingFilesMeta } from './recordings'
-import { openPianissimoDb } from './schema'
+import { EXPORTED_STORES, openPianissimoDb } from './schema'
 import type { Db } from './schema'
 import { openStorage } from './storage'
 import type { PianissimoStorage } from './storage'
@@ -127,6 +127,35 @@ it('keeps recording metadata and both files together through backup, restore, de
     a.close()
     b.close()
   }
+})
+
+it('a backup reads every store that holds user data', async () => {
+  const name = freshName()
+  const s = await storage(name)
+  await importPiece(s, 'v1')
+  await s.saveRecording(take('a'), files(100, 1))
+  const db = await raw(name)
+  const read = new Set<string>()
+  const watched = new Proxy(db, {
+    get(target, prop) {
+      const value: unknown = Reflect.get(target, prop, target)
+      if (typeof value !== 'function') return value
+      return (...args: unknown[]) => {
+        for (const store of [args[0]].flat()) read.add(String(store))
+        return value.apply(target, args) as unknown
+      }
+    },
+  })
+  await exportBackup(watched)
+  expect([...read].sort()).toEqual([...EXPORTED_STORES].sort())
+  // A new store fails here until it is exported or, on purpose, left behind.
+  const exported: readonly string[] = EXPORTED_STORES
+  expect([...db.objectStoreNames].filter((store) => !exported.includes(store)).sort()).toEqual([
+    'layoutCache',
+    'layoutMeta',
+    'libraryState',
+    'pendingRecordings',
+  ])
 })
 
 describe('discarded takes', () => {

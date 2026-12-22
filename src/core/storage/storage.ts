@@ -1,5 +1,4 @@
 import type { RecordingInfo, RecordingFiles } from '../recording/records'
-import { deleteDB } from 'idb'
 import { summarizeByContext } from '../history/results'
 import type { ContextResults } from '../history/results'
 import { selectSuggestions } from '../history/selection'
@@ -285,9 +284,4 @@ export async function openStorage(
       }
     },
   }
-}
-
-/** Delete a database (tests, "reset everything"). Close any open storage on it first. */
-export function deleteStorage(name: string = DEFAULT_DB_NAME): Promise<void> {
-  return deleteDB(name)
 }

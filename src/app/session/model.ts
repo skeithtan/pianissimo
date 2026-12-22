@@ -13,8 +13,3 @@ export function practiceModel(model: ScoreModel, userTempo: UserTempo | undefine
   if (hasTempo(model.tempo) || !userTempo) return model
   return withUserTempo(model, userTempo.beatBpm, userTempo.beatUnit)
 }
-
-/** True when neither the score nor the learner supplied a numerical tempo. */
-export function practiceTempoMissing(model: ScoreModel): boolean {
-  return !hasTempo(model.tempo)
-}

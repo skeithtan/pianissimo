@@ -321,8 +321,3 @@ export function describePassage(model: PassageWords, p: PassageRange | null, han
   const lastText = edgeText(model, p, 'end', hands)
   return `${first} – ${lastText.charAt(0).toLowerCase()}${lastText.slice(1)}`
 }
-
-/** Validation: a stored edge is absent or a usable rational. */
-export function validEdge(v: unknown): boolean {
-  return v === undefined || isRational(v)
-}

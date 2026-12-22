@@ -1,4 +1,4 @@
-export { deleteStorage, openStorage } from './storage'
+export { openStorage } from './storage'
 export type { ExportAllOptions, PianissimoStorage, StorageOptions } from './storage'
 export { RECORDING_BLOCK_BYTES } from './recordings'
 export type { RecordingsSummary } from './recordings'

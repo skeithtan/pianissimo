@@ -33,14 +33,12 @@ export function memoryTally(record: CorrectedPass, timeline: Pick<Timeline, 'gro
   return { bars: played.size - missed.size, ofBars: played.size, peeks }
 }
 
-/** A bar not yet played from memory in full (no complete traversal of it yet). */
-export const MAP_UNTRIED = 0
 /** Its latest complete traversal was played from memory: no wrong attack, no peek. */
 export const MAP_MEMORY = 1
 /** Its latest complete traversal needed a peek or had a wrong note. */
 export const MAP_HELP = 2
 
-/** Memorize's map of the piece for the hands played: one state per bar (`MAP_*`). */
+/** Memorize's map of the piece for the hands played: one state per bar (`MAP_*`; 0: not yet played in full). */
 export interface MemoryMap {
   readonly states: Uint8Array
   /** The bars that changed since the last map, or null when any may have (another hand, a seed). */

@@ -28,7 +28,7 @@ new MidiOutputBackend({ output, channel, clock, humanGuard? = true, releaseVeloc
 loadBrowserAudio() → { createBrowserAudio({ clock?, volume?, onProgress? }), BrowserAudioBackend, … }
   BrowserAudioBackend: load(), stats() {status, transferredBytes, decodedBytes, …}, setVolume, monitor(ev), dispose
 loadWebAudioMetronome() → { WebAudioMetronome } (a MetronomeSink)
-sharedAudioContext(), isWebAudioSupported()
+sharedAudioContext()
 ```
 
 Test helpers (not exported): `testkit.ts` (`makeModel`, `ManualClock`, `RecordingBackend`),
