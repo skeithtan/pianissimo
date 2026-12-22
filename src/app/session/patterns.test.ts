@@ -91,6 +91,14 @@ describe('mistakePatterns', () => {
   const gMajor = withContext(gMajorBase, (n) => (n.written.step === 'F' ? { accidentalContext: keyG } : null))
   const gTimeline = buildTimeline(gMajor, { hands: 'right', range: { fromOcc: 0, toOcc: 1 }, multiplier: 1 })
 
+  it('counts right keys pressed too soon among the wrong notes, as the result does', () => {
+    const early = { ...out(1, []), wrongAttacks: 1, earlyAttacks: 1 }
+    const record = makeRecord(gTimeline, [out(0, [F4]), early, out(2, [F4]), out(4, [F4])])
+    expect(mistakePatterns(record, gTimeline, gMajor)).toEqual([
+      { kind: 'cause', cause: 'key-signature', count: 3, of: 4, step: 'F', alter: 1 },
+    ])
+  })
+
   it('enforces the minimum count (3) and half-of-of share thresholds', () => {
     // 2 of 3 key-signature misses -> not a pattern (< 3).
     const twoOfThree = makeRecord(gTimeline, [out(0, [F4]), out(2, [F4]), out(1, [C4])])

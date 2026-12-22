@@ -23,7 +23,7 @@ import type { Rational } from '../../core/music/rational'
 import { loadLabelFont } from '../labels/metrics'
 import { MemoryCover } from '../shared/memoryCover'
 import { bindScoreLanguage } from '../shared/scoreLanguage'
-import { CLEAR_SMALL_PX, FOLLOW_MAX_STEP, SVG_NS, ScoreView, TAP_SLOP, div, r2 } from '../shared/ScoreView'
+import { FOLLOW_MAX_STEP, SVG_NS, ScoreView, TAP_SLOP, div, r2 } from '../shared/ScoreView'
 import { ACTION_RADIUS, staffGap } from '../shared/cursorAction'
 import { TimingCue } from '../shared/timingCue'
 import {
@@ -390,7 +390,6 @@ export class StripView extends ScoreView {
       this.corrLayer,
       this.startHandle,
       this.endHandle,
-      this.clearBtn,
     )
     this.stickyEl = div(doc, 'pn-sticky')
     this.stickyEl.setAttribute('aria-hidden', 'true')
@@ -592,7 +591,7 @@ export class StripView extends ScoreView {
     const t0 = cur ? cur.t0 : now
     this.countIn = { startX: this.path.smoothAt(c.start), after: cur?.after ?? c.start, from, t0 }
     if (!cur) {
-      // The loop's handles and ✕ step aside: nothing covers the cursor or the first bar.
+      // The loop's handles step aside: nothing covers the cursor or the first bar.
       this.root.classList.add('pn-counting')
       const occs = this.layout.occurrences
       const end = this.loop ? passagePositions(occs, this.loop).end : null
@@ -929,7 +928,7 @@ export class StripView extends ScoreView {
       else el.style.setProperty(name, String(value))
     }
     put(this.cursorEl, '--pn-zoom', scale ?? 1)
-    for (const el of [this.startHandle, this.endHandle, this.clearBtn]) put(el, '--pn-inv-zoom', 1 / (scale ?? 1))
+    for (const el of [this.startHandle, this.endHandle]) put(el, '--pn-inv-zoom', 1 / (scale ?? 1))
   }
 
   /** The zoom for CSS: the cursor's width and the counter-scale of the loop controls. */
@@ -1532,8 +1531,7 @@ export class StripView extends ScoreView {
     const midY = ((first?.top ?? 0) + (lastStaff?.bottom ?? 0)) / 2 - L.top
     this.startHandle.style.left = `${r2(x0)}px`
     this.endHandle.style.left = `${r2(x1)}px`
-    this.clearBtn.style.left = `${r2((x0 + x1) / 2)}px`
-    for (const el of [this.startHandle, this.endHandle, this.clearBtn]) el.style.top = `${midY}px`
+    for (const el of [this.startHandle, this.endHandle]) el.style.top = `${midY}px`
     this.loopShown.width = x1 - x0
     this.loopShown.mid = (x0 + x1) / 2
     if (entering) {
@@ -1541,8 +1539,6 @@ export class StripView extends ScoreView {
       this.loopEl.style.setProperty('--pn-loop-origin', this.loopOrigin(x0, x1 - x0))
       this.loopTransition('pn-loop-enter')
     }
-    // A narrow band on screen gets the small ✕; it never hides while the loop is editable (U14).
-    this.clearBtn.classList.toggle('pn-loop-clear-small', (x1 - x0) * this.zoomProp < CLEAR_SMALL_PX)
   }
 
   /** Where the cursor sits within a band, as a percentage for `transform-origin`. */
@@ -1565,7 +1561,7 @@ export class StripView extends ScoreView {
    * lets them fade out before hiding them (`pn-ctl-leave`); reduced motion hides them at once.
    */
   private setControlsShown(show: boolean): void {
-    const ctls = [this.startHandle, this.endHandle, this.clearBtn]
+    const ctls = [this.startHandle, this.endHandle]
     if (this.ctlLeaveTimer) {
       clearTimeout(this.ctlLeaveTimer)
       this.ctlLeaveTimer = null
@@ -1719,23 +1715,13 @@ export class StripView extends ScoreView {
       const el = e.target as Element | null
       if (el?.parentNode === this.reminderLayer && el.classList.contains('pn-reminder-leave')) el.remove()
     })
-    for (const el of [this.startHandle, this.endHandle, this.clearBtn]) {
+    for (const el of [this.startHandle, this.endHandle]) {
       this.on(el, 'animationend', () => {
         if (!el.classList.contains('pn-ctl-leave')) return
         el.classList.remove('pn-ctl-leave')
         el.style.display = 'none'
       })
     }
-    this.on(this.clearBtn, 'pointerdown', (e) => e.stopPropagation())
-    this.on(this.clearBtn, 'click', (e) => {
-      e.stopPropagation()
-      if (!this.loopEditable) return
-      const browsed = this.endHandleDrag()
-      this.loop = null
-      this.schedule()
-      this.opts.onLoopChange?.(null)
-      if (browsed) this.opts.onBrowseRelease?.()
-    })
   }
 
   private pointerDown(e: PointerEvent): void {

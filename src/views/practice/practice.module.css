@@ -418,11 +418,12 @@
   position: absolute;
   left: calc(16px + var(--safe-l));
   bottom: 14px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  border: 0;
   color: var(--fg-muted);
   pointer-events: auto;
   z-index: 3;
+  border-radius: 999px;
+  background: var(--fill);
 }
 .loopRestart:hover {
   background: var(--bg-sunken);
@@ -495,7 +496,8 @@
 .resultCard {
   --result-tone: var(--fg-muted);
   --result-tone-bg: var(--bg-sunken);
-  --result-border: color-mix(in srgb, var(--result-tone) 30%, var(--border));
+  /* The paper's edge, not the mistake's: the badge alone carries the tone (U186). */
+  --result-border: color-mix(in srgb, var(--fg) 10%, transparent);
   --result-peek: 48px;
   /* The chevron's room above the pill, the air around its badge (the peek under it included). */
   --result-lift: 24px;
@@ -2099,4 +2101,15 @@
   .resultCard .resultDetails[data-layout='screen'][data-phase='leaving'] {
     animation: none;
   }
+}
+
+/* The peek is a corner of the filled card below it. */
+.resultCard .resultBadge {
+  font-size: 1.375rem;
+}
+.peekMistake,
+.peekMistake[data-keeps] {
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--fill);
 }

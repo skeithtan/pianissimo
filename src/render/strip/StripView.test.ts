@@ -461,18 +461,17 @@ describe('StripView labels', () => {
 })
 
 describe('StripView passage selection', () => {
-  it('shows the band with handles and clears it with the clear button', () => {
-    const changes: unknown[] = []
-    const { v } = view(40, { onLoopChange: (r) => changes.push(r) })
+  it('shows the band with handles and nothing else over the music, until it is cleared (U191)', () => {
+    const { v } = view(40)
     v.setLoop({ fromOcc: 2, toOcc: 4 })
     v.flushNow()
     const band = host.querySelector('.pn-loop') as HTMLElement
     expect(band.classList.contains('pn-on')).toBe(true)
     expect(band.style.left).toBe(`${50 + 2 * MEASURE}px`)
     expect(band.style.width).toBe(`${3 * MEASURE}px`)
-    ;(host.querySelector('.pn-loop-clear') as HTMLButtonElement).click()
+    expect(host.querySelectorAll('.pn-loop-ctl')).toHaveLength(2)
+    v.setLoop(null)
     v.flushNow()
-    expect(changes).toEqual([null])
     expect(band.classList.contains('pn-on')).toBe(false)
   })
 
@@ -506,29 +505,6 @@ describe('StripView passage selection', () => {
     const [, end] = [...host.querySelectorAll('.pn-handle')] as HTMLElement[]
     expect(end!.classList.contains('pn-ctl-leave')).toBe(false)
     expect(end!.style.display).toBe('')
-  })
-
-  it('always shows the clear button while editable, drawn small in a narrow band (U14)', () => {
-    const { v } = view(40)
-    v.setLoop({ fromOcc: 2, toOcc: 2 })
-    v.setCursor(2.5, { smooth: false }) // on the band's center, where the repeat button sits
-    v.setCursorAction(true)
-    v.flushNow()
-    const clear = host.querySelector('.pn-loop-clear') as HTMLElement
-    // One bar of 200 px at zoom 1: the full-size ✕.
-    expect(clear.style.visibility).toBe('')
-    expect(clear.style.display).toBe('')
-    expect(clear.classList.contains('pn-loop-clear-small')).toBe(false)
-    // Zoomed out, the band is 100 px on screen: a smaller ✕, still shown.
-    v.setZoom(0.5)
-    v.flushNow()
-    expect(clear.classList.contains('pn-loop-clear-small')).toBe(true)
-    expect(clear.style.visibility).toBe('')
-    expect(clear.style.display).toBe('')
-    // A wider band is full size again.
-    v.setLoop({ fromOcc: 2, toOcc: 5 })
-    v.flushNow()
-    expect(clear.classList.contains('pn-loop-clear-small')).toBe(false)
   })
 
   it('moves handles by keyboard without inverting and respects the lock', () => {
@@ -1570,12 +1546,12 @@ describe('StripView teacher corrections', () => {
     }
   }
 
-  it('draws one red-pen mark per correction around its notes, with its text, staggered left to right', () => {
+  it('draws one red-pen mark per correction around its notes, staggered left to right, in words only when it keeps happening (U190)', () => {
     const { v, layout } = view(40)
     v.setCorrections([
-      { notes: [4], kind: 'early', text: 'Too soon' },
+      { notes: [4], kind: 'early', text: 'Too soon', repeat: 2 },
       { notes: [0], kind: 'wrong', text: 'Wrong note' },
-      // A chord on both staves: one ring per staff, one text.
+      // A chord on both staves: one ring per staff.
       { notes: [2, 3], kind: 'late', text: 'Too late' },
       { notes: [9999], kind: 'wrong', text: 'Wrong note' }, // no geometry: not drawn
     ])
@@ -1585,14 +1561,15 @@ describe('StripView teacher corrections', () => {
     expect(marks.map((m) => m.getAttribute('class'))).toEqual([
       'pn-corr pn-corr-wrong',
       'pn-corr pn-corr-late',
-      'pn-corr pn-corr-early',
+      'pn-corr pn-corr-early pn-corr-repeat',
     ])
-    expect(marks.map((m) => m.querySelector('.pn-corr-label')!.textContent)).toEqual([
-      'Wrong note',
-      'Too late',
-      'Too soon',
+    expect(marks.map((m) => m.querySelector('.pn-corr-label')?.textContent)).toEqual([
+      undefined,
+      undefined,
+      'Too soon ×2',
     ])
-    expect(marks.map((m) => m.querySelectorAll('.pn-corr-ring').length)).toEqual([1, 2, 1])
+    expect(marks.map((m) => m.querySelectorAll('.pn-corr-leader').length)).toEqual([0, 0, 1])
+    expect(marks.map((m) => m.querySelectorAll('.pn-corr-ring').length)).toEqual([1, 2, 2])
     expect(marks.map((m) => (m as SVGSVGElement).style.animationDelay)).toEqual(['', '40ms', '80ms'])
     // Around the notehead, centered on it (content y = layout y − top).
     const head = layout.notes[0]!.head
@@ -1608,7 +1585,7 @@ describe('StripView teacher corrections', () => {
     expect(chord.bottom).toBeGreaterThan(layout.notes[3]!.head.y + layout.notes[3]!.head.h - layout.top)
     // The same marks again change nothing.
     v.setCorrections([
-      { notes: [4], kind: 'early', text: 'Too soon' },
+      { notes: [4], kind: 'early', text: 'Too soon', repeat: 2 },
       { notes: [0], kind: 'wrong', text: 'Wrong note' },
       { notes: [2, 3], kind: 'late', text: 'Too late' },
       { notes: [9999], kind: 'wrong', text: 'Wrong note' },
@@ -1650,7 +1627,7 @@ describe('StripView teacher corrections', () => {
     expect(left.map((m) => m.getAttribute('class'))).toEqual(['pn-corr pn-corr-early'])
   })
 
-  /** A label's text box in layout px from its baseline (13 px text in a 16 px row). */
+  /** A label's text box in layout px from its baseline (19 px text in a 23 px row). */
   const labelOf = (mark: Element) => mark.querySelector('.pn-corr-label')
   const baseline = (mark: Element) => Number(labelOf(mark)!.getAttribute('y'))
   const lineOf = (mark: Element, cls: string) => {
@@ -1661,21 +1638,21 @@ describe('StripView teacher corrections', () => {
   it('every kind is a red-pen mark with its own class and a paper-haloed label', () => {
     const { v } = view(40)
     const kinds = ['wrong', 'early', 'late', 'accidental', 'octave', 'spread', 'tie'] as const
-    v.setCorrections(kinds.map((kind, i) => ({ notes: [i * 4], kind, text: kind })))
+    v.setCorrections(kinds.map((kind, i) => ({ notes: [i * 4], kind, text: kind, repeat: 2 })))
     v.flushNow()
     const marks = [...host.querySelectorAll('.pn-corr')]
-    expect(marks.map((m) => m.getAttribute('class'))).toEqual(kinds.map((k) => `pn-corr pn-corr-${k}`))
-    expect(marks.every((m) => m.querySelectorAll('.pn-corr-ring').length === 1)).toBe(true)
+    expect(marks.map((m) => m.getAttribute('class'))).toEqual(kinds.map((k) => `pn-corr pn-corr-${k} pn-corr-repeat`))
+    expect(marks.every((m) => m.querySelectorAll('.pn-corr-ring').length === 2)).toBe(true)
     expect(marks.every((m) => labelOf(m)!.getAttribute('class') === 'pn-corr-label pn-corr-halo')).toBe(true)
-    expect(marks.map((m) => labelOf(m)!.textContent)).toEqual([...kinds])
+    expect(marks.map((m) => labelOf(m)!.textContent)).toEqual(kinds.map((k) => `${k} ×2`))
   })
 
   it('labels sit in a band beyond the staves, never over notation, with a leader to the ring', () => {
     const { v, layout } = view(40)
     v.setCorrections([
-      { notes: [20], kind: 'wrong', text: 'F♯, not F' }, // top staff
-      { notes: [25], kind: 'late', text: 'Too late' }, // bottom staff
-      { notes: [30, 31], kind: 'octave', text: 'Wrong octave ↑' }, // both staves: one label
+      { notes: [20], kind: 'wrong', text: 'F♯, not F', repeat: 2 }, // top staff
+      { notes: [25], kind: 'late', text: 'Too late', repeat: 2 }, // bottom staff
+      { notes: [30, 31], kind: 'octave', text: 'Wrong octave ↑', repeat: 2 }, // both staves: one label
     ])
     v.flushNow()
     const [top, bottom, chord] = [...host.querySelectorAll('.pn-corr')]
@@ -1700,7 +1677,7 @@ describe('StripView teacher corrections', () => {
     expect(by2).toBeLessThan(by1!)
     expect(by2).toBeGreaterThan(bottomHead.y + bottomHead.h)
     // A chord on both staves: two rings share one label, in the top band.
-    expect(chord!.querySelectorAll('.pn-corr-ring')).toHaveLength(2)
+    expect(chord!.querySelectorAll('.pn-corr-ring')).toHaveLength(4)
     expect(chord!.querySelectorAll('.pn-corr-label')).toHaveLength(1)
     expect(baseline(chord!)).toBeLessThan(STAVES[0]!.top)
     // Only a spread chord joins its rings.
@@ -1716,25 +1693,25 @@ describe('StripView teacher corrections', () => {
     // Labels far wider than a bar (200 px): each overlaps those to its left in the top band.
     const long = 'x'.repeat(100)
     v.setCorrections([
-      { notes: [20], kind: 'wrong', text: long },
-      { notes: [22], kind: 'wrong', text: long },
-      { notes: [24], kind: 'wrong', text: long },
-      { notes: [26], kind: 'wrong', text: long },
-      { notes: [23], kind: 'late', text: long }, // bottom staff: its own band
-      { notes: [36], kind: 'early', text: 'Too soon' }, // far right: clear of them all
+      { notes: [20], kind: 'wrong', text: long, repeat: 2 },
+      { notes: [22], kind: 'wrong', text: long, repeat: 2 },
+      { notes: [24], kind: 'wrong', text: long, repeat: 2 },
+      { notes: [26], kind: 'wrong', text: long, repeat: 2 },
+      { notes: [23], kind: 'late', text: long, repeat: 2 }, // bottom staff: its own band
+      { notes: [36], kind: 'early', text: 'Too soon', repeat: 2 }, // far right: clear of them all
     ])
     v.flushNow()
     const marks = [...host.querySelectorAll('.pn-corr')]
     const byNote = (cls: string, i: number) => marks.filter((m) => m.classList.contains(cls))[i]!
     const top = [0, 1, 2, 3].map((i) => byNote('pn-corr-wrong', i))
     expect(top.slice(0, 3).map((m) => labelOf(m)!.getAttribute('data-row'))).toEqual(['0', '1', '2'])
-    // One row (16 px) farther from the staff each time.
-    expect(baseline(top[0]!) - baseline(top[1]!)).toBeCloseTo(16)
-    expect(baseline(top[1]!) - baseline(top[2]!)).toBeCloseTo(16)
+    // One row (23 px) farther from the staff each time.
+    expect(baseline(top[0]!) - baseline(top[1]!)).toBeCloseTo(23)
+    expect(baseline(top[1]!) - baseline(top[2]!)).toBeCloseTo(23)
     // No room in three rows: the ring stays without text or leader.
     expect(labelOf(top[3]!)).toBeNull()
     expect(top[3]!.querySelector('.pn-corr-leader')).toBeNull()
-    expect(top[3]!.querySelectorAll('.pn-corr-ring')).toHaveLength(1)
+    expect(top[3]!.querySelectorAll('.pn-corr-ring')).toHaveLength(2)
     expect(labelOf(byNote('pn-corr-late', 0))!.getAttribute('data-row')).toBe('0')
     expect(labelOf(byNote('pn-corr-early', 0))!.getAttribute('data-row')).toBe('0')
   })
@@ -1811,34 +1788,14 @@ describe('StripView teacher corrections', () => {
     expect(labelOf(current)!.textContent).toBe('Wrong note ×3')
   })
 
-  it('drops the label of a recurring mark when no row has room, keeping its double ring', () => {
-    const { v } = view(40)
-    const long = 'x'.repeat(100)
-    v.setCorrections([
-      { notes: [20], kind: 'wrong', text: long },
-      { notes: [22], kind: 'wrong', text: long },
-      { notes: [24], kind: 'wrong', text: long },
-      { notes: [26], kind: 'wrong', text: long, repeat: 3 },
-    ])
-    v.flushNow()
-    const dropped = [...host.querySelectorAll('.pn-corr')][3]!
-    expect(dropped.classList.contains('pn-corr-repeat')).toBe(true)
-    expect(labelOf(dropped)).toBeNull()
-    expect(dropped.querySelector('.pn-corr-leader')).toBeNull()
-    expect(dropped.querySelectorAll('.pn-corr-ring')).toHaveLength(2)
-  })
-
   it('keeps setCorrections SVG output byte-identical', () => {
     const { v } = view(40)
     v.setCorrections([{ notes: [0], kind: 'wrong', text: 'Wrong note' }])
     v.flushNow()
     const html = host.querySelector('.pn-corrs > .pn-corr')!.outerHTML
     expect(html).toContain('class="pn-corr pn-corr-wrong"')
-    expect(html).toContain('class="pn-corr-leader"')
-    expect(html).toContain('class="pn-corr-ring"')
-    expect(html).toContain('class="pn-corr-label pn-corr-halo"')
     expect(html).toBe(
-      '<svg class="pn-corr pn-corr-wrong" viewBox="45.7 31 88.6 108.75" width="88.6" height="108.75" style="left: 45.7px; top: -29px;"><line class="pn-corr-leader" x1="90" y1="51" x2="90" y2="105.04"></line><path class="pn-corr-ring" d="M76.1 112.52A16.18 15.08 0 0 0 76.53 128.56A16.44 15.32 0 0 0 92.47 135.26A16.69 15.55 0 0 0 106.07 124.61A16.94 15.79 0 0 0 101.6 108.33A17.2 16.03 0 0 0 83.66 104.98A17.45 16.26 0 0 0 72.47 118.8" transform="rotate(-3 90 120)"></path><text class="pn-corr-label pn-corr-halo" x="90" y="47" text-anchor="middle" data-row="0">Wrong note</text></svg>',
+      '<svg class="pn-corr pn-corr-wrong" viewBox="69.1 100.25 41.8 39.5" width="41.8" height="39.5" style="left: 69.1px; top: 40.25px;"><path class="pn-corr-ring" d="M76.1 112.52A16.18 15.08 0 0 0 76.53 128.56A16.44 15.32 0 0 0 92.47 135.26A16.69 15.55 0 0 0 106.07 124.61A16.94 15.79 0 0 0 101.6 108.33A17.2 16.03 0 0 0 83.66 104.98A17.45 16.26 0 0 0 72.47 118.8" transform="rotate(-3 90 120)"></path></svg>',
     )
   })
 })

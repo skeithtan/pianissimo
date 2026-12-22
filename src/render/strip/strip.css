@@ -42,12 +42,10 @@
   --pn-reminder-firm: var(--score-reminder-firm, #ffb0cd);
   --pn-label: var(--score-label, var(--pn-ink));
   --pn-staff-opacity: var(--score-staff-opacity, 1);
-  /* The loop band is outline-led: a strong edge in the loop hue around an almost clear fill, so the
-     notation stays readable and the band never reads as one more filled control over the score (the
-     Repeat panel, the footer), which are never outlined. */
-  --pn-loop: color-mix(in srgb, var(--color-loop, var(--pn-ink)) 5%, transparent);
-  --pn-loop-edge: color-mix(in srgb, var(--color-loop, var(--pn-ink)) 85%, transparent);
-  /* The loop's grips and ✕ (U156): solid, ringed in the paper's color. */
+  /* The loop band is a soft wash of the header's green, without an outline: greener than the Repeat
+     panel's fill, so it reads as marked paper and not as one more control (U170, U191). */
+  --pn-loop: color-mix(in srgb, var(--lid, var(--pn-ink)) 85%, transparent);
+  /* The loop's grips (U156): solid, ringed in the paper's color. */
   --pn-grip-bg: var(--accent-fill, #59643b);
   --pn-grip-fg: var(--accent-fg, #ffffff);
   --pn-handle-bg: var(--bg-elevated, #ffffff);
@@ -923,7 +921,7 @@
 
 .pn-corr-label {
   font-family: var(--pn-label-font);
-  font-size: 13px;
+  font-size: 19px;
   font-weight: 700;
   fill: var(--pn-correction);
   white-space: pre;
@@ -933,7 +931,7 @@
 .pn-corr-halo {
   paint-order: stroke;
   stroke: var(--pn-paper);
-  stroke-width: 3px;
+  stroke-width: 5px;
   stroke-linejoin: round;
 }
 
@@ -961,7 +959,6 @@
   position: absolute;
   top: 0;
   height: 100%;
-  border: calc(1.5px * var(--pn-inv-zoom)) solid var(--pn-loop-edge);
   border-radius: calc(8px * var(--pn-inv-zoom));
   background: var(--pn-loop);
   pointer-events: none;
@@ -990,7 +987,7 @@
 }
 
 /* Entering and leaving Repeat mode (U14): the band grows out of the cursor's position (set by
-   StripView as --pn-loop-origin) and shrinks back into it; the handles and ✕ slide in from
+   StripView as --pn-loop-origin) and shrinks back into it; the handles slide in from
    inside the band a beat later, and fade back in on the way out. */
 .pn-loop {
   transform-origin: var(--pn-loop-origin, 50%) 50%;
@@ -1043,8 +1040,7 @@
 /* Controls enter whenever they are displayed (display none → '' restarts the animation) and
    leave under `pn-ctl-leave` (StripView hides them on animationend). The individual `translate`
    composes with the centering `transform` above. */
-.pn-handle,
-.pn-loop-clear {
+.pn-handle {
   --pn-ctl-from: 0px;
   animation: pn-ctl-in 260ms var(--pn-ease) 90ms both;
 }
@@ -1106,53 +1102,12 @@
     0 0 0 5px var(--pn-grip-bg);
 }
 
-.pn-loop-clear {
-  width: 52px;
-  height: 52px;
-  border: 4px solid var(--pn-paper);
-  border-radius: 50%;
-  background: var(--pn-grip-bg);
-  color: var(--pn-grip-fg);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-
-.pn-loop-clear::before {
-  content: '';
-  position: absolute;
-  inset: -8px;
-  border-radius: 50%;
-}
-
-.pn-loop-clear svg {
-  width: 19px;
-  height: 19px;
-}
-
-/* A band narrower than ~150 px on screen: a smaller ✕ that still fits (it never hides, U14). */
-.pn-loop-clear.pn-loop-clear-small {
-  width: 44px;
-  height: 44px;
-  border-width: 3px;
-}
-
-.pn-loop-clear-small svg {
-  width: 16px;
-  height: 16px;
-}
-
 /* A phone: smaller still, and on the page the grips stand at the screen's edges, off the clef. */
 @media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
   .pn-handle {
     width: 24px;
     height: 62px;
     border-radius: 12px;
-  }
-  .pn-loop-clear {
-    width: 46px;
-    height: 46px;
-    border-width: 3px;
   }
   .pn-page .pn-handle-start {
     margin-left: -8px;
@@ -1169,7 +1124,7 @@
   pointer-events: none;
 }
 
-/* Reviewing (U97): the passage reads clean (no handles or ✕; the Repeat panel still edits the
+/* Reviewing (U97): the passage reads clean (no handles; the Repeat panel still edits the
    loop) and the playhead cannot be dragged. */
 .pn-review .pn-cursor-grip {
   pointer-events: none;
@@ -1310,7 +1265,7 @@
 /* The names and bar numbers draw over the cover: a name placed right of its note reaches past the
    cover's edge, which waits just after the note. Only names of shown notes have any opacity
    (PracticeSession #namesWithin), and the cover draws no bar numbers of its own. The loop's grips
-   and ✕ stay on top. A name fades in with its note (REVEAL_MS, shared/memoryCover.ts). */
+   stay on top. A name fades in with its note (REVEAL_MS, shared/memoryCover.ts). */
 .pn-memory .pn-over {
   z-index: 1;
 }

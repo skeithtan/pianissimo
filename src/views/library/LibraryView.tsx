@@ -20,7 +20,7 @@ import { ImportSheet } from './ImportSheet'
 import { LibraryModel } from './libraryModel'
 import { LibraryOpenings } from './openings'
 import { PieceCard } from './PieceCard'
-import { continuingPiece } from './continuation'
+import { continuingPiece, started } from './continuation'
 import { matchesSearch, searchWords } from './search'
 import { SearchField } from './SearchField'
 import styles from './LibraryPage.module.css'
@@ -79,6 +79,13 @@ function LibraryPage() {
   const found = searching ? new Set(pieces.filter((piece) => matchesSearch(piece, words))) : null
   const ordered =
     continuing && !searching ? [continuing, ...pieces.filter((piece) => piece.id !== continuing.id)] : pieces
+
+  // Two groups, named only when the Library has both (U188).
+  const groups = [
+    { id: 'started', title: msg('In progress'), pieces: ordered.filter(started) },
+    { id: 'new', title: msg('Not started'), pieces: ordered.filter((piece) => !started(piece)) },
+  ].filter((group) => group.pieces.length > 0)
+  const grouped = groups.length > 1
 
   const startImport = (file: File) => {
     flow?.close()
@@ -149,23 +156,35 @@ function LibraryPage() {
       </p>
       {found?.size === 0 ? <p class={styles.noMatch}>{msg('No pieces match “{0}”.', query.trim())}</p> : null}
 
-      {pieces.length > 0 ? (
-        <ul class={styles.list} aria-label={msg('Pieces')}>
-          {ordered.map((piece) => (
-            <PieceCard
-              key={piece.id}
-              piece={piece}
-              model={model}
-              featured={continuing?.id === piece.id}
-              tile={tiles.get(piece.id)}
-              opening={openings.all.value.get(piece.scoreVersionId)}
-              narrow={narrow}
-              searching={searching}
-              hidden={found !== null && !found.has(piece)}
-            />
-          ))}
-        </ul>
-      ) : null}
+      {groups.map((group) => (
+        <section
+          key={group.id}
+          class={styles.group}
+          hidden={found !== null && !group.pieces.some((piece) => found.has(piece))}
+        >
+          {grouped ? <h2 id={`library-${group.id}`}>{group.title}</h2> : null}
+          <ul
+            class={styles.list}
+            data-pieces={group.id}
+            {...(grouped ? { 'aria-labelledby': `library-${group.id}` } : { 'aria-label': msg('Pieces') })}
+          >
+            {group.pieces.map((piece) => (
+              <PieceCard
+                key={piece.id}
+                piece={piece}
+                model={model}
+                featured={continuing?.id === piece.id}
+                tile={tiles.get(piece.id)}
+                opening={openings.all.value.get(piece.scoreVersionId)}
+                grouped={grouped}
+                narrow={narrow}
+                searching={searching}
+                hidden={found !== null && !found.has(piece)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
 
       <ImportSheet
         flow={flow}

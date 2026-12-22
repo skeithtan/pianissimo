@@ -27,12 +27,17 @@ export function neverOpened(piece: Pick<PieceRecord, 'createdAt' | 'lastOpenedAt
   return piece.lastOpenedAt <= piece.createdAt
 }
 
+/** Under "In progress" in the Library rather than "Not started" (U188): opened, or with a place kept in it. */
+export function started(piece: PieceRecord): boolean {
+  return !neverOpened(piece) || hasPracticeContext(piece)
+}
+
 /**
  * An ordinary row's status line, from the piece record alone. "Opened", never "practiced":
- * listening updates `lastOpenedAt` too (DECISIONS L9).
+ * listening updates `lastOpenedAt` too (DECISIONS L9). None for a piece never opened (U188).
  */
-export function openedStatus(piece: Pick<PieceRecord, 'createdAt' | 'lastOpenedAt'>, now: number): string {
-  return neverOpened(piece) ? msg('Not opened yet') : msg('Opened {0}', formatRelativeTime(piece.lastOpenedAt, now))
+export function openedStatus(piece: Pick<PieceRecord, 'createdAt' | 'lastOpenedAt'>, now: number): string | null {
+  return neverOpened(piece) ? null : msg('Opened {0}', formatRelativeTime(piece.lastOpenedAt, now))
 }
 
 const HANDS = { both: 'both hands', right: 'right hand', left: 'left hand' } as const

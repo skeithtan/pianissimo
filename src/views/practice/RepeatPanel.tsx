@@ -14,8 +14,8 @@ import { msg, percentage } from '../../i18n/messages'
  * The options (`RepeatOptions`): Repeat until (No limit, 3, 5, 10 clean in a row) and the speed
  * ladder (100% by default, starting at 75% if already at or above 100%). Reaching the target
  * raises Speed by one step. On a phone the options open in a sheet. ✕ clears the loop and leaves
- * Repeat mode (U61). The strip's handles (which can set note-level edges) and ✕ edit the same
- * loop; the overview row shows it. Without Repeat mode nothing here exists.
+ * Repeat mode (U61), the only one: nothing sits on the music (U191). The score's handles (which can
+ * set note-level edges) edit the same loop; the overview row shows it. Without Repeat mode nothing here exists.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import {

@@ -30,7 +30,8 @@ const trebleAbove = (panel: HTMLElement) => pitch(panel, 'Treble (G) show above 
 const bassBelow = (panel: HTMLElement) => pitch(panel, 'Bass (F) show below pitch')
 const bassAbove = (panel: HTMLElement) => pitch(panel, 'Bass (F) show above pitch')
 const bassRule = (panel: HTMLElement) => $(panel, '[role="group"][aria-label="Bass (F) note name rule"]')!
-const apply = (panel: HTMLElement) => byLabel(panel, 'Apply note name changes') as HTMLButtonElement
+/** An edit that cannot work yet is held, with a way to discard it; every other one applies at once (U189). */
+const held = (panel: HTMLElement) => byLabel(panel, 'Discard changes') !== null
 const summary = (panel: HTMLElement, clef: string) => $(panel, `[data-testid="summary-${clef}"]`)?.textContent ?? ''
 const sampleLabels = (panel: HTMLElement, clef: string) =>
   $$(panel, `[aria-label="Sample notes for ${clef}"] li`).map((li) => ({
@@ -50,55 +51,28 @@ describe('mode', () => {
     const panel = openLabels()
     expect(radio(panel, 'Note names on the score', 'Off').getAttribute('aria-checked')).toBe('true')
     expect($$(panel, '[role="group"][aria-label$="label rule"]')).toHaveLength(0)
-    expect(apply(panel).disabled).toBe(true)
+    expect(held(panel)).toBe(false)
   })
 
-  it('stages a mode change and applies only on Apply, calling the hook first', () => {
+  it('applies a mode change at once, calling the hook first, and only for a real change', () => {
     const calls: string[] = []
     onBeforeApplyLabels((next) => calls.push(`hook ${settings.peek().labels.mode} -> ${next.mode}`))
     const panel = openLabels()
     click(radio(panel, 'Note names on the score', 'All'))
-    expect(settings.value.labels.mode).toBe('off') // staged, not applied
-    expect(calls).toEqual([])
-    expect(apply(panel).disabled).toBe(false)
-    expect(panel.textContent).toContain('not applied yet')
-    click(apply(panel))
     expect(calls).toEqual(['hook off -> all'])
     expect(settings.value.labels.mode).toBe('all')
-    expect(panel.textContent).toContain('Note names applied')
-    expect(apply(panel).disabled).toBe(true)
+    click(radio(panel, 'Note names on the score', 'All'))
+    expect(calls).toHaveLength(1)
+    expect(held(panel)).toBe(false)
   })
 
-  it('offers "Label tied notes" outside Off, off by default, staged until Apply (U69)', () => {
+  it('offers "Label tied notes" outside Off, off by default (U69)', () => {
     const panel = openLabels()
     expect(() => toggle(panel, 'Label tied notes')).toThrow()
     click(radio(panel, 'Note names on the score', 'All'))
     expect(toggle(panel, 'Label tied notes').checked).toBe(false)
     click(toggle(panel, 'Label tied notes'))
-    expect(currentLabels().tiedContinuations).toBe(true)
-    expect(settings.value.labels.tiedContinuations).toBe(false) // staged, not applied
-    click(apply(panel))
     expect(settings.value.labels).toMatchObject({ mode: 'all', tiedContinuations: true })
-  })
-
-  it('discarding returns to the applied settings without calling the hook', () => {
-    const hook = vi.fn()
-    onBeforeApplyLabels(hook)
-    const panel = openLabels()
-    click(radio(panel, 'Note names on the score', 'All'))
-    click(byLabel(panel, 'Discard changes'))
-    expect(radio(panel, 'Note names on the score', 'Off').getAttribute('aria-checked')).toBe('true')
-    expect(isLabelDraftDirty()).toBe(false)
-    expect(hook).not.toHaveBeenCalled()
-    expect(settings.value.labels.mode).toBe('off')
-  })
-
-  it('switching back to the applied mode clears the staged state', () => {
-    const panel = openLabels()
-    click(radio(panel, 'Note names on the score', 'All'))
-    click(radio(panel, 'Note names on the score', 'Off'))
-    expect(isLabelDraftDirty()).toBe(false)
-    expect(apply(panel).disabled).toBe(true)
   })
 })
 
@@ -109,7 +83,7 @@ describe('conditional rules', () => {
     return panel
   }
 
-  it('renames every part of a draft, keeping exact pitches even when labels hide octaves', () => {
+  it('renames every part of a rule, keeping exact pitches even when labels hide octaves', () => {
     updateSettings({ naming: { system: 'fixed-do', showOctave: false } })
     const panel = openConditional()
     const below = pitch(panel, 'Treble (sol) show below pitch')
@@ -122,7 +96,7 @@ describe('conditional rules', () => {
     click(radio(picker, 'Accidental', '♭'))
     click(byLabel(picker, 'Octave lower'))
     expect(below.value).toBe('si♭3')
-    const draft = currentLabels()
+    const rules = currentLabels()
     flush(() => updateSettings({ naming: { seventh: 'ti' } }))
     expect(below.value).toBe('ti♭3')
     expect(summary(panel, 'G2')).toContain('below ti♭3')
@@ -131,8 +105,8 @@ describe('conditional rules', () => {
     expect(sampleLabels(panel, 'Treble (sol)')).toContainEqual({ text: 'ti♭3', labeled: false })
     flush(() => updateSettings({ naming: { system: 'letter' } }))
     expect(trebleBelow(panel).value).toBe('B♭3')
-    expect(currentLabels()).toBe(draft)
-    expect(apply(panel).disabled).toBe(false)
+    expect(currentLabels()).toEqual(rules)
+    expect(held(panel)).toBe(false)
   })
 
   it('accepts letter input in fixed do and gives examples in the current naming system', () => {
@@ -141,13 +115,13 @@ describe('conditional rules', () => {
     const below = pitch(panel, 'Treble (sol) show below pitch')
     type(below, 'H4')
     expect($(panel, '[role="alert"]')?.textContent).toContain('do re mi fa sol la ti')
-    expect(apply(panel).disabled).toBe(true)
+    expect(held(panel)).toBe(true)
     type(below, 'B#')
     expect($(panel, '[role="alert"]')?.textContent).toContain('ti♯4')
     type(below, 'Bb3')
     flush(() => below.dispatchEvent(new Event('blur')))
     expect(below.value).toBe('ti♭3')
-    expect(apply(panel).disabled).toBe(false)
+    expect(held(panel)).toBe(false)
   })
 
   it('shows treble and bass editors, with the treble preset and bass unset', () => {
@@ -188,14 +162,14 @@ describe('conditional rules', () => {
     expect(spoken('C4')).toBe('C4 not labeled')
   })
 
-  it('updates the summary and sample live while editing, before applying', () => {
+  it('updates the summary, the sample and the setting while editing', () => {
     const panel = openConditional()
     type(trebleBelow(panel), 'A3')
     expect(summary(panel, 'G2')).toMatch(/below A3 or above C5/u)
     const labeled = labeledTexts(panel, 'Treble (G)')
     expect(labeled).toContain('G3')
     expect(labeled).not.toContain('B3')
-    expect(settings.value.labels.rules['G2']).toBe(TREBLE_PRESET) // nothing applied yet
+    expect(settings.value.labels.rules['G2']?.below.threshold).toEqual({ step: 'A', alter: 0, octave: 3 })
   })
 
   it('accepts accidentals typed with # and b, and fixed-do names', () => {
@@ -243,19 +217,23 @@ describe('conditional rules', () => {
     expect($(panel, '[aria-label="Treble (G) show below pitch: picker"]')).toBeNull()
   })
 
-  it('rejects an invalid pitch, shows why and blocks Apply', () => {
+  it('holds an invalid pitch and shows why, while the score keeps the last rules', () => {
     const panel = openConditional()
     type(trebleBelow(panel), 'Q9')
     expect($(panel, '[role="alert"]')?.textContent).toMatch(/not a note name/u)
     expect(trebleBelow(panel).getAttribute('aria-invalid')).toBe('true')
-    expect(apply(panel).disabled).toBe(true)
-    expect(panel.textContent).toContain('Fix the highlighted problems')
+    expect(held(panel)).toBe(true)
+    expect(panel.textContent).toContain('The score keeps your last rules')
+    expect(settings.value.labels.rules['G2']).toEqual(TREBLE_PRESET)
+    click(byLabel(panel, 'Discard changes'))
+    expect(isLabelDraftDirty()).toBe(false)
+    expect(settings.value.labels.mode).toBe('conditional')
     type(trebleBelow(panel), 'C')
     expect($(panel, '[role="alert"]')?.textContent).toMatch(/Add the octave/u)
-    expect(apply(panel).disabled).toBe(true)
+    expect(held(panel)).toBe(true)
     type(trebleBelow(panel), 'C4')
     expect($(panel, '[role="alert"]')).toBeNull()
-    expect(apply(panel).disabled).toBe(false) // valid again; the staged mode change can be applied
+    expect(held(panel)).toBe(false)
   })
 
   it('rejects a lower boundary above the upper boundary', () => {
@@ -266,10 +244,10 @@ describe('conditional rules', () => {
       .join(' ')
     expect(alert).toMatch(/Show below E5 is higher than Show above C5/u)
     expect(summary(panel, 'G2')).toMatch(/overlap/u)
-    expect(apply(panel).disabled).toBe(true)
+    expect(held(panel)).toBe(true)
     type(trebleBelow(panel), 'B3')
     expect($(panel, '[role="alert"]')).toBeNull()
-    expect(apply(panel).disabled).toBe(false)
+    expect(held(panel)).toBe(false)
   })
 
   it('allows a reversed pair when one condition is off', () => {
@@ -278,33 +256,33 @@ describe('conditional rules', () => {
     click(toggle(panel, 'Show above'))
     expect($(panel, '[role="alert"]')).toBeNull()
     expect(summary(panel, 'G2')).toMatch(/label notes below E5\./u)
-    expect(apply(panel).disabled).toBe(false)
+    expect(held(panel)).toBe(false)
   })
 
   it('rejects an enabled condition with no pitch', () => {
     const panel = openConditional()
     type(trebleAbove(panel), '')
     expect($(panel, '[role="alert"]')?.textContent).toMatch(/Show above is on but has no pitch/u)
-    expect(apply(panel).disabled).toBe(true)
+    expect(held(panel)).toBe(true)
   })
 
   it('does not block on a disabled condition with bad text', () => {
     const panel = openConditional()
     type(trebleAbove(panel), 'zzz')
-    expect(apply(panel).disabled).toBe(true)
+    expect(held(panel)).toBe(true)
     click(toggle(panel, 'Show above'))
-    expect(apply(panel).disabled).toBe(false) // above is off, below is unchanged but the draft differs
+    expect(held(panel)).toBe(false)
+    expect(settings.value.labels.rules['G2']?.above.enabled).toBe(false)
   })
 
   it('applies edited rules through the hook, keeping other clefs independent', () => {
-    const order: string[] = []
-    onBeforeApplyLabels(() => order.push('hook'))
+    const hook = vi.fn()
     const panel = openConditional()
+    onBeforeApplyLabels(hook)
+    click(toggle(bassRule(panel), 'Show below')) // on without a pitch: held
+    expect(hook).not.toHaveBeenCalled()
     type(bassBelow(panel), 'E2')
-    click(toggle(bassRule(panel), 'Show below'))
-    expect(apply(panel).disabled).toBe(false)
-    click(apply(panel))
-    expect(order).toEqual(['hook'])
+    expect(hook).toHaveBeenCalledTimes(1)
     expect(settings.value.labels.mode).toBe('conditional')
     expect(settings.value.labels.rules['F4']?.below).toEqual({
       enabled: true,
@@ -343,15 +321,15 @@ describe('conditional rules', () => {
     expect(summary(panel, 'C3')).toMatch(/both conditions are off/u)
   })
 
-  it('keeps typed text and staged edits when switching tabs', () => {
+  it('keeps typed text and a held rule when switching tabs', () => {
     const opened = openOverlay()
     view = opened.view
     const panel = openSection(opened.root, 'Reading help', 'Note names')
     click(radio(panel, 'Note names on the score', 'Conditional'))
-    type(trebleBelow(panel), 'A3')
+    type(trebleBelow(panel), 'A')
     openTab(opened.root, 'App')
     const back = openSection(opened.root, 'Reading help', 'Note names')
-    expect(trebleBelow(back).value).toBe('A3')
+    expect(trebleBelow(back).value).toBe('A')
     expect(isLabelDraftDirty()).toBe(true)
   })
 
@@ -359,9 +337,9 @@ describe('conditional rules', () => {
     const panel = openConditional()
     type(bassAbove(panel), 'xx')
     click(radio(panel, 'Note names on the score', 'All'))
-    expect(apply(panel).disabled).toBe(false) // rules do not matter outside Conditional
+    expect(held(panel)).toBe(false) // rules do not matter outside Conditional
     click(radio(panel, 'Note names on the score', 'Conditional'))
-    expect(apply(panel).disabled).toBe(false) // the bass condition is off, so its text is ignored
+    expect(held(panel)).toBe(false) // the bass condition is off, so its text is ignored
   })
 })
 

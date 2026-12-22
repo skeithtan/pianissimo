@@ -111,7 +111,7 @@ test('dragging browses while enabled and Return to current position comes back',
   expect(browse).toEqual([true, false])
 })
 
-test('passage handles drag to barlines, never invert, and the clear button removes the passage', async ({ page }) => {
+test('passage handles drag to barlines, never invert, and clearing removes the passage', async ({ page }) => {
   await setup(page, 'long-500', { width: 1100, height: 380 })
   await page.evaluate(() => {
     const s = window.harness.strip()!
@@ -147,9 +147,7 @@ test('passage handles drag to barlines, never invert, and the clear button remov
     { fromOcc: k, toOcc: k },
   ])
   await expect.poll(async () => (await rect(page, '.pn-loop')).x - host.x).toBeCloseTo(tx + occ[k]![0], 0)
-  await page.getByRole('button', { name: 'Clear passage selection' }).click({ force: true })
-  const last = await page.evaluate(() => window.harness.events.filter((e) => e.type === 'loop').at(-1)!.value)
-  expect(last).toBeNull()
+  await page.evaluate(() => window.harness.strip()!.setLoop(null))
   await page.evaluate(() => window.harness.strip()!.flushNow())
   await expect(page.locator('.pn-loop')).not.toHaveClass(/pn-on/)
 })

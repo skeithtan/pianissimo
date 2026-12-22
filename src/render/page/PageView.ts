@@ -50,7 +50,7 @@ import {
 } from '../strip/snap'
 import type { StripOptions, StripStats } from '../strip/StripView'
 import { bindScoreLanguage } from '../shared/scoreLanguage'
-import { CLEAR_SMALL_PX, FOLLOW_MAX_STEP, ScoreView, TAP_SLOP, div, r2 } from '../shared/ScoreView'
+import { FOLLOW_MAX_STEP, ScoreView, TAP_SLOP, div, r2 } from '../shared/ScoreView'
 import { ACTION_RADIUS, staffGap } from '../shared/cursorAction'
 import { TimingCue } from '../shared/timingCue'
 import {
@@ -278,10 +278,10 @@ export class PageView extends ScoreView<PageOptions> {
     this.loopLayer = div(doc, 'pn-page-loops')
     this.content.append(this.loopLayer, this.reminderLayer, this.segLayer, this.corrLayer)
 
-    // Screen-px overlay riding with the page: cursor, loop handles and ✕ keep their size at any zoom.
+    // Screen-px overlay riding with the page: cursor and loop handles keep their size at any zoom.
     this.overlay = div(doc, 'pn-page-over')
-    for (const el of [this.startHandle, this.endHandle, this.clearBtn]) el.style.display = 'none'
-    this.overlay.append(this.cursorEl, this.startHandle, this.endHandle, this.clearBtn)
+    for (const el of [this.startHandle, this.endHandle]) el.style.display = 'none'
+    this.overlay.append(this.cursorEl, this.startHandle, this.endHandle)
     this.countSpot = new CountInSpot(this.overlay, this.cursorEl)
 
     this.sheet.append(this.content, this.overlay)
@@ -461,7 +461,7 @@ export class PageView extends ScoreView<PageOptions> {
     const t0 = cur ? cur.t0 : now
     this.countIn = { startX: path.smoothAt(c.start), after: cur?.after ?? c.start, from, t0 }
     if (!cur) {
-      // The loop's handles and ✕ step aside: nothing covers the cursor or the first bar.
+      // The loop's handles step aside: nothing covers the cursor or the first bar.
       this.root.classList.add('pn-counting')
       const occs = this.layout.occurrences
       const end = this.loop ? passagePositions(occs, this.loop).end : null
@@ -481,7 +481,7 @@ export class PageView extends ScoreView<PageOptions> {
 
   /**
    * The review after a completed pass (U97): the page does not zoom (its systems already show the
-   * passage); it only lets the passage read clean, hiding the loop handles and ✕ (`pn-review`,
+   * passage); it only lets the passage read clean, hiding the loop handles (`pn-review`,
    * the strip's CSS) until the next pass begins.
    */
   setReview(on: boolean): void {
@@ -1160,7 +1160,7 @@ export class PageView extends ScoreView<PageOptions> {
     el.classList.add('pn-on')
   }
 
-  /** One band per system the passage crosses; handles at its two edges, ✕ on its first band. */
+  /** One band per system the passage crosses; handles at its two edges. */
   private applyLoop(gx: number): void {
     const L = this.layout
     const r = this.handleDrag?.range ?? this.loop
@@ -1195,7 +1195,7 @@ export class PageView extends ScoreView<PageOptions> {
         el.classList.add('pn-loop-enter')
       }
     })
-    const ctls = [this.startHandle, this.endHandle, this.clearBtn]
+    const ctls = [this.startHandle, this.endHandle]
     const first = bands[0]
     const lastBand = bands[bands.length - 1]
     if (!show || !first || !lastBand) {
@@ -1210,8 +1210,6 @@ export class PageView extends ScoreView<PageOptions> {
     }
     this.place(this.startHandle, gx + first.x0 * s, midY(first.system))
     this.place(this.endHandle, gx + lastBand.x1 * s, midY(lastBand.system))
-    this.place(this.clearBtn, gx + ((first.x0 + first.x1) / 2) * s, midY(first.system))
-    this.clearBtn.classList.toggle('pn-loop-clear-small', (first.x1 - first.x0) * s < CLEAR_SMALL_PX)
   }
 
   private place(el: HTMLElement, x: number, y: number): void {
@@ -1283,15 +1281,6 @@ export class PageView extends ScoreView<PageOptions> {
     this.on(this.reminderLayer, 'animationend', (e) => {
       const el = e.target as Element | null
       if (el?.parentNode === this.reminderLayer && el.classList.contains('pn-reminder-leave')) el.remove()
-    })
-    this.on(this.clearBtn, 'pointerdown', (e) => e.stopPropagation())
-    this.on(this.clearBtn, 'click', (e) => {
-      e.stopPropagation()
-      if (!this.loopEditable) return
-      this.endHandleDrag()
-      this.loop = null
-      this.schedule()
-      this.opts.onLoopChange?.(null)
     })
   }
 

@@ -42,7 +42,6 @@ export function bindScoreLanguage(
   const repeat = root.querySelector('.pn-cursor-action')
   const start = root.querySelector('.pn-handle-start')
   const end = root.querySelector('.pn-handle-end')
-  const clear = root.querySelector('.pn-loop-clear')
   const back = root.querySelector('.pn-return span')
   return effect(() => {
     root.setAttribute('aria-label', msg('Score'))
@@ -50,7 +49,6 @@ export function bindScoreLanguage(
     repeat?.setAttribute('aria-label', options.cursorActionLabel ?? msg('Repeat from here'))
     start?.setAttribute('aria-label', msg('Passage start: drag or use arrow keys'))
     end?.setAttribute('aria-label', msg('Passage end: drag or use arrow keys'))
-    clear?.setAttribute('aria-label', msg('Clear passage selection'))
     if (back) back.textContent = options.returnLabel ?? msg('Return to current position')
     relabelBars(root)
   })

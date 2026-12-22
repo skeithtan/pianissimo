@@ -46,9 +46,10 @@ const KIND_PRIORITY: Readonly<Record<MistakePattern['kind'], number>> = {
 }
 
 /**
- * What a pass's mistakes (a scored attempt or a Wait run) have in common, strongest first, at most two. `of` is the number of
- * wrong keys pressed alone or with the stroke in the pass (for `hunting`: places with a wrong
- * key). A pattern needs at least three instances and at least half of `of`.
+ * What a pass's mistakes (a scored attempt or a Wait run) have in common, strongest first, at most two.
+ * `of` is the pass's wrong notes as its result counts them, a right key pressed too soon included, so
+ * the two never disagree (for `hunting`: places with a wrong key). A pattern needs at least three
+ * instances and at least half of `of`.
  */
 export function mistakePatterns(
   record: PassRecord,
@@ -69,7 +70,15 @@ export function mistakePatterns(
     const group = timeline.groups[outcome.group]
     if (!group) continue
     const wrong = outcome.wrongPitches
-    if (!wrong || wrong.length === 0) continue
+    if (!wrong) continue
+    // Right keys pressed too soon: wrong notes in the result, with a hand but no wrong key to explain.
+    totalWrong += outcome.earlyAttacks
+    if (trackHands && outcome.earlyAttacks > 0) {
+      const hands = new Set(group.notes.map((n) => model.notes[n]?.hand))
+      const [hand] = hands
+      if (hand && hands.size === 1) handCounts[hand] += outcome.earlyAttacks
+    }
+    if (wrong.length === 0) continue
 
     wrongPlaces++
     if (isHunting(outcome)) huntingCount++

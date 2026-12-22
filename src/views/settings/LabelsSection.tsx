@@ -1,22 +1,20 @@
 import { msg } from '../../i18n/messages'
 /**
  * Note names (spec "Persistent score labels"): Off, All or Conditional with per-clef rules, and
- * whether tie continuations are labeled (U69). Everything here is staged in `labelDraft` and applies only on Apply, which calls the
- * `onBeforeApplyLabels` hook first so a scored attempt is interrupted before new labels appear.
+ * whether tie continuations are labeled (U69). Every change applies at once (U189), through the
+ * `onBeforeApplyLabels` hook, so a scored attempt is interrupted before new labels appear. A rule
+ * that cannot work yet waits until it is fixed.
  */
-import { useEffect, useState } from 'preact/hooks'
 import { DISABLED_RULE, type PersistentLabelMode } from '../../core/model/settings'
 import { Button, Segmented, Toggle } from '../../ui/controls'
 import {
-  applyLabelDraft,
   clefKeysOf,
   currentLabels,
   discardLabelDraft,
-  draftProblems,
   isLabelDraftDirty,
-  setDraftMode,
-  setDraftRule,
-  setDraftTiedContinuations,
+  setLabelMode,
+  setLabelRule,
+  setTiedContinuations,
 } from './labelDraft'
 import { Group, Help, Setting } from './parts'
 import { RuleEditor } from './RuleEditor'
@@ -33,18 +31,8 @@ const MODE_HELP: Readonly<Record<PersistentLabelMode, string>> = {
 
 export function LabelsSection() {
   const labels = currentLabels()
-  const dirty = isLabelDraftDirty()
-  const problems = draftProblems(labels)
-  const [applied, setApplied] = useState(false)
-
-  useEffect(() => {
-    if (dirty) setApplied(false)
-  }, [dirty])
-
+  const held = isLabelDraftDirty()
   const clefs = clefKeysOf(labels)
-  // Invalid typed pitches stage a missing threshold, so validation also blocks Apply.
-  const blocked = problems.length > 0
-  const canApply = dirty && !blocked
 
   return (
     <>
@@ -58,7 +46,7 @@ export function LabelsSection() {
               { value: 'conditional', label: msg('Conditional') },
               { value: 'all', label: msg('All') },
             ]}
-            onChange={setDraftMode}
+            onChange={setLabelMode}
           />
         </Setting>
         {labels.mode !== 'off' ? (
@@ -66,12 +54,12 @@ export function LabelsSection() {
             label={msg('Label tied notes')}
             description={msg('Also name the later notes of a tie, which are held rather than played.')}
             checked={labels.tiedContinuations}
-            onChange={setDraftTiedContinuations}
+            onChange={setTiedContinuations}
           />
         ) : null}
         <Help>
           {msg(
-            'Visible note names count as assistance in your practice results. Applying a change during a scored attempt interrupts that attempt.',
+            'Visible note names count as assistance in your practice results. Changing them during a scored attempt interrupts that attempt.',
           )}
         </Help>
       </Group>
@@ -83,45 +71,21 @@ export function LabelsSection() {
               key={clef}
               clef={clef}
               rule={labels.rules[clef] ?? DISABLED_RULE}
-              onRuleChange={(rule) => setDraftRule(clef, rule)}
+              onRuleChange={(rule) => setLabelRule(clef, rule)}
             />
           ))}
         </div>
       ) : null}
 
-      <div class={styles.applyBar}>
-        <div class={styles.applyStatus} role="status" aria-live="polite">
-          {dirty
-            ? blocked
-              ? msg('Fix the highlighted problems to apply these changes.')
-              : msg('These changes are not applied yet.')
-            : applied
-              ? msg('Note names applied.')
-              : ''}
-        </div>
-        <div class={styles.applyButtons}>
-          {dirty ? (
-            <Button
-              variant="ghost"
-              aria-label={msg('Discard changes')}
-              onClick={() => {
-                discardLabelDraft()
-              }}
-            >
+      <div class={styles.held} role="status" aria-live="polite">
+        {held ? (
+          <>
+            <span>{msg('The score keeps your last rules until the highlighted problems are fixed.')}</span>
+            <Button variant="ghost" aria-label={msg('Discard changes')} onClick={discardLabelDraft}>
               {msg('Discard')}
             </Button>
-          ) : null}
-          <Button
-            variant="primary"
-            aria-label={msg('Apply note name changes')}
-            disabled={!canApply}
-            onClick={() => {
-              if (applyLabelDraft()) setApplied(true)
-            }}
-          >
-            {msg('Apply')}
-          </Button>
-        </div>
+          </>
+        ) : null}
       </div>
     </>
   )

@@ -5,9 +5,9 @@ import { msg } from '../../i18n/messages'
  * Escape and the close button dismiss it; focus moves in and returns to the opener.
  *
  * Four tabs, each a column of sections (U143). Every panel stays mounted (hidden when inactive) so
- * typed text and staged label edits survive switching tabs; only the piano setup, a lazy chunk with
- * a live MIDI monitor, is mounted with its tab. Label edits are staged and applied explicitly;
- * closing with unapplied label edits discards them and says so.
+ * typed text survives switching tabs; only the piano setup, a lazy chunk with a live MIDI monitor, is
+ * mounted with its tab. Label edits apply at once (U189); closing discards a rule that cannot work yet,
+ * and says so.
  */
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
@@ -22,6 +22,7 @@ import { HintsSection } from './HintsSection'
 import { discardLabelDraft, isLabelDraftDirty, labelDraft } from './labelDraft'
 import { LabelsSection, NOTE_RULES_ID } from './LabelsSection'
 import { NamingSection } from './NamingSection'
+import { NameSpecimen } from './NameSpecimen'
 import { Section } from './parts'
 import { MetronomeSection, MicrophoneSection, RecordingSection, SoundSection } from './SoundSection'
 import styles from './settings.module.css'
@@ -40,6 +41,7 @@ function ReadingPanel() {
   return (
     <>
       <Section title={msg('Note names')} intro={msg('Names written beside the notes throughout the score.')}>
+        <NameSpecimen />
         <LabelsSection />
       </Section>
       <Section
@@ -80,7 +82,7 @@ function PianoPanel({ shown, features }: { shown: boolean; features: FeatureRepo
 function Panel({ features }: { features: FeatureReport }) {
   const active = settingsTab.value
   const content = useRef<HTMLDivElement>(null)
-  // Reading the draft here subscribes the panel, so the Reading help tab marks unapplied edits.
+  // Reading the draft here subscribes the panel, so the Reading help tab marks a rule that is not in use.
   const labelsDirty = labelDraft.value !== null && isLabelDraftDirty()
 
   // The panels share one scroll area: each tab starts at its top.
@@ -176,18 +178,18 @@ function Panel({ features }: { features: FeatureReport }) {
   )
 }
 
-/** Drop staged label edits, telling the learner when there were any. */
-function dropStagedLabelEdits(): void {
+/** Drop a label edit that never applied, telling the learner when there was one. */
+function dropHeldLabelEdits(): void {
   if (isLabelDraftDirty()) {
     pushNotice({ kind: 'info', text: msg('Note name changes were not applied, so they were discarded.') })
   }
   discardLabelDraft()
 }
 
-/** Close the overlay, telling the learner when staged label edits were dropped. Safe to call twice. */
+/** Close the overlay, telling the learner when a held label edit was dropped. Safe to call twice. */
 export function requestCloseSettings(): void {
   if (!settingsOpen.peek()) return
-  dropStagedLabelEdits()
+  dropHeldLabelEdits()
   void flushSettings()
   closeSettings()
 }
@@ -195,11 +197,11 @@ export function requestCloseSettings(): void {
 export function SettingsOverlay({ features = getFeatures() }: { features?: FeatureReport }) {
   const open = settingsOpen.value
   // Settings can also close without the close button: the browser's Back button, or another
-  // screen taking over. Staged label edits never outlive the overlay, and
+  // screen taking over. A held label edit never outlives the overlay, and
   // debounced preferences are written however it closes.
   useEffect(() => {
     if (open) return
-    dropStagedLabelEdits()
+    dropHeldLabelEdits()
     void flushSettings()
   }, [open])
   return (

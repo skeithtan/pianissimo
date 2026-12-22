@@ -58,7 +58,7 @@ test.describe('note-level practice', () => {
   })
 
   for (const action of ['pause', 'browse'] as const) {
-    test(`the stage X clears the loop after Listen stops through ${action}`, async ({ page }) => {
+    test(`the Repeat panel clears the loop after Listen stops through ${action}`, async ({ page }) => {
       await page.setViewportSize({ width: 958, height: 846 })
       await chooseMode(page, 'Listen')
       await page.getByRole('button', { name: 'Repeat from here' }).click()
@@ -82,9 +82,7 @@ test.describe('note-level practice', () => {
       }
       await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
       await expect(page.locator('.pn-strip')).not.toHaveClass(/pn-loop-locked/)
-      const clear = page.locator('.pn-loop-clear')
-      await expect(clear).toBeVisible()
-      await clear.click()
+      await page.getByTestId('repeat-controls').getByRole('button', { name: 'Exit repeat' }).click()
       await expect(page.getByTestId('repeat-controls')).toHaveCount(0)
       await expect(page.locator('.pn-loop.pn-on')).toHaveCount(0)
     })

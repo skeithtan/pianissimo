@@ -2,7 +2,8 @@
  * Teacher's corrections (U39, `setCorrections`) for both views: geometry and drawing. The strip
  * and the page share this module, so both follow the same contract: a hand-drawn red ring (one
  * pen stroke, rotated −3°) per staff around each mark's noteheads, one text per mark in a band
- * beyond the staves of its system (never on notation or on another label), a 2.5 px link
+ * beyond the staves of its system (never on notation or on another label; the live score writes it
+ * for recurring marks only, U190), a 2.5 px link
  * between the rings of a `'spread'` mark. Strip layouts have one implicit system
  * (`layout.staves`); page layouts key everything by system and use that system's staves and
  * marks only. Built once per `setCorrections`, nothing per frame.
@@ -44,14 +45,21 @@ export const CORRECTION_PAD = 10
 export const CORRECTION_STAGGER_MS = 40
 /** Fading corrections leave on `animationend`, or by this fallback (strip.css: 200 ms). */
 export const CORRECTION_LEAVE_MS = 260
-/** Correction text (strip.css `.pn-corr-label`: 13 px semibold in the label font). */
-const CORRECTION_FONT = `${LABEL_FONT_WEIGHT} 13px ${LABEL_FONT_FAMILY}`
-/** One row of correction labels in the band beyond the staves (layout px). */
-const CORRECTION_ROW_H = 16
+/** Correction text on the live score (strip.css `.pn-corr-label`) and in an excerpt (excerpt.css). */
+export const CORRECTION_FONT_PX = 19
+export const EXCERPT_CORRECTION_FONT_PX = 13
+/** ♭ ♮ ♯ in a correction's text: the label font draws them small and low beside its letters. */
+export const CORRECTION_ACCIDENTAL_SCALE = 1.45
+/** How far they are raised (em of the text's own size). */
+const CORRECTION_ACCIDENTAL_RISE = 0.18
+/** One row of correction labels in the band beyond the staves (em). */
+const CORRECTION_ROW_EM = 1.2
+/** A label's baseline within its row (em). */
+const CORRECTION_BASELINE_EM = 0.9
 /** Rows a correction label may move away from the staff to clear another; beyond, no text. */
 const CORRECTION_ROWS = 3
-/** Clearance beyond the nearby noteheads for their stems and beams (layout px). */
-const CORRECTION_STEM_CLEAR = 36
+/** Clearance beyond the nearby noteheads for their stems, beams and fingering (layout px). */
+const CORRECTION_STEM_CLEAR = 52
 /** Clearance from staff lines, the mark's ring, measure numbers and note names (layout px). */
 const CORRECTION_GAP = 4
 /** Horizontal space kept between two correction labels in one row (layout px). */
@@ -101,7 +109,7 @@ interface CorrectionLink {
 }
 
 export interface CorrectionShape extends CorrectionRings {
-  /** Null when no row had room: the ring stays without text. */
+  /** Null when no row had room, or the mark has no words here: the ring stays without text. */
   readonly label: CorrectionLabel | null
   readonly links: readonly CorrectionLink[]
 }
@@ -119,6 +127,41 @@ export function isRepeatMark(mark: CorrectionMark): boolean {
 /** Label text for a correction mark: appends ` ×N` when `repeat >= 2`. */
 export function correctionLabelText(mark: CorrectionMark): string {
   return isRepeatMark(mark) ? `${mark.text} ×${mark.repeat}` : mark.text
+}
+
+/** A label's text in runs, each letters or one accidental. */
+function labelRuns(text: string): { text: string; accidental: boolean }[] {
+  return text
+    .split(/([♭♮♯𝄪𝄫])/u)
+    .filter((run) => run !== '')
+    .map((run) => ({ text: run, accidental: /^[♭♮♯𝄪𝄫]$/u.test(run) }))
+}
+
+/** One run of a drawn label: `size` and `dy` (px) only where the accidentals change them. */
+export interface CorrectionTextRun {
+  readonly text: string
+  readonly size?: number
+  readonly dy?: number
+}
+
+/** A label's text as drawn at `fontPx`, for both the live score's DOM and an excerpt's markup. */
+export function correctionTextRuns(text: string, fontPx: number): CorrectionTextRun[] {
+  const rise = r2(CORRECTION_ACCIDENTAL_RISE * fontPx)
+  let raised = false
+  return labelRuns(text).map((run) => {
+    const dy = run.accidental === raised ? 0 : run.accidental ? -rise : rise
+    raised = run.accidental
+    return {
+      text: run.text,
+      ...(run.accidental ? { size: r2(fontPx * CORRECTION_ACCIDENTAL_SCALE) } : {}),
+      ...(dy !== 0 ? { dy } : {}),
+    }
+  })
+}
+
+function labelWidth(text: string, fontPx: number, measurer: TextMeasurer): number {
+  const font = (px: number) => `${LABEL_FONT_WEIGHT} ${px}px ${LABEL_FONT_FAMILY}`
+  return correctionTextRuns(text, fontPx).reduce((w, run) => w + measurer.width(run.text, font(run.size ?? fontPx)), 0)
 }
 
 /** Class list for a correction mark's group (`base` is `'pn-corr'` or `'pn-ex-corr'`). */
@@ -154,6 +197,13 @@ export function correctionsKey(marks: readonly CorrectionMark[]): string {
   return marks.map((m) => `${m.kind}:${m.notes.join(',')}:${m.text}:${isRepeatMark(m) ? m.repeat : ''}`).join('|')
 }
 
+export interface CorrectionLayoutOptions {
+  /** The label's size (layout px). */
+  readonly fontPx: number
+  /** Which marks have their text: every one, or only the recurring ones (U190). */
+  readonly words: 'all' | 'repeats'
+}
+
 /**
  * The shapes of `marks` in drawing order (by system, then left to right): rings, label and links.
  * O(marks × layout marks), once per call.
@@ -162,12 +212,13 @@ export function layoutCorrections(
   layout: PreparedLayout,
   marks: readonly CorrectionMark[],
   measurer: TextMeasurer,
+  options: CorrectionLayoutOptions,
 ): CorrectionShape[] {
   const rings = marks
     .map((m) => correctionRings(layout, m))
     .filter((r): r is CorrectionRings => r !== null)
     .sort((a, b) => a.rings[0]!.system - b.rings[0]!.system || a.x0 - b.x0)
-  return placeLabels(layout, rings, measurer)
+  return placeLabels(layout, rings, measurer, options)
 }
 
 /**
@@ -229,7 +280,9 @@ function placeLabels(
   layout: PreparedLayout,
   marks: readonly CorrectionRings[],
   measurer: TextMeasurer,
+  { fontPx, words }: CorrectionLayoutOptions,
 ): CorrectionShape[] {
+  const rowH = Math.round(CORRECTION_ROW_EM * fontPx)
   const placed = new Map<string, XYBox[]>()
   return marks.map((m) => {
     const system = m.rings[0]!.system
@@ -238,7 +291,7 @@ function placeLabels(
     const pos = staves.findIndex((s) => s.index === own[0]!.staff)
     const side = pos < staves.length / 2 ? 'above' : 'below'
     const ring = side === 'above' ? own[0]! : own[own.length - 1]!
-    const w = measurer.width(correctionLabelText(m.mark), CORRECTION_FONT)
+    const w = labelWidth(correctionLabelText(m.mark), fontPx, measurer)
     const lx0 = ring.cx - w / 2
     const lx1 = ring.cx + w / 2
     const edge = bandEdge(
@@ -254,9 +307,10 @@ function placeLabels(
     let band = placed.get(bandKey)
     if (!band) placed.set(bandKey, (band = []))
     let label: CorrectionLabel | null = null
-    for (let row = 0; row < CORRECTION_ROWS && !label; row++) {
-      const y0 = side === 'above' ? edge - (row + 1) * CORRECTION_ROW_H : edge + row * CORRECTION_ROW_H
-      const box = { x0: lx0, y0, x1: lx1, y1: y0 + CORRECTION_ROW_H }
+    const rows = words === 'all' || isRepeatMark(m.mark) ? CORRECTION_ROWS : 0
+    for (let row = 0; row < rows && !label; row++) {
+      const y0 = side === 'above' ? edge - (row + 1) * rowH : edge + row * rowH
+      const box = { x0: lx0, y0, x1: lx1, y1: y0 + rowH }
       if (band.some((b) => boxesOverlap(b, box, CORRECTION_LABEL_GAP))) continue
       band.push(box)
       // The pen ring's radius runs from 0.95 to 1.04 times the ellipse: the leader meets it.
@@ -265,7 +319,7 @@ function placeLabels(
         row,
         box,
         x: ring.cx,
-        y: y0 + 12,
+        y: y0 + Math.round(CORRECTION_BASELINE_EM * fontPx),
         leader: { x: ring.cx, y1: side === 'above' ? box.y1 : box.y0, y2: ringEdge },
       }
     }
@@ -384,7 +438,14 @@ export function buildCorrection(doc: Document, shape: CorrectionShape, top: numb
     text.setAttribute('y', String(r2(label.y)))
     text.setAttribute('text-anchor', 'middle')
     text.dataset.row = String(label.row)
-    text.textContent = correctionLabelText(shape.mark)
+    const runs = correctionTextRuns(correctionLabelText(shape.mark), CORRECTION_FONT_PX)
+    for (const run of runs) {
+      const span = doc.createElementNS(SVG_NS, 'tspan')
+      if (run.dy !== undefined) span.setAttribute('dy', String(run.dy))
+      if (run.size !== undefined) span.style.fontSize = `${run.size}px`
+      span.textContent = run.text
+      text.append(span)
+    }
     svg.append(text)
   }
   return svg

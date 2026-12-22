@@ -17,7 +17,7 @@ import { notePaths, openingNotes, type Opening } from '../../ui/noteDrawing'
 import { placePopover, type PopoverSide } from '../../ui/popoverPlacement'
 import { ProgressSheet } from '../progress/ProgressSheet'
 import { RecordingsSheet } from '../recordings/RecordingsSheet'
-import { PieceSuggestionsModel, practiceRequestFor } from '../shared/suggestions/pieceSuggestions'
+import { PieceSuggestionsModel, practiceRequestFor, type PracticeTarget } from '../shared/suggestions/pieceSuggestions'
 import { useLibraryDeps } from './deps'
 import type { LibraryModel } from './libraryModel'
 import { continuationContext, openedStatus } from './continuation'
@@ -71,10 +71,10 @@ function swallowNextClick(): void {
 /** The sizes a row's drawing has (PieceCard.module.css; a narrower box cuts off its end), and how many
     notes read well in each. */
 const DRAWINGS = {
-  row: { width: 380, height: 46, thickness: 5, shortest: 4.6, notes: 64 },
-  card: { width: 300, height: 46, thickness: 5, shortest: 4.6, notes: 64 },
-  narrowRow: { width: 84, height: 28, thickness: 3.6, shortest: 3.2, notes: 26 },
-  narrowCard: { width: 112, height: 28, thickness: 3.6, shortest: 3.2, notes: 26 },
+  row: { width: 550, height: 74, thickness: 8, shortest: 8, notes: 52 },
+  card: { width: 1020, height: 84, thickness: 9, shortest: 9, notes: 84 },
+  narrowRow: { width: 136, height: 48, thickness: 5, shortest: 5, notes: 20 },
+  narrowCard: { width: 358, height: 60, thickness: 6.5, shortest: 6.5, notes: 40 },
 } as const
 
 /** The opening bars, drawn from their notes: a picture to know the piece by (U157). */
@@ -113,6 +113,7 @@ export function PieceCard({
   featured,
   tile,
   opening,
+  grouped = false,
   narrow = false,
   searching = false,
   hidden = false,
@@ -124,6 +125,8 @@ export function PieceCard({
   tile?: Tile | undefined
   /** What the row draws, once it is known. */
   opening?: Opening | undefined
+  /** The list has headings of its own (U188): the title is one level under them. */
+  grouped?: boolean
   narrow?: boolean
   /** A search shows every piece as an ordinary row (L13). */
   searching?: boolean
@@ -131,6 +134,7 @@ export function PieceCard({
   hidden?: boolean
 }) {
   const card = featured && !searching
+  const Title = grouped ? 'h3' : 'h2'
   const deps = useLibraryDeps()
   const [confirm, setConfirm] = useState<PieceSheet | null>(null)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -221,10 +225,11 @@ export function PieceCard({
   // The whole row opens Practice: this one button's ::after covers the card (stretched target),
   // and every other control in the card sits above it (PieceCard.module.css).
   const practice = () => void model.open(piece.id)
-  const practiceSuggestion = async (s: Suggestion) => {
+  const practiceSuggestion = async (s: PracticeTarget) => {
     await model.markOpened(piece.id)
     openPractice(practiceRequestFor(piece.id, s))
   }
+  const status = openedStatus(piece, deps.now())
   const suggested = suggestions?.state.value
   const next =
     suggested?.status === 'ready' && !suggested.globallyDisabled && !suggested.selection.disabled
@@ -235,14 +240,14 @@ export function PieceCard({
       <article aria-labelledby={`piece-${piece.id}-title`}>
         <div class={cardStyles.main}>
           <div class={cardStyles.text}>
-            <h2 class={cardStyles.title} id={`piece-${piece.id}-title`}>
+            <Title class={cardStyles.title} id={`piece-${piece.id}-title`}>
               {piece.title}
-            </h2>
+            </Title>
             {piece.composer ? <p class={cardStyles.composer}>{piece.composer}</p> : null}
             {card ? (
               <p class={cardStyles.context}>{continuationContext(piece, score)}</p>
-            ) : (
-              <p class={cardStyles.status}>{openedStatus(piece, deps.now())}</p>
+            ) : status === null ? null : (
+              <p class={cardStyles.status}>{status}</p>
             )}
           </div>
           {opening && opening.notes.length > 0 ? (
@@ -318,8 +323,7 @@ export function PieceCard({
             {card ? null : (
               <Button
                 variant="ghost"
-                icon="forward"
-                class={`${cardStyles.stretched} ${cardStyles.chevron}`}
+                class={`${cardStyles.stretched} ${cardStyles.row}`}
                 onClick={practice}
                 aria-label={msg('Practice {0}', piece.title)}
               />

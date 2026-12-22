@@ -33,8 +33,13 @@ export interface SuggestionsDeps {
   readonly dismissals?: SessionDismissals
 }
 
+/** Bars to practice and how: a suggestion, or a bar chosen on Progress's map. */
+export interface PracticeTarget extends Pick<Suggestion, 'passage' | 'hands' | 'multiplier'> {
+  readonly context: Pick<Suggestion['context'], 'duet'>
+}
+
 /** What "Practice these bars" opens from the Library: range, hands and speed (never auto-start). */
-export function practiceRequestFor(pieceId: string, s: Suggestion): PracticeRequest {
+export function practiceRequestFor(pieceId: string, s: PracticeTarget): PracticeRequest {
   return {
     pieceId,
     preset: {

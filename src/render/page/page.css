@@ -1,7 +1,7 @@
 /* Portrait page mode (PageView). The root is `.pn-strip.pn-page`: every score token, note state,
    label, cursor, loop and correction style comes from strip.css; this file only adds the page
    structure (a vertically scrolling sheet of stacked systems on --score-paper) and the few
-   differences: the cursor moves (it rides on the sheet), the handles and ✕ are in screen px. */
+   differences: the cursor moves (it rides on the sheet), the handles are in screen px. */
 
 .pn-strip.pn-page {
   touch-action: auto;
@@ -66,7 +66,7 @@
   pointer-events: none;
 }
 
-/* Screen-px layer riding with the sheet: the cursor, the loop handles and ✕, the ottava reminder. */
+/* Screen-px layer riding with the sheet: the cursor, the loop handles, the ottava reminder. */
 .pn-page-over {
   --pn-inv-zoom: 1;
   position: absolute;

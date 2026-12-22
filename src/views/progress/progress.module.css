@@ -11,20 +11,191 @@
   min-width: 0;
 }
 .section > h3 {
-  font-size: var(--text-l);
+  font-size: 1.125rem;
 }
 .muted {
   margin: 0;
   color: var(--fg-muted);
 }
 
+/* The whole piece, one cell per printed bar (U187). A shaky bar has a dot too: never color alone. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--text-s);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.legend strong {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.swatch {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 4px;
+}
+.cell {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-height: var(--touch);
+  padding: 7px 6px 4px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--fg-muted);
+  font: 600 0.6875rem / 1.2 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cell svg {
+  width: 100%;
+  height: 26px;
+}
+.cellRight {
+  fill: var(--lid-played);
+}
+.cellLeft {
+  fill: var(--lid-played-left);
+}
+:is(.cell, .swatch)[data-state='none'] {
+  background: color-mix(in srgb, var(--bg-sunken) 62%, var(--bg-elevated));
+}
+.cell[data-state='none'] svg {
+  opacity: 0.38;
+}
+/* Deeper with each clean pass, up to three. */
+:is(.cell, .swatch)[data-state='clean'] {
+  --clean: 26%;
+  background: color-mix(in srgb, var(--tile-moss-note) var(--clean), var(--tile-moss));
+  color: var(--fg);
+}
+.cell[data-clean='2'] {
+  --clean: 42%;
+}
+:is(.cell[data-clean='3'], .swatch[data-state='clean']) {
+  --clean: 58%;
+}
+:is(.cell, .swatch)[data-state='shaky'] {
+  background: var(--danger-bg);
+}
+.cell[data-state='shaky'] {
+  color: var(--fg);
+}
+.cell[data-state='shaky'] .cellRight {
+  fill: color-mix(in srgb, var(--danger) 72%, var(--fg));
+}
+.cell[data-state='shaky'] .cellLeft {
+  fill: color-mix(in srgb, var(--danger) 45%, var(--danger-bg));
+}
+:is(.cell, .swatch)[data-state='shaky']::after {
+  content: '';
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.swatch[data-state='shaky']::after {
+  right: 6px;
+  bottom: 6px;
+}
+.cell[aria-pressed='true'] {
+  box-shadow: 0 0 0 2.5px var(--fg);
+}
+@media (hover: hover) {
+  .cell:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+  }
+}
+/* What the chosen bar's passes were, in reach however long the map is. */
+.chosen[data-bar] {
+  position: sticky;
+  bottom: calc(-1 * var(--space-2));
+  z-index: 1;
+}
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 60px;
+  padding: 8px 0;
+  background: var(--bg-elevated);
+}
+.chosen p {
+  flex: 1 1 11em;
+  margin: 0;
+  color: var(--fg-muted);
+}
+.chosen strong {
+  display: block;
+  color: var(--fg);
+}
+.chosen button {
+  border-radius: 999px;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fold small {
+  color: var(--fg-muted);
+  font-size: var(--text-m);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.fold svg {
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+}
+.more {
+  margin-top: var(--space-2);
+}
+
 .groups {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  gap: var(--space-2);
 }
 .group {
-  border-top: 1px solid var(--border);
+  border: 0;
+  border-radius: 24px;
+  background: var(--bg-sunken);
 }
 .summary {
   display: flex;
@@ -33,7 +204,6 @@
   gap: var(--space-3);
   width: 100%;
   min-height: var(--touch);
-  padding: var(--space-3) 0;
   border: 0;
   background: transparent;
   color: var(--fg);
@@ -41,12 +211,16 @@
   text-align: start;
   cursor: pointer;
   touch-action: manipulation;
+  padding: 16px 20px;
 }
 .words {
   display: grid;
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.words strong {
+  font-size: 1rem;
 }
 .words small {
   color: var(--fg-muted);
@@ -60,5 +234,5 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-bottom: var(--space-4);
+  padding: 0 20px 20px;
 }

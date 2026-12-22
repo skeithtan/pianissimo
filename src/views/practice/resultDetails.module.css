@@ -2,9 +2,9 @@
 .details {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 12px;
   /* Tablet panel: roomier than the old card (U99, 17 November 2026). */
-  padding: var(--space-5) var(--space-5) var(--space-5);
+  padding: 24px 30px var(--space-6);
   font-size: var(--text-s);
 }
 /* Phone: the full-screen result; the content stays inside the safe areas and is held to a
@@ -15,27 +15,22 @@
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
-    gap: var(--space-3);
-    padding: var(--space-4) calc(var(--space-3) + var(--safe-r)) calc(var(--space-6) + var(--safe-b))
-      calc(var(--space-3) + var(--safe-l));
+    padding: 22px calc(14px + var(--safe-r)) calc(var(--space-6) + var(--safe-b)) calc(14px + var(--safe-l));
   }
 }
 
 .verdict {
   margin: 0;
-  font-size: var(--text-m);
   font-weight: 650;
   line-height: var(--leading-tight);
+  font-size: 1.75rem;
 }
 
-.patterns {
-  margin: 0;
-  color: var(--fg);
-}
-
+.patterns,
 .fixed {
   margin: 0;
-  color: var(--fg);
+  color: var(--fg-muted);
+  font-size: var(--text-m);
 }
 
 .clean {
@@ -47,33 +42,18 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 12px;
+  margin-top: 6px;
 }
 
 .groupHeading,
 .keepsHeading {
   margin: 0;
-  font-size: var(--text-xs);
+  font-size: 1.1875rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
+  color: var(--fg);
 }
 
-/* A mistake that keeps happening: its own labeled section, in the correction color, first. */
-.keepsHeading {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--danger);
-}
-.keepsHeading::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--danger);
-}
 .group[data-group='keeps'] .excerpt {
   border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
   border-width: 2px;
@@ -152,10 +132,10 @@
 
 .dotWrong,
 .dotClean {
-  width: 6px;
-  height: 6px;
   border-radius: 50%;
   box-sizing: border-box;
+  width: 9px;
+  height: 9px;
 }
 
 .dotWrong {
@@ -250,23 +230,20 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.drillButton {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
 .listenButton {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 40px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 20px;
-  background: var(--bg-elevated);
   color: var(--fg);
   font: inherit;
   font-size: var(--text-s);
   font-weight: 600;
   cursor: pointer;
+  background: var(--bg-raised);
 }
 .listenButton:hover:not(:disabled) {
   background: var(--hover);
@@ -282,6 +259,14 @@
 .listenButton:disabled {
   opacity: 0.5;
   cursor: default;
+}
+/* What to do about it, the card's primary action. */
+.drillButton {
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+.drillButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-fill) 88%, var(--fg));
 }
 .listenNote {
   margin: 0;
@@ -359,4 +344,80 @@
 
 .backToPass {
   margin-bottom: var(--space-2);
+}
+
+/* The music on its own paper, the words beside it, red only where something is wrong (U186). */
+.patterns + .fixed {
+  margin-top: -10px;
+}
+.excerpt,
+.group[data-group='keeps'] .excerpt {
+  gap: 10px;
+  padding: 12px 12px 20px;
+  border: 0;
+  border-radius: 30px;
+  background: var(--fill);
+}
+.excerpt > figcaption,
+.excerpt > :is(.lines, .timingDetail, .listen) {
+  padding-inline: 10px;
+}
+.excerpt .music {
+  padding: 14px 8px;
+  border-radius: 20px;
+  background: var(--score-paper);
+}
+.excerpt .bar {
+  font-size: 1.125rem;
+}
+.excerpt .reason {
+  font-size: var(--text-s);
+}
+.excerpt .lines {
+  gap: 4px;
+}
+@media (min-width: 760px) and (min-height: 521px) {
+  /* The music on the left, everything said about it on the right. */
+  .excerpt,
+  .group[data-group='keeps'] .excerpt {
+    display: grid;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 14px;
+    padding: 12px 20px 12px 12px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  }
+  .excerpt .music,
+  .excerpt .musicPlaceholder {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: stretch;
+    display: grid;
+    align-items: center;
+  }
+  .excerpt > figcaption,
+  .excerpt > :is(.lines, .timingDetail, .listen) {
+    grid-column: 2;
+  }
+  .excerpt > figcaption {
+    padding-top: 12px;
+  }
+  .excerpt .listen {
+    align-self: end;
+    padding-bottom: 8px;
+  }
+  .excerpt .caption {
+    row-gap: 2px;
+  }
+  .excerpt .reason {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .excerpt .music {
+    padding: 14px 18px;
+  }
+}
+@media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
+  .verdict {
+    font-size: 1.5rem;
+  }
 }

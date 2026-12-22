@@ -1,13 +1,14 @@
 import { messageLanguage, msg } from '../../i18n/messages'
 /**
- * The contents of Progress (U148; `ProgressSheet` loads them on the first opening), in two sections:
- * Work on next (the piece's suggestions, and their per-piece switch) and Past passes (the stored attempts
- * of its current score version by comparison context, RV1; help is not told apart, U144). Recordings
+ * The contents of Progress (U148, U187; `ProgressSheet` loads them on the first opening), in three
+ * sections: Work on next (the piece's suggestions, and their per-piece switch), The whole piece (a map
+ * of its bars) and, folded, Past passes (the stored attempts of its current score version by
+ * comparison context, RV1; help is not told apart, U144). Recordings
  * have their own sheet (U164). It starts nothing and opens no screen: what a suggestion's button does is
  * its caller's.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { Suggestion } from '../../core/history'
+import type { PieceHistory, Suggestion } from '../../core/history'
 import type { PianissimoStorage } from '../../core/storage'
 import { Button } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
@@ -18,6 +19,10 @@ import { loadResultsData, type ResultsData } from '../results/data'
 import { attemptText, cleanText, handsAndSpeed, modeText, whenText } from '../results/format'
 import { deriveResults, passGroups, passageText, type PassGroup } from '../results/model'
 import { PieceSuggestionsModel, SuggestionList } from '../shared/suggestions'
+import type { PracticeTarget } from '../shared/suggestions/pieceSuggestions'
+import { PassageDrawing } from '../shared/suggestions/PassageDrawing'
+import type { ScoreModel } from '../../core/model/score'
+import { ProgressMap } from './ProgressMap'
 import styles from './progress.module.css'
 
 /** Contexts listed before "Show all". */
@@ -27,20 +32,66 @@ export interface ProgressPanelProps {
   readonly pieceId: string
   readonly storage: () => Promise<PianissimoStorage>
   /** Practice these bars. */
-  readonly onPractice: (suggestion: Suggestion) => void
+  readonly onPractice: (target: PracticeTarget) => void
   readonly onOpenSettings: () => void
 }
 
 export function ProgressPanel({ pieceId, storage, onPractice, onOpenSettings }: ProgressPanelProps) {
+  const [score, setScore] = useState<Score | 'loading' | null>('loading')
+  useEffect(() => {
+    let live = true
+    const load = async (): Promise<Score | null> => {
+      const s = await storage()
+      const [piece, history] = await Promise.all([s.getPiece(pieceId), s.loadPieceHistory(pieceId)])
+      const pkg = piece ? await s.getPackage(piece.scoreVersionId) : undefined
+      return piece && pkg ? { model: pkg.model, scoreVersionId: piece.scoreVersionId, history } : null
+    }
+    // Without it the panel is as it is for a piece whose score is missing: suggestions and passes.
+    void load().then(
+      (loaded) => live && setScore(loaded),
+      () => live && setScore(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [pieceId, storage])
   return (
     <div class={styles.panel}>
-      <WorkOnNext pieceId={pieceId} storage={storage} onPractice={onPractice} onOpenSettings={onOpenSettings} />
+      <WorkOnNext
+        pieceId={pieceId}
+        storage={storage}
+        model={score === 'loading' ? null : (score?.model ?? null)}
+        onPractice={onPractice}
+        onOpenSettings={onOpenSettings}
+      />
+      {score ? (
+        <section class={styles.section} aria-labelledby="progress-map">
+          <h3 id="progress-map">{msg('The whole piece')}</h3>
+          {score === 'loading' ? (
+            <p class={styles.muted}>{msg('Loading…')}</p>
+          ) : (
+            <ProgressMap {...score} onPractice={onPractice} />
+          )}
+        </section>
+      ) : null}
       <PastPasses pieceId={pieceId} storage={storage} />
     </div>
   )
 }
 
-function WorkOnNext({ pieceId, storage, onPractice, onOpenSettings }: ProgressPanelProps) {
+interface Score {
+  readonly model: ScoreModel
+  readonly scoreVersionId: string
+  readonly history: PieceHistory
+}
+
+function WorkOnNext({
+  pieceId,
+  storage,
+  model,
+  onPractice,
+  onOpenSettings,
+}: ProgressPanelProps & { model: ScoreModel | null }) {
   const suggestions = useMemo(
     () => new PieceSuggestionsModel({ getStorage: storage }, pieceId),
     [pieceId, storage, messageLanguage()],
@@ -86,6 +137,7 @@ function WorkOnNext({ pieceId, storage, onPractice, onOpenSettings }: ProgressPa
         onDisableSuggestions={() => turn(true)}
         {...(off ? {} : { onEnableSuggestions: () => turn(false) })}
         disableLabel={msg('Turn off suggestions for this piece')}
+        {...(model ? { renderPreview: (s: Suggestion) => <PassageDrawing suggestion={s} model={model} /> } : {})}
       />
       {off ? (
         <p class={styles.muted}>
@@ -105,6 +157,7 @@ function PastPasses({ pieceId, storage }: Pick<ProgressPanelProps, 'pieceId' | '
   const [reload, setReload] = useState(0)
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
+  const [unfolded, setUnfolded] = useState(false)
   useEffect(() => {
     let live = true
     setData('loading')
@@ -120,9 +173,26 @@ function PastPasses({ pieceId, storage }: Pick<ProgressPanelProps, 'pieceId' | '
   }, [pieceId, storage, reload])
   const groups = useMemo(() => (typeof data === 'object' ? passGroups(data.attempts) : []), [data])
   const shown = all ? groups : groups.slice(0, INITIAL_GROUPS)
+  const passes = groups.reduce((n, group) => n + group.count, 0)
   return (
     <section class={styles.section} aria-labelledby="progress-passes">
-      <h3 id="progress-passes">{msg('Past passes')}</h3>
+      <h3 id="progress-passes">
+        {groups.length === 0 ? (
+          msg('Past passes')
+        ) : (
+          <button
+            type="button"
+            class={styles.fold}
+            aria-expanded={unfolded}
+            onClick={() => setUnfolded(!unfolded)}
+            data-testid="past-passes"
+          >
+            <span>{msg('Past passes')}</span>
+            <small>{passes}</small>
+            <Icon name={unfolded ? 'up' : 'down'} size={18} />
+          </button>
+        )}
+      </h3>
       {data === 'loading' ? (
         <p class={styles.muted}>{msg('Loading earlier passes…')}</p>
       ) : data === 'error' ? (
@@ -135,28 +205,30 @@ function PastPasses({ pieceId, storage }: Pick<ProgressPanelProps, 'pieceId' | '
       ) : groups.length === 0 ? (
         <p class={styles.muted}>{msg('No passes yet.')}</p>
       ) : (
-        <ul class={styles.groups}>
-          {shown.map((group) => {
-            const key = group.results.contextKey
-            return (
-              <PassGroupRow
-                key={key}
-                group={group}
-                data={data}
-                open={open === key}
-                onToggle={() => setOpen((old) => (old === key ? null : key))}
-              />
-            )
-          })}
-        </ul>
+        <Reveal show={unfolded}>
+          <ul class={styles.groups}>
+            {shown.map((group) => {
+              const key = group.results.contextKey
+              return (
+                <PassGroupRow
+                  key={key}
+                  group={group}
+                  data={data}
+                  open={open === key}
+                  onToggle={() => setOpen((old) => (old === key ? null : key))}
+                />
+              )
+            })}
+          </ul>
+          {groups.length > INITIAL_GROUPS ? (
+            <div class={styles.more}>
+              <Button variant="ghost" onClick={() => setAll(!all)}>
+                {all ? msg('Show fewer') : msg('Show all {0}', groups.length)}
+              </Button>
+            </div>
+          ) : null}
+        </Reveal>
       )}
-      {groups.length > INITIAL_GROUPS ? (
-        <div>
-          <Button variant="ghost" onClick={() => setAll(!all)}>
-            {all ? msg('Show fewer') : msg('Show all {0}', groups.length)}
-          </Button>
-        </div>
-      ) : null}
     </section>
   )
 }

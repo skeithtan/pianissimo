@@ -22,6 +22,7 @@ import {
 import type { LoopSelectMode, StripOptions, StripStats } from '../strip/StripView'
 import type { LabelBox, PreparedLayout } from '../types'
 import {
+  CORRECTION_FONT_PX,
   CORRECTION_LEAVE_MS,
   CORRECTION_STAGGER_MS,
   buildCorrection,
@@ -43,8 +44,6 @@ const FLAG_CLASSES: readonly [number, string][] = [
   [ACCEPTED, 'pn-acc'],
 ]
 export const TAP_SLOP = 8
-/** Below this band width on screen (px) the loop's ✕ is drawn small (U14). */
-export const CLEAR_SMALL_PX = 150
 /**
  * Continuous following (R12): consecutive `smooth: false` calls advancing by at most this many
  * whole notes are one motion (a transport sampled per frame), not seeks.
@@ -62,8 +61,6 @@ const icon = {
   left: '<svg viewBox="0 0 18 30" aria-hidden="true"><path d="M13 4L4 15l9 11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   right:
     '<svg viewBox="0 0 18 30" aria-hidden="true"><path d="M5 4l9 11-9 11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  clear:
-    '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 8l18 18M26 8L8 26" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   repeat:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3 3-3 3M4 11.5v-1a5 5 0 0 1 5-5h11M7 21.5l-3-3 3-3M20 12.5v1a5 5 0 0 1-5 5H4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -98,7 +95,6 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
   protected readonly readoutEl: HTMLDivElement
   protected readonly startHandle: HTMLButtonElement
   protected readonly endHandle: HTMLButtonElement
-  protected readonly clearBtn: HTMLButtonElement
   protected abstract readonly store: SegmentStore
   protected abstract readonly timingCue: TimingCue
 
@@ -198,7 +194,6 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
 
     this.startHandle = this.button('pn-loop-ctl pn-handle pn-handle-start', icon.left)
     this.endHandle = this.button('pn-loop-ctl pn-handle pn-handle-end', icon.right)
-    this.clearBtn = this.button('pn-loop-ctl pn-loop-clear', icon.clear)
   }
 
   // ---------------------------------------------------------------- what each view does its own way
@@ -271,8 +266,8 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
   }
 
   /**
-   * A teacher's corrections after an attempt: a red-pen ring around each mark's notes with its
-   * text above-right, on a layer that scrolls and zooms with the notation. Built once, in the next
+   * A teacher's corrections after an attempt: a red-pen ring around each mark's notes, with its
+   * text when the mistake keeps happening (U190), on a layer that scrolls and zooms with the notation. Built once, in the next
    * frame, fading in left to right; the previous marks fade out. `[]` clears them. The same marks
    * again are a no-op. Never takes pointer events.
    */
@@ -676,10 +671,12 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
     }
     const doc = this.root.ownerDocument
     const measurer = (this.corrMeasurer ??= canvasMeasurer(doc) ?? estimateMeasurer)
-    layoutCorrections(this.layout, marks, measurer).forEach((shape, i) => {
-      const delay = !this.reducedMotion && i > 0 ? i * CORRECTION_STAGGER_MS : 0
-      this.corrLayer.append(buildCorrection(doc, shape, this.layout.top, delay))
-    })
+    layoutCorrections(this.layout, marks, measurer, { fontPx: CORRECTION_FONT_PX, words: 'repeats' }).forEach(
+      (shape, i) => {
+        const delay = !this.reducedMotion && i > 0 ? i * CORRECTION_STAGGER_MS : 0
+        this.corrLayer.append(buildCorrection(doc, shape, this.layout.top, delay))
+      },
+    )
   }
 
   /**

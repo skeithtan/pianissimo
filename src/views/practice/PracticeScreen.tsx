@@ -57,7 +57,6 @@ import {
   settings,
   updateSettings,
 } from '../../app/state'
-import type { Suggestion } from '../../core/history'
 import { passageBounds, positionText } from '../../core/model/passage'
 import type { PracticeMode } from '../../core/model/practice'
 import type { ScorePackage } from '../../core/model/score'
@@ -75,6 +74,7 @@ import { TempoControl } from '../../ui/TempoControl'
 import { WrongNoteFlash } from '../../ui/WrongNoteFlash'
 import { ConnectionChip } from '../shared/ConnectionChip'
 import { ProgressSheet } from '../progress/ProgressSheet'
+import type { PracticeTarget } from '../shared/suggestions/pieceSuggestions'
 import { usePhone, usePhoneLandscape } from '../shared/usePhone'
 import { pageWidthFor } from '../../render/page/geometry'
 import type { LabelRoom, PreparedLayout, PrepareOptions } from '../../render'
@@ -778,7 +778,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const closeProgress = () => {
     progressOpen.value = false
   }
-  const practiceSuggestion = (s: Suggestion) => {
+  const practiceSuggestion = (s: PracticeTarget) => {
     closeProgress()
     // As a suggestion opens from the Library, except that Wait and Keep time always stay.
     const mode = isPractice(ui.mode) ? ui.mode : openingMode({ mode: ui.mode, lastHands: ui.hands }, openingEnv(), true)

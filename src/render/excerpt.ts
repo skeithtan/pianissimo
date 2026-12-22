@@ -13,8 +13,10 @@
  */
 import { estimateMeasurer, type TextMeasurer } from './labels/metrics'
 import {
+  EXCERPT_CORRECTION_FONT_PX,
   correctionGroupClass,
   correctionLabelText,
+  correctionTextRuns,
   layoutCorrections,
   ringStrokes,
   type CorrectionMark,
@@ -182,7 +184,10 @@ export function excerptMarkup(layout: PreparedLayout, occ: number, opts: Excerpt
   if (!segment) return null
   const staves = stavesAt(layout, occ)
   if (staves.length === 0) return null
-  const shapes = layoutCorrections(layout, opts.marks ?? [], opts.measurer ?? estimateMeasurer)
+  const shapes = layoutCorrections(layout, opts.marks ?? [], opts.measurer ?? estimateMeasurer, {
+    fontPx: EXCERPT_CORRECTION_FONT_PX,
+    words: 'all',
+  })
   const ghosts = ghostShapes(layout, opts.ghosts ?? [])
 
   // Vertical extent: the staves, the bar's notes and number, the marks and the ghosts.
@@ -331,10 +336,19 @@ function correctionMarkup(shape: ReturnType<typeof layoutCorrections>[number]): 
   }
   if (label)
     out.push(
-      `<text class="pn-corr-label pn-corr-halo" x="${r2(label.x)}" y="${r2(label.y)}" text-anchor="middle">${escapeText(correctionLabelText(shape.mark))}</text>`,
+      `<text class="pn-corr-label pn-corr-halo" x="${r2(label.x)}" y="${r2(label.y)}" text-anchor="middle">${textRuns(shape)}</text>`,
     )
   out.push('</g>')
   return out.join('')
+}
+
+function textRuns(shape: ReturnType<typeof layoutCorrections>[number]): string {
+  return correctionTextRuns(correctionLabelText(shape.mark), EXCERPT_CORRECTION_FONT_PX)
+    .map(
+      (run) =>
+        `<tspan${run.dy === undefined ? '' : ` dy="${run.dy}"`}${run.size === undefined ? '' : ` style="font-size:${run.size}px"`}>${escapeText(run.text)}</tspan>`,
+    )
+    .join('')
 }
 
 function ghostMarkup(g: GhostShape): string {

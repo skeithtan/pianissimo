@@ -301,7 +301,8 @@ plus Improved; `results` / `buildScorecard` summarize attempts per comparison co
 clean unassisted vs assisted, streak). Bars are keyed (measureContextKey, occ); only complete
 traversals enter the window of five. `MeasureTraversal.missedGroups` (optional; a strict bar's
 missed groups) is counted by `isErrorBearing`, which infers it for older records
-(`wrongAttacks === 0 && groupsWithErrors > 0`). `core/history/spots.ts` (`SpotMemory`, P38) is the
+(`wrongAttacks === 0 && groupsWithErrors > 0`). `progressMap` (U187) merges a piece's bar records into one
+entry per printed bar: its last three passes in any context. `core/history/spots.ts` (`SpotMemory`, P38) is the
 mistake memory by unfolded score position, scoped by score version and hands (`PAUSE_FLOOR_MS` =
 250, `SPOT_VISITS` = 8, `SPOT_LIMIT` = 256; `guardFor` reads live visits only, `hotSpots`,
 `fixedBy`); `PracticeSession` keeps one per hand selection.
@@ -373,7 +374,7 @@ segments; cursor fixed at 1/3 with transform-only score scrolling, including bey
 ends. CSS zoom is capped so the grand staff fits vertically and the fixed signatures plus their
 fade stay left of the cursor. Overlays are class/attribute writes batched in one rAF, O(changed notes).
 Label text nodes exist only while opacity > 0; visible ones are reported via
-`onVisibleLabels`. Also: passage band with handles, tap selection and ✕ clear (U5), ottava
+`onVisibleLabels`. Also: passage band with handles, tap selection (U5), ottava
 emphasis + offscreen reminder, opening clef/key/meter that glide with the strip and pin to the
 left edge, with aligned staff lines and an opacity mask for passing notation,
 cursor timing tint (`setTimingCue`), theme via `--score-*` tokens (U8). Learner targets and accepted notes set the notehead color (U121).
@@ -384,7 +385,8 @@ playback. Rapid reversals await `whenRespaced()` before replacing the view, with
 discarded (U63). The portrait cursor shares the glide's eased progress between the layouts'
 live cursor geometry, with CSS seek transitions disabled during playback/respacing (U64).
 `CorrectionMark.repeat` (`shared/corrections.ts`, `excerpt.ts`: double ring and ` ×N` label
-when `repeat >= 2`) and `shared/reminders.ts` / `setReminders` on `StripView` and `PageView`
+when `repeat >= 2`; the live score writes only those labels, `words: 'repeats'`, an excerpt every one, U190)
+and `shared/reminders.ts` / `setReminders` on `StripView` and `PageView`
 (a highlighter swipe behind the noteheads, never a glyph, under the engraving, non-interactive)
 are driven by `PracticeSession` (reminders gated by `hints.reminders`, off by default).
 Full API: `src/render/README.md`. Browser tests:
@@ -420,7 +422,7 @@ pagehide). Label changes go through `applyLabelSettings(next)`, which runs
 attempt); naming-only changes use `updateSettings` and never interrupt.
 `app/features.ts`: `getFeatures()` (MIDI, audio, module workers, IndexedDB, persist(), wake
 lock, each with an explanation). `app/wakeLock.ts`: `wakeLock.hold(owner)` / `drop(owner)`.
-`views/settings`: the four Settings tabs (U143; Note names rules staged in a draft, applied explicitly).
+`views/settings`: the four Settings tabs (U143; Note names apply at once, a rule that cannot work yet is held in a draft, U189).
 `views/connection`: the piano setup, a lazy chunk mounted only while Piano and sound is shown.
 `views/shared`: ConnectionChip, `suggestions/`, test helpers. `ui/`: tokens (motion, type,
 spacing, elevation), controls, fades (`useFadePresence`), `WrongNoteFlash` (stationary damage
@@ -656,11 +658,11 @@ and a menu sheet (U80). On every device the
 portrait page is capped at the stage's width and fitted to it (`pageMaxWidth`, `fitWidth`, R17);
 on a phone a pinch magnifies the page as engraved (`imageZoom`, 1× to 4×, never saved, U83) and the
 app itself never zooms (`gesture*` events canceled in `app/boot.ts`, `touch-action` on the root).
-`views/progress` (U148): `ProgressSheet` (in the Library's and Practice's bundles) is the sheet, at the end
+`views/progress` (U148, U187): `ProgressSheet` (in the Library's and Practice's bundles) is the sheet, at the end
 side on tablets (`views/shared/LazySheet`, as `RecordingsSheet`), and imports `ProgressPanel` on its first opening: Work on next (`PieceSuggestionsModel` +
-`SuggestionList`) and Past passes (`loadResultsData` → `passGroups`, a row unfolding to `HistoryPanel` and from
-there `ScorecardPanel`). It knows no session: `onPractice(suggestion)` is
-its caller's. Over the score that is `PracticeSession.practiceBars` (pause, mode, Repeat over the bars, their
+`SuggestionList`), The whole piece (`ProgressMap`, from `core/history/progressMap`) and, folded, Past passes
+(`loadResultsData` → `passGroups`, a row unfolding to `HistoryPanel` and from there `ScorecardPanel`). It
+knows no session: `onPractice(target: PracticeTarget)`, a suggestion or a bar of the map, is its caller's. Over the score that is `PracticeSession.practiceBars` (pause, mode, Repeat over the bars, their
 hands and speed; nothing starts); from the Library `openPractice` with a preset. Practice holds input while
 it is open (`holdInput`), as for Settings.
 `views/results`: the panels and their data, for Progress and the practice result. `loadResultsData(storage,

@@ -76,12 +76,12 @@ const fileButton = (root: HTMLElement, text: string) =>
   $$(root, 'label').find((l) => l.textContent?.trim() === text) ?? null
 /** Piece titles in the list (sheet headings excluded). */
 const titles = (root: HTMLElement) =>
-  $$(root, 'li h2')
+  $$(root, 'li :is(h2, h3)')
     .filter((h) => !h.closest('dialog'))
     .map((h) => h.textContent)
 /** The text of the row (its article, sheets excluded) whose heading is `title`. */
 const rowText = (root: HTMLElement, title: string) =>
-  $$(root, 'article').find((a) => $(a, 'h2')?.textContent === title)?.textContent ?? ''
+  $$(root, 'article').find((a) => $(a, 'h2, h3')?.textContent === title)?.textContent ?? ''
 const fixture = (name: string) => bytesFile(name, fixtureBytes(name))
 const dialog = (root: HTMLElement) => ($$(root, 'dialog') as HTMLDialogElement[]).find((d) => d.open) ?? null
 const button = (root: ParentNode, text: string) =>
@@ -133,7 +133,8 @@ describe('Library list', () => {
     expect(titles(root)).toEqual(['Nocturne', 'Etude'])
     expect(rowText(root, 'Nocturne')).toContain('Opened 1 minute ago')
     expect(rowText(root, 'Etude')).toContain('Opened 2 days ago')
-    expect(root.textContent).not.toContain('Not opened yet')
+    // Every piece has been opened: one unnamed list (U188).
+    expect($$(root, 'main h2, section > h2').map((h) => h.textContent)).toEqual([])
     expect(root.textContent).not.toContain('75% speed')
     expect(root.textContent).not.toContain('Continue practice')
     expect(root.textContent).not.toContain('Nothing to suggest')
@@ -145,11 +146,10 @@ describe('Library list', () => {
     expect(root.textContent).not.toMatch(/\d+ pieces?\b/)
     expect(root.textContent).not.toContain('Sheet music')
 
-    // The row's primary action is a chevron: no visible word, the same accessible name.
+    // The row's primary action has no visible word or glyph, and keeps its accessible name.
     const practice = byLabel(root, 'Practice Etude')!
     expect(practice.tagName).toBe('BUTTON')
     expect(practice.textContent?.trim()).toBe('')
-    expect($(practice, 'svg')).not.toBeNull()
     expect(button(root, 'Practice')).toBeUndefined()
 
     deps.clock += 5000
@@ -159,7 +159,7 @@ describe('Library list', () => {
     expect((await deps.storage.getPiece('piece-v1'))?.lastOpenedAt).toBe(deps.clock)
   })
 
-  it('says "Not opened yet" for a piece that was added and never opened', async () => {
+  it('lists pieces never opened under Not started, without a status line (U188)', async () => {
     // An import stores the same creation and last-opened time; the initial pieces one a little earlier.
     await importPiece(deps.storage, 'v1', { title: 'Etude', createdAt: deps.clock, lastOpenedAt: deps.clock })
     await importPiece(deps.storage, 'v2', { title: 'Nocturne', createdAt: deps.clock, lastOpenedAt: deps.clock - 1 })
@@ -169,10 +169,14 @@ describe('Library list', () => {
       lastOpenedAt: deps.clock - 2 * 86_400_000,
     })
     const root = await open()
-    expect(rowText(root, 'Etude')).toContain('Not opened yet')
-    expect(rowText(root, 'Nocturne')).toContain('Not opened yet')
+    const group = (name: string) => {
+      const heading = $$(root, 'section > h2').find((h) => h.textContent === name)!
+      return $$($(root, `ul[aria-labelledby="${heading.id}"]`)!, 'h3').map((h) => h.textContent)
+    }
+    expect(group('In progress')).toEqual(['Prelude'])
+    expect(group('Not started').sort()).toEqual(['Etude', 'Nocturne'])
+    expect(rowText(root, 'Etude')).not.toContain('pened')
     expect(rowText(root, 'Prelude')).toContain('Opened 2 days ago')
-    expect(rowText(root, 'Prelude')).not.toContain('Not opened yet')
   })
 
   it('features a saved practice context without treating an unopened import as a session', async () => {
@@ -192,7 +196,6 @@ describe('Library list', () => {
     expect(rowText(root, 'Etude')).toContain('Repeat bars 2–3 · right hand · 75% speed')
     expect(rowText(root, 'Etude')).not.toContain('Opened')
     expect(byLabel(root, 'Practice Etude')).toBeNull()
-    expect(rowText(root, 'New piece')).toContain('Not opened yet')
     expect(byLabel(root, 'Continue practice Etude')?.textContent?.trim()).toBe('Continue practice')
     expect(byLabel(root, 'Practice New piece')).not.toBeNull()
     click(byLabel(root, 'Continue practice Etude'))
@@ -518,11 +521,11 @@ describe('Import flow (UI)', () => {
     expect(currentView.value).toBe('practice')
     expect(practiceRequest.value).toEqual({ pieceId: pieces[0]!.id })
     // Add and open opens the piece: it is marked opened (after its creation, though the clock
-    // has not moved), so its row never says "Not opened yet".
+    // has not moved), so it is never under Not started.
     expect(pieces[0]!.createdAt).toBe(deps.clock)
     expect(pieces[0]!.lastOpenedAt).toBeGreaterThan(pieces[0]!.createdAt)
     expect(rowText(root, 'Two Hands')).toContain('Opened just now')
-    expect(root.textContent).not.toContain('Not opened yet')
+    expect(root.textContent).not.toContain('Not started')
   })
 
   it('leaves browser sound untouched while saving and opening Practice', async () => {

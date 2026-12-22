@@ -144,8 +144,8 @@ describe('Library status line', () => {
     expect(neverOpened({ createdAt: now, lastOpenedAt: now })).toBe(true)
     expect(neverOpened({ createdAt: now, lastOpenedAt: now - 2 })).toBe(true)
     expect(neverOpened({ createdAt: now, lastOpenedAt: now + 1 })).toBe(false)
-    expect(openedStatus({ createdAt: now, lastOpenedAt: now }, now + 3 * day)).toBe('Not opened yet')
-    expect(openedStatus({ createdAt: now, lastOpenedAt: now - 1 }, now)).toBe('Not opened yet')
+    expect(openedStatus({ createdAt: now, lastOpenedAt: now }, now + 3 * day)).toBeNull()
+    expect(openedStatus({ createdAt: now, lastOpenedAt: now - 1 }, now)).toBeNull()
   })
 
   it('says when an opened piece was last opened, never "practiced"', () => {

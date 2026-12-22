@@ -8,7 +8,7 @@ import type { PianissimoStorage } from '../../core/storage'
 import { attemptFor, importPiece, openFresh } from '../../core/storage/testkit'
 import { DEVICE_DATES, untranslatedText, usePseudoCatalog } from '../shared/catalogTesting'
 import { sessionDismissals } from '../shared/suggestions'
-import { $, $$, byText, click, mount, type Mounted } from '../shared/testing'
+import { $, $$, byLabel, byText, click, mount, type Mounted } from '../shared/testing'
 import { ProgressPanel } from './ProgressPanel'
 
 const settle = (ms = 10) =>
@@ -54,9 +54,11 @@ describe('<ProgressPanel>', () => {
   it('says plainly when there is nothing in each section', async () => {
     const { piece } = await importPiece(storage, 'v1')
     const root = await open(piece.id)
-    expect($$(root, 'h3').map((h) => h.textContent)).toEqual(['Work on next', 'Past passes'])
+    expect($$(root, 'h3').map((h) => h.textContent)).toEqual(['Work on next', 'The whole piece', 'Past passes'])
     expect(byText(root, 'Nothing to work on right now.')).not.toBeNull()
     expect(byText(root, 'No passes yet.')).not.toBeNull()
+    expect($$(root, '[data-state="none"][aria-pressed]').length).toBeGreaterThan(0)
+    expect(root.textContent).toContain('Each bar takes its color')
   })
 
   it('Work on next: hands a suggestion over, dismisses one, and is turned off and on for the piece', async () => {
@@ -73,6 +75,7 @@ describe('<ProgressPanel>', () => {
       hands: 'both',
       multiplier: 1,
     })
+    click($(root, '[data-testid="past-passes"]'))
     expect($$(root, '[data-context]')).toHaveLength(1)
 
     click(button(root, 'Not now'))
@@ -93,6 +96,34 @@ describe('<ProgressPanel>', () => {
     expect(button(root, 'Turn on suggestions')).toBeUndefined()
     click(button(root, 'Open Settings'))
     expect(onOpenSettings).toHaveBeenCalled()
+  })
+
+  it('The whole piece: a bar says how its last passes went and is practiced with its neighbors (U187)', async () => {
+    const { piece } = await importPiece(storage, 'v1')
+    const right = comparisonContext({ hands: 'right', multiplier: 0.75 })
+    const later = [
+      [1, 'clean'],
+      [2, 'clean'],
+    ] as Parameters<typeof attemptFor>[1]
+    for (const attempt of [
+      attemptFor(piece.id, [[1, 'error']], { createdAt: 1_000, wrongAttacks: 1, passed: false, context: right }),
+      attemptFor(piece.id, later, { createdAt: 2_000 }),
+    ])
+      storage.history.queueAttempt(attempt)
+    const root = await open(piece.id)
+    const bar = byLabel(root, 'Bar 2: Mistakes in 1 of its last 2 passes')!
+    expect(bar.getAttribute('data-state')).toBe('shaky')
+    expect(byLabel(root, 'Bar 3: Clean in its only pass')!.getAttribute('data-state')).toBe('clean')
+    expect(byLabel(root, 'Bar 1: No full pass yet')!.getAttribute('data-state')).toBe('none')
+    click(bar)
+    expect(bar.getAttribute('aria-pressed')).toBe('true')
+    click(button(root, 'Work on bars 1–3'))
+    expect(onPractice).toHaveBeenLastCalledWith({
+      passage: { fromOcc: 0, toOcc: 2 },
+      hands: 'right',
+      multiplier: 0.75,
+      context: {},
+    })
   })
 
   it('Past passes: one row per context, the most recent first; a row unfolds to its history and a scorecard', async () => {
@@ -118,6 +149,11 @@ describe('<ProgressPanel>', () => {
     })
     await storage.addAttempts([clean, wrong, elsewhere, memorized])
     const root = await open(piece.id)
+    // Folded, with how many there are (U187).
+    const fold = $(root, '[data-testid="past-passes"]')!
+    expect(fold.textContent).toBe('Past passes4')
+    expect($$(root, '[data-context]')).toHaveLength(0)
+    click(fold)
     const rows = $$(root, '[data-context]')
     expect(rows).toHaveLength(3)
     expect(rows[2]!.textContent).toContain('Memorize · Both hands at 1×')
@@ -159,7 +195,10 @@ describe('<ProgressPanel>', () => {
         />,
       )
       const root = view.container
-      await until(() => $(root, '[data-suggestion]') !== null && $(root, '[data-context]') !== null)
+      await until(() => $(root, '[data-suggestion]') !== null && $(root, '[data-testid="past-passes"]') !== null)
+      await until(() => $(root, '[data-state="shaky"][aria-pressed]') !== null)
+      click($(root, '[data-state="shaky"][aria-pressed]'))
+      click($(root, '[data-testid="past-passes"]'))
       click($(root, '[data-context] [aria-expanded]'))
       expect(untranslatedText(root, DEVICE_DATES)).toEqual([])
     } finally {

@@ -99,7 +99,8 @@ test('a tap anywhere on a row opens Practice, but not on Options or inside the o
   const row = page.locator('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
   const view = page.locator('main')
   const hash = () => page.evaluate(() => location.hash)
-  await expect(row).toContainText('Not opened yet')
+  await expect(row).toBeVisible()
+  await expect(row).not.toContainText('Opened')
 
   // Options opens its menu and stays in the Library.
   const options = row.getByRole('button', { name: `Options for ${title}`, exact: true })
@@ -162,7 +163,7 @@ test('a tap outside an open Options menu only closes it; the next tap opens the 
   await expect(menu).toHaveCount(0)
   await page.waitForTimeout(500) // long enough for a Practice navigation to have happened
   await expect(view).toHaveAttribute('data-view', 'library')
-  // Nothing was opened: every initial piece still reads "Not opened yet".
+  // Nothing was opened.
   const pieces = await idbAll<{ lastOpenedAt: number; createdAt: number }>(page, 'pieces')
   expect(pieces.filter((p) => p.lastOpenedAt > p.createdAt)).toEqual([])
   // With the menu closed, the same click opens Practice.

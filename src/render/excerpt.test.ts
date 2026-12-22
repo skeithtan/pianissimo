@@ -206,6 +206,8 @@ describe('ghostShapes', () => {
 })
 
 describe('excerptMarkup', () => {
+  /** Without the runs that draw a label's accidentals larger. */
+  const plain = (svg: string) => svg.replace(/<\/?tspan[^>]*>/gu, '')
   const marks = [{ notes: [2], kind: 'accidental' as const, text: 'D♮4, not D♭4' }]
 
   it('cuts one bar from its segment with the clef and key in front, the ring, its label and ghosts', () => {
@@ -224,7 +226,7 @@ describe('excerptMarkup', () => {
     expect(ex.svg).toContain('data-n="2"')
     expect(ex.svg).toMatch(/<svg class="pn-ex-music" x="56" [^>]*viewBox="2[0-9]{2}(\.[0-9]+)? /)
     expect(ex.svg).toContain('class="pn-corr-ring"')
-    expect(ex.svg).toContain('D♮4, not D♭4')
+    expect(plain(ex.svg)).toContain('>D♮4, not D♭4</text>')
     expect(ex.svg).toContain('class="pn-ex-ghost"')
     expect(ex.svg).toContain('>♭</text>')
     expect(ex.svg).toContain('class="pn-ex-num"')
@@ -277,7 +279,7 @@ describe('excerptMarkup', () => {
     })!
     expect(repeated.svg).toContain('class="pn-ex-corr pn-corr-accidental pn-corr-repeat"')
     expect(repeated.svg.match(/class="pn-corr-ring"/g)).toHaveLength(2)
-    expect(repeated.svg).toContain('>D♮4, not D♭4 ×3</text>')
+    expect(plain(repeated.svg)).toContain('>D♮4, not D♭4 ×3</text>')
     expect(repeated.svg).not.toMatch(/<script|foreignObject|\son\w+=|href=/i)
   })
 

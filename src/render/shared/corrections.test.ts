@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PreparedLayout } from '../types'
-import { correctionsKey, layoutCorrections, type CorrectionMark } from './corrections'
+import { correctionTextRuns, correctionsKey, layoutCorrections, type CorrectionMark } from './corrections'
 
 function miniLayout(): PreparedLayout {
   return {
@@ -50,9 +50,25 @@ describe('layoutCorrections with repeat', () => {
       },
     }
     const mark: CorrectionMark = { notes: [0], kind: 'wrong', text: 'Wrong note', repeat: 3 }
-    const [shape] = layoutCorrections(miniLayout(), [mark], measurer)
+    const [shape] = layoutCorrections(miniLayout(), [mark], measurer, { fontPx: 13, words: 'repeats' })
     expect(measured).toContain('Wrong note ×3')
     expect(shape!.label).not.toBeNull()
     expect(shape!.label!.box.x1 - shape!.label!.box.x0).toBeCloseTo('Wrong note ×3'.length * 8)
+  })
+  it('leaves the words out for a mistake made once, unless every mark has them (U190)', () => {
+    const mark: CorrectionMark = { notes: [0], kind: 'wrong', text: 'Wrong note' }
+    const measurer = { width: (text: string) => text.length * 8 }
+    const label = (words: 'all' | 'repeats') =>
+      layoutCorrections(miniLayout(), [mark], measurer, { fontPx: 13, words })[0]!.label
+    expect(label('repeats')).toBeNull()
+    expect(label('all')).not.toBeNull()
+  })
+
+  it('draws accidentals larger and raised, and comes back to the baseline after them', () => {
+    const runs = correctionTextRuns('F♯, not F', 20)
+    expect(runs.map((r) => r.text)).toEqual(['F', '♯', ', not F'])
+    expect(runs[1]!.size).toBeGreaterThan(20)
+    expect(runs[1]!.dy! + runs[2]!.dy!).toBe(0)
+    expect(correctionTextRuns('Too late', 20)).toEqual([{ text: 'Too late' }])
   })
 })

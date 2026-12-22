@@ -683,20 +683,10 @@ describe('PageView', () => {
     ])
     const start = root.querySelector<HTMLElement>('.pn-handle-start')!
     const end = root.querySelector<HTMLElement>('.pn-handle-end')!
-    const clear = root.querySelector<HTMLElement>('.pn-loop-clear')!
     expect(start.style.left).toBe(`${GX + 370}px`)
     expect(start.style.top).toBe(`${PAGE_PAD_TOP + 130}px`)
     expect(end.style.left).toBe(`${GX + 370}px`)
     expect(end.style.top).toBe(`${PAGE_PAD_TOP + 730}px`)
-    expect(clear.style.left).toBe(`${GX + 550}px`)
-    const changes: unknown[] = []
-    v.destroy()
-    views = []
-    const w = view(24, { onLoopChange: (r) => changes.push(r) })
-    w.v.setLoop({ fromOcc: 2, toOcc: 9 })
-    w.v.flushNow()
-    w.root.querySelector<HTMLElement>('.pn-loop-clear')!.click()
-    expect(changes).toEqual([null])
   })
 
   it('steps a loop handle with the keyboard across systems', () => {
@@ -741,7 +731,7 @@ describe('PageView', () => {
     // Two rings (one per staff) in system 1 (notes of bar 5).
     expect(corr.querySelectorAll('.pn-corr-ring')).toHaveLength(2)
     expect(Number.parseFloat(corr.style.top)).toBeGreaterThan(300)
-    expect(corr.querySelector('.pn-corr-label')!.textContent).toBe('Wrong note')
+    expect(corr.querySelector('.pn-corr-label')).toBeNull() // made once: no words (U190)
   })
 
   it('draws a recurring correction in page mode with pn-corr-repeat, two rings per staff and ×N label', () => {
@@ -984,16 +974,16 @@ describe('PageView fixes', () => {
   it('page corrections follow U39', () => {
     const { v, layout, root } = view()
     v.setCorrections([
-      { notes: [0, 1], kind: 'spread', text: 'Together' },
-      { notes: [4], kind: 'tie', text: 'Tied, hold it' },
+      { notes: [0, 1], kind: 'spread', text: 'Together', repeat: 2 },
+      { notes: [4], kind: 'tie', text: 'Tied, hold it', repeat: 2 },
     ])
     v.flushNow()
     expect(root.querySelector('.pn-corr-spread .pn-corr-link')).not.toBeNull()
-    expect(root.querySelector('.pn-corr-tie .pn-corr-label')?.textContent).toBe('Tied, hold it')
+    expect(root.querySelector('.pn-corr-tie .pn-corr-label')?.textContent).toBe('Tied, hold it ×2')
     // Above the top staff, clear of its noteheads (a band beyond the staves, not on notation).
     const top = Number(root.querySelector('.pn-corr-spread .pn-corr-label')!.getAttribute('y'))
     expect(top).toBeLessThan(layout.systems![0]!.staves[0]!.top)
-    v.setCorrections([{ notes: [1], kind: 'wrong', text: 'Wrong note' }])
+    v.setCorrections([{ notes: [1], kind: 'wrong', text: 'Wrong note', repeat: 2 }])
     v.flushNow()
     const y = Number(root.querySelector('.pn-corr:not(.pn-corr-leave) .pn-corr-label')!.getAttribute('y'))
     expect(y).toBeGreaterThan(layout.systems![0]!.staves[1]!.bottom)
@@ -1001,7 +991,7 @@ describe('PageView fixes', () => {
 
   it("places a later system's label against that system only", () => {
     const { v, layout, root } = view()
-    v.setCorrections([{ notes: [9], kind: 'wrong', text: 'Wrong note' }])
+    v.setCorrections([{ notes: [9], kind: 'wrong', text: 'Wrong note', repeat: 2 }])
     v.flushNow()
     const y = Number(root.querySelector('.pn-corr-label')!.getAttribute('y'))
     const sys = layout.systems![1]!

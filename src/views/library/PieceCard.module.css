@@ -1,4 +1,4 @@
-/* The whole row opens Practice through one real button, `.stretched` (the chevron, or Continue
+/* The whole row opens Practice through one real button, `.stretched` (`.row`, or Continue
    practice on the featured card): its ::after covers the card. Every other control in the card
    (`.options`, `.workOn`) sits above that layer, so its own dead space never opens
    Practice. Nothing interactive is nested. */
@@ -6,15 +6,21 @@
   --tile: var(--tile-moss);
   --tile-note: var(--tile-moss-note);
   --tile-left: var(--tile-moss-left);
-  /* The drawing's box in an ordinary row, and the room kept for the words beside it. */
-  --drawing-right: 150px;
-  --drawing-width: min(380px, 100% - 408px);
-  position: relative;
-  min-width: 0;
   --card-radius: 28px;
-  padding: var(--space-5);
+  --card-pad: var(--space-5);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-width: 0;
+  padding: 22px var(--card-pad);
   background: var(--tile);
   border-radius: var(--card-radius);
+}
+
+/* An open menu leaves the card and paints over the rows after it. */
+.card:has(.options[data-open]) {
+  overflow: visible;
+  z-index: 5;
 }
 
 /* Each piece has a quiet ground of its own (U157). */
@@ -39,15 +45,18 @@
   --tile-left: var(--tile-wheat-left);
 }
 
-/* The opening bars, beside the composer and the status: the title keeps the whole line above, and
-   the row its height. */
+/* The opening bars, behind the row's end and fading at both sides, like music that goes on (U188). */
 .drawing {
   position: absolute;
-  right: var(--drawing-right);
-  bottom: 20px;
-  width: var(--drawing-width);
-  height: 46px;
+  z-index: -1;
+  right: 84px;
+  bottom: 18px;
+  width: min(560px, 54%);
+  height: 74px;
   pointer-events: none;
+  --fade: linear-gradient(90deg, transparent, #000 30%, #000 72%, transparent);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
 }
 .rightHand {
   fill: var(--tile-note);
@@ -55,14 +64,14 @@
 .leftHand {
   fill: var(--tile-left);
 }
-/* The Continue card's actions are as wide as their words: its drawing takes a place in the line. */
+/* The Continue card's runs across the whole card, on a line of its own. */
 .card[data-featured] .drawing {
   position: static;
-  flex: 1 1 160px;
-  min-width: 0;
-  max-width: 300px;
-  align-self: flex-end;
-  margin-inline-start: auto;
+  flex: none;
+  width: calc(100% + 2 * var(--card-pad));
+  height: 84px;
+  margin: 0 calc(-1 * var(--card-pad));
+  --fade: linear-gradient(90deg, #000 80%, rgb(0 0 0 / 0.3));
 }
 
 .stretched::after {
@@ -79,7 +88,7 @@
   transform: none;
 }
 
-/* Keyboard focus rings the whole card, which is the target, not the small chevron. */
+/* Keyboard focus rings the whole card, which is the target, not the button's own sliver. */
 .card .stretched:focus-visible {
   outline: none;
 }
@@ -94,7 +103,7 @@
     background-image: linear-gradient(var(--hover), var(--hover));
   }
 
-  .card .chevron:hover:not(:disabled) {
+  .card .row:hover:not(:disabled) {
     background: transparent;
   }
 }
@@ -109,7 +118,6 @@
   z-index: 1;
 }
 
-/* An open menu paints over the following rows' controls, which sit at z-index 1 too. */
 .options[data-open] {
   z-index: 20;
 }
@@ -132,14 +140,38 @@
 .title {
   margin: 0;
   font-family: var(--font-title);
-  font-size: var(--text-l);
+  font-size: 1.3125rem;
   font-weight: 700;
+  line-height: 1.15;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 
+/* The words over the drawing: what is saved for the piece at the end of the title's line. */
+.card[data-featured] {
+  --card-pad: 28px;
+  padding: 28px;
+}
+.card[data-featured] .text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(44%);
+  column-gap: var(--space-5);
+  align-items: baseline;
+}
+.card[data-featured] .text > * {
+  grid-column: 1;
+}
 .card[data-featured] .title {
-  font-size: var(--text-2xl);
+  font-size: 2.25rem;
+}
+.card[data-featured] .composer {
+  margin-top: 6px;
+  font-size: var(--text-m);
+}
+.card[data-featured] .context {
+  grid-area: 1 / 2;
+  margin: 0;
+  text-align: end;
 }
 
 .composer,
@@ -151,18 +183,15 @@
 }
 
 .card:not([data-featured]):has(.drawing) :is(.composer, .status) {
-  max-width: max(220px, 100% - 400px);
+  max-width: 46%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .status {
+  margin-top: 10px;
   font-size: var(--text-xs);
-}
-
-.context {
-  margin-top: var(--space-3);
 }
 
 .actions {
@@ -173,22 +202,38 @@
 }
 
 .card[data-featured] .main {
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+.card[data-featured] .actions {
+  gap: var(--space-2);
+}
+.card[data-featured] .actions > button {
+  padding-inline: 22px;
+  border-radius: 999px;
+}
+.card[data-featured] .workOn {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tile-note) 22%, var(--tile));
+}
+.card[data-featured] .options {
+  margin-inline-start: auto;
 }
 
 /* Button overrides are scoped under .card so they win regardless of stylesheet order. */
 .card .iconButton {
   width: var(--touch);
   padding: 0;
+  border-radius: 50%;
 }
 
-/* Decorative: the card is the touch target, so the glyph needs no 48 px box of its own. */
-.card .chevron {
+/* The card is the target. The button keeps a sliver of a box (not zero): tools that act on the
+   element's own frame (Voice Control, a screen reader's focus, automated clicks) still find it. */
+.card .row {
   min-width: 0;
-  width: var(--space-5);
+  width: var(--space-1);
   padding: 0;
-  margin-left: var(--space-1);
-  color: var(--fg-muted);
 }
 
 .menu {
@@ -236,111 +281,73 @@
   text-align: left;
 }
 
-/* Ordinary rows stay on one line; the featured card stacks its actions under the text. */
 @media (max-width: 760px) {
   .main {
     gap: var(--space-3);
-  }
-
-  .card[data-featured] .main {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .card[data-featured] .actions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .card[data-featured] .options {
-    margin-left: auto;
-  }
-
-  .card[data-featured] .drawing {
-    position: absolute;
-    inset: 22px var(--space-5) auto auto;
-    align-self: auto;
-    width: 112px;
-    height: 28px;
-    margin: 0;
-  }
-
-  .card[data-featured] .text {
-    width: 100%;
-  }
-
-  .card[data-featured]:has(.drawing) .title {
-    max-width: calc(100% - 124px);
   }
 }
 
 @media (max-width: 640px) {
   .card {
-    --drawing-right: 60px;
-    --drawing-width: 84px;
-    padding: var(--space-4);
+    --card-pad: 18px;
+    padding: 18px;
   }
-
-  /* Continue practice and Options sit in the featured card's bottom corners here, or Work on does
-     under them on the narrowest screens: concentric, and alike. */
-  .card[data-featured] .iconButton,
-  .card[data-featured] .stretched,
-  .card[data-featured] .workOn {
-    border-radius: calc(var(--card-radius) - var(--space-4));
-  }
-
   .drawing {
-    bottom: 15px;
-    height: 28px;
+    right: 62px;
+    bottom: 14px;
+    width: 136px;
+    height: 48px;
+    opacity: 0.85;
+    --fade: linear-gradient(90deg, transparent 14%, #000 48%, #000 72%, transparent);
   }
-
   .title {
     font-size: 1.0625rem;
-    font-weight: 650;
     letter-spacing: -0.025em;
   }
-
   .card:not([data-featured]):has(.drawing) :is(.composer, .status) {
-    max-width: calc(100% - 64px);
+    max-width: 68%;
   }
-
-  .card[data-featured] .title {
-    font-size: var(--text-xl);
-    font-weight: 700;
-  }
-
   .actions {
     gap: 0;
   }
 
-  .actions > button:not(.chevron) {
-    padding-inline: var(--space-2);
+  .card[data-featured] {
+    --card-pad: 18px;
+    padding: 20px 18px 18px;
+  }
+  .card[data-featured] .text {
+    display: block;
+  }
+  .card[data-featured] .title {
+    font-size: 1.875rem;
+  }
+  .card[data-featured] .context {
+    margin-top: 4px;
+    font-size: var(--text-xs);
+    text-align: start;
+  }
+  .card[data-featured] .main {
+    gap: 14px;
+  }
+  .card[data-featured] .drawing {
+    height: 60px;
+    opacity: 0.85;
+  }
+  /* Continue practice and Options keep one row; what to work on has the next one. */
+  .card[data-featured] .actions {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .card[data-featured] .actions > button {
+    padding-inline: 20px;
     font-size: var(--text-s);
+    white-space: nowrap;
   }
-
-  .card[data-featured] .actions > :first-child {
-    margin-right: var(--space-1);
+  .card[data-featured] .stretched {
+    flex: 1 1 auto;
   }
-}
-
-@media (max-width: 480px) {
-  /* Under Continue practice and Options, which keep one row. */
   .card[data-featured] .workOn {
     order: 1;
-    margin-top: var(--space-2);
-  }
-}
-
-/* The glyph goes when space is tight; the button stays, focusable, with its stretched target. It
-   keeps a sliver of a box (not zero): tools that act on the element's own frame (Voice Control,
-   a screen reader's focus, automated clicks) still find it. */
-@media (max-width: 480px) {
-  .card .chevron {
-    width: var(--space-1);
-    margin-left: 0;
-  }
-
-  .card .chevron svg {
-    display: none;
+    flex: 1 0 100%;
   }
 }

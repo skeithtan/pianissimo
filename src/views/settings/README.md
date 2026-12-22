@@ -6,7 +6,7 @@ selected score and passage are never lost). Mounted once by `app/App.tsx`; open 
 opener, and it fades in and out. The landscape sheet uses 70% of the viewport width, up to
 1,100 px. On phones the sheet fills the screen. The tab list sits on the left on wide
 landscape screens and scrolls across the top on narrower or portrait screens. Four tabs, each a
-column of sections (U143). All panels stay mounted so typed text and staged label edits survive
+column of sections (U143). All panels stay mounted so typed text and a held label rule survive
 switching tabs, except the piano setup (`views/connection`, lazy), which is mounted only while its
 tab is shown. `settingsTab` (`app/navigation.ts`) keeps the tab used last; `openConnection()` opens
 Piano and sound, and `openNoteRules()` (the score's menu) opens Reading help with the Note names
@@ -14,7 +14,7 @@ rules in view and focused.
 
 | Tab, section | Content | Applies |
 | --- | --- | --- |
-| Reading help, Note names | Off / Conditional / All; per-clef rules (G and F first, then any other clef key in settings): Show below / Show above toggles, threshold pitch inputs, strict wording, validation, plain-language summary, live sample, treble preset | on **Apply** |
+| Reading help, Note names | Off / Conditional / All; per-clef rules (G and F first, then any other clef key in settings): Show below / Show above toggles, threshold pitch inputs, strict wording, validation, plain-language summary, live sample, treble preset | immediately (U189) |
 | Reading help, Naming style | Letter / fixed do, si / ti, octave, *Always show effective accidentals* (default on), *Simplify enharmonic names* (default off); live examples (B♯4 in C♯ major, C♯4 in D major, F𝄪4, B♭4 in F major) computed with `core/naming` | immediately |
 | Reading help, Hints | Automatic threshold 1 / 2 / 3 / custom positive integer / off; lifetime 10 / 20 / 30 / 60 s / custom / Until correct; fade duration (100–1000 ms, default 300); red flash; Rushing and Dragging indicators with cursor tint; a **Keep time** group (`KeepTimeGroup.tsx`, P13): the timing window Tight ±80 ms / Normal ±150 ms (default) / Loose ±250 ms with one line of explanation (a stored non-preset value shows "Now ±N ms." with no choice selected) | immediately (a new Keep time window stops a Keep time attempt in progress, like a Note names change) |
 | Piano and sound, Piano | The piano setup (`views/connection`): your piano, live input, playback to the piano, hint pedal with its action | see its README |
@@ -27,12 +27,12 @@ rules in view and focused.
 | Data, Recordings | *All recordings* opens the recordings list (lazy) over Settings | — |
 | Data, About | Version, MusicXML-only import, data stays on this device, Salamander credit with CC-BY 3.0 link, this browser's capabilities | — |
 
-## Staged Note names settings (spec "Persistent score labels")
+## Note names settings (spec "Persistent score labels")
 
-Mode, rule and tied-note (U69) edits are held in `labelDraft` (module signal in `labelDraft.ts`). Nothing reaches
-`settings` until **Apply**, which calls `applyLabelSettings`, which runs the
+Every mode, rule and tied-note (U69) edit applies at once (U189) through `applyLabelSettings`, which runs the
 `onBeforeApplyLabels` hook (the practice session interrupts a scored attempt) and then updates
-settings. Apply is disabled while there is nothing to apply or while anything blocks it:
+settings. An edit that cannot work yet is held in `labelDraft` (module signal in `labelDraft.ts`), with
+its reason and a Discard button, while the score keeps the last settings that do:
 
 - text that is not a pitch (`parseSpelling` message: not a note name, octave missing, outside the
   MIDI range, …),
@@ -41,15 +41,10 @@ settings. Apply is disabled while there is nothing to apply or while anything bl
 
 Rules only matter in Conditional mode, and a disabled condition is never validated. Strict
 comparisons are spelled out under each pitch ("Notes lower than C4 are labeled; C4 itself is
-not."). The live sample (`sampleRule`) and the summary (`describeRule`) update while typing,
-before applying. The treble preset button appears only for the G clef when its rule differs from
-the preset; bass stays unset until the learner chooses it and treble thresholds are never copied.
-Closing with unapplied label edits discards them and shows a toast; the tab shows a dot while edits
-are pending.
-
-The Apply row aligns with the settings cards without its own border or corner rounding. Its
-opaque background stays sticky at the bottom while long conditional rules scroll behind it,
-and the status and buttons wrap at narrow widths (U54).
+not."). The live sample (`sampleRule`) and the summary (`describeRule`) update while typing.
+The treble preset button appears only for the G clef when its rule differs from the preset; bass
+stays unset until the learner chooses it and treble thresholds are never copied.
+Closing Settings discards a held rule and shows a toast; the tab shows a dot while there is one.
 
 ## Files
 
@@ -80,7 +75,7 @@ and the status and buttons wrap at narrow widths (U54).
 ## Tests
 
 `SettingsOverlay.test.tsx` (open/close/Escape/focus/tabs/discard notice), `LabelsSection.test.tsx`
-(validation, staged apply and hook order, summary, sample, strict wording, preset, other clefs),
+(validation, held rules and hook order, summary, sample, strict wording, preset, other clefs),
 `Sections.test.tsx` (naming examples change with every switch, hints, Keep time window, sound,
 app, about), `BackupSection.test.tsx` (export download, in-place restore with merge report, invalid file),
 `helpers.test.ts`. Run: `npx vitest run src/views/settings`.

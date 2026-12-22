@@ -101,6 +101,21 @@
   display: none;
 }
 
+/* In progress, then Not started (U188). */
+.group {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.group[hidden] {
+  display: none;
+}
+.group + .group {
+  margin-top: var(--space-4);
+}
+.group > h2 {
+  font-size: 1.1875rem;
+}
 .list {
   list-style: none;
   padding: 0;
@@ -161,3 +176,8 @@
 
 .libraryActions label, .libraryActions button { border-color: transparent; background: var(--fill); }
 .libraryActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+
+.libraryActions label,
+.libraryActions button {
+  border-radius: 999px;
+}
