@@ -250,9 +250,7 @@ export function labelRoom(mode: PersistentLabelMode): LabelRoom {
 }
 
 type Prep =
-  | { readonly state: 'preparing'; readonly fraction: number }
-  | { readonly state: 'ready' }
-  | { readonly state: 'error'; readonly message: string }
+  { readonly state: 'preparing' } | { readonly state: 'ready' } | { readonly state: 'error'; readonly message: string }
 
 function pickSettings(): SessionSettings {
   const s = settings.value
@@ -355,7 +353,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const recorder = useRecordingDialog(ui.playing, progressOpen.value || recordingsOpen.value)
   const onlyPiano = ui.showPartnerNotes === false ? ui.duet?.piano : undefined
   const appSettings = settings.value
-  const [prep, setPrep] = useState<Prep>({ state: 'preparing', fraction: 0 })
+  const [prep, setPrep] = useState<Prep>({ state: 'preparing' })
   const [tempoOpen, setTempoOpen] = useState(false)
   const [duetOpen, setDuetOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -409,7 +407,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   /** Prepares (or loads from memory / IndexedDB) the layout for `key`. */
   const prepareLayoutFor = async (
     key: LayoutParamsKey,
-    opts: Pick<PrepareOptions, 'signal' | 'onProgress'> = {},
+    opts: Pick<PrepareOptions, 'signal'> = {},
   ): Promise<PreparedLayout> => {
     const storage = await env.storage().catch(() => null)
     return env.prepare(
@@ -558,7 +556,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
     if (mode === 'page' && pageWidth <= 0) return
     let live = true
     const ctrl = new AbortController()
-    if (!respace) setPrep({ state: 'preparing', fraction: 0 })
+    if (!respace) setPrep({ state: 'preparing' })
     // Already being prepared ahead: wait for that instead of engraving it a second time. Adopted,
     // the run is the learner's own request: playback starting no longer cancels it.
     const adopted = ahead.running.get(paramsId(key))
@@ -566,7 +564,6 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
     const prepareHere = () =>
       prepareLayoutFor(key, {
         signal: ctrl.signal,
-        onProgress: (_stage, fraction) => live && !respace && setPrep({ state: 'preparing', fraction }),
       })
     void (async () => {
       try {
@@ -1162,7 +1159,15 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         }}
       >
         <div ref={host} class={styles.stripHost} data-testid="strip-host" data-mode={mode} />
-        {prep.state === 'preparing' ? <ScoreSkeleton mode={mode} fraction={prep.fraction} /> : null}
+        <ScoreSkeleton
+          show={prep.state === 'preparing'}
+          mode={mode}
+          model={model}
+          onlyPiano={onlyPiano}
+          zoom={mode === 'page' ? pageZoom : appSettings.view.zoom}
+          width={stageWidth}
+          fromStart={session.progress.get().position === 0}
+        />
         {prep.state === 'error' ? (
           <div class={styles.preparing} role="alert">
             {prep.message}

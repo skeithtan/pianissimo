@@ -1,83 +1,177 @@
+/* Blank staves in the engraving's own measures (10 to a staff space), scaled by the score's zoom:
+   `--u` is one score pixel. Everything that moves is opacity or transform, so it keeps moving while
+   the engraver holds the main thread. */
 .root {
+  /* The ink as it is lit; the veil over it pales it everywhere else. */
+  --line: color-mix(in srgb, var(--score-ink) 40%, var(--score-paper));
+  --glyph: color-mix(in srgb, var(--score-ink) 64%, var(--score-paper));
+  --veil: color-mix(in srgb, var(--score-paper) 38%, transparent);
   position: absolute;
   inset: 0;
   overflow: hidden;
   background: var(--score-paper);
-  color: var(--score-ink-muted);
   pointer-events: none;
 }
-.systems {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 72px;
-  padding: calc(48px + var(--ceil, 0px)) max(24px, 4vw) calc(48px + var(--floor, 0px));
-  animation: breathe 1.8s ease-in-out infinite;
+/* The strip's first note stands on the cursor line; its staves run on past the right edge. */
+.music {
+  position: absolute;
+  top: calc(50% + 16 * var(--u));
+  left: calc(var(--cursor-line, 33.333%) - var(--opening) * var(--u));
+  right: 0;
+  transform: translateY(-50%);
+  /* A score already engraved is there before this begins. */
+  animation: appear var(--dur-base) var(--ease-standard) 120ms backwards;
 }
-.system {
-  position: relative;
-  flex: none;
+.root[data-midway] .music {
+  left: 0;
+}
+/* The page's first system, under the header and its own tempo mark. */
+.root[data-mode='page'] .music {
+  top: calc(var(--ceil, 0px) + 80px);
+  left: var(--page-left);
+  right: var(--page-right);
+  transform: none;
+}
+.systems {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  height: clamp(176px, 26vh, 248px);
+  gap: calc(var(--between-systems) * var(--u));
+}
+.system,
+.piano {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--between-staves) * var(--u));
+}
+/* Fainter down the page: how many systems there are is not known yet. */
+.system:nth-child(2) {
+  opacity: 0.75;
+}
+.system:nth-child(3) {
+  opacity: 0.5;
+}
+.system:nth-child(4) {
+  opacity: 0.3;
+}
+.system:nth-child(n + 5) {
+  opacity: 0.16;
 }
 .staff {
   position: relative;
-  height: 49px;
-  background: repeating-linear-gradient(
-    to bottom,
-    color-mix(in srgb, currentColor 15%, transparent) 0 1px,
-    transparent 1px 12px
-  );
+  height: calc(40 * var(--u) + 1px);
+  margin-bottom: -1px;
+  background: linear-gradient(var(--line) 0 0) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--line) 0 0) 0 25% / 100% 1px no-repeat,
+    linear-gradient(var(--line) 0 0) 0 50% / 100% 1px no-repeat,
+    linear-gradient(var(--line) 0 0) 0 75% / 100% 1px no-repeat,
+    linear-gradient(var(--line) 0 0) 0 100% / 100% 1px no-repeat;
 }
-.signature,
-.note {
-  position: absolute;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 20%, var(--score-paper));
-}
-.signature {
-  left: 2%;
-  top: 6px;
-  width: clamp(12px, 2vw, 22px);
-  height: 36px;
-}
-.note {
-  width: clamp(12px, 2.8vw, 30px);
-  height: 12px;
-}
-.bar {
+/* The lines that join a system's staves: at its start, and at the end of a page's line. */
+.system::before,
+.root[data-mode='page'] .system::after {
+  content: '';
   position: absolute;
   inset-block: 0;
+  left: 0;
   width: 1px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  background: var(--line);
 }
+.root[data-midway] .system::before {
+  display: none;
+}
+.root[data-mode='page'] .system::after {
+  left: auto;
+  right: 0;
+}
+.brace {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 2 * var(--u));
+  width: calc(14 * var(--u));
+  height: 100%;
+  overflow: visible;
+  fill: var(--glyph);
+  stroke: var(--glyph);
+}
+.clef {
+  position: absolute;
+  top: calc(-20 * var(--u));
+  left: 0;
+  width: calc(40 * var(--u));
+  height: calc(80 * var(--u));
+  fill: var(--glyph);
+}
+/* Where the tempo mark stands, in the score's own lettering. */
 .status {
   position: absolute;
-  bottom: 16px;
-  left: 16px;
-  right: 16px;
-  text-align: center;
-  font-size: var(--text-s);
-  font-variant-numeric: tabular-nums;
+  bottom: 100%;
+  left: calc(33 * var(--u));
+  margin: 0 0 calc(20 * var(--u));
+  color: color-mix(in srgb, var(--score-ink) 76%, var(--score-paper));
+  font: 400 calc(20 * var(--u)) / 1.2 Palatino, 'Palatino Linotype', 'Book Antiqua', 'DejaVu Serif', serif;
+  white-space: nowrap;
 }
-.root[data-mode='page'] .systems {
-  justify-content: flex-start;
-  padding-top: 64px;
+/* The phrase: `.notes` is one score pixel square, and its drawing reaches out of it. */
+.notes {
+  position: absolute;
+  top: 0.5px;
+  left: 0;
+  width: var(--u);
+  height: var(--u);
+  overflow: visible;
+  fill: var(--glyph);
 }
-.root[data-mode='page'] .status {
-  top: 20px;
-  bottom: auto;
+.stem,
+.thin,
+.dashed {
+  fill: none;
+  stroke: var(--glyph);
 }
-@keyframes breathe {
-  50% {
-    opacity: 0.5;
+.stem {
+  stroke-width: 1.5;
+}
+.dashed {
+  stroke-dasharray: 4 3;
+}
+.ottava {
+  font: italic 20px Palatino, 'Palatino Linotype', 'Book Antiqua', 'DejaVu Serif', serif;
+}
+.ottava tspan {
+  font-size: 14.3px;
+}
+/* Light running through the ink, as through "slide to unlock", in wave after wave: a veil of paper with
+   wide soft gaps, two or three on the staves at once. It slides by one wave and starts over, unseen. */
+.light {
+  --wave: 32vw;
+  position: absolute;
+  inset-block: 0;
+  left: calc(-1 * var(--wave));
+  right: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--veil) 0 calc(0.13 * var(--wave)),
+    transparent calc(0.33 * var(--wave)) calc(0.67 * var(--wave)),
+    var(--veil) calc(0.87 * var(--wave)) var(--wave)
+  );
+  animation: shine 1s linear infinite;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes shine {
+  to {
+    transform: translateX(var(--wave));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .systems {
-    animation: none;
+  .root {
+    --line: color-mix(in srgb, var(--score-ink) 28%, var(--score-paper));
+    --glyph: color-mix(in srgb, var(--score-ink) 44%, var(--score-paper));
+  }
+  .light {
+    display: none;
   }
 }

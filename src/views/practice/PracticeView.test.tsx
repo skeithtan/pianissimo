@@ -80,7 +80,6 @@ describe('PracticeView', () => {
     const env: PracticeEnv = {
       ...r.env,
       prepare: async (...args) => {
-        args[2].onProgress?.('engraving', 0.4)
         await preparing
         return r.env.prepare(...args)
       },
@@ -88,11 +87,15 @@ describe('PracticeView', () => {
     practiceRequest.value = { pieceId: r.pieceId }
     view = mount(<PracticeViewWith env={env} />)
     await settle(r)
-    expect($(view.container, '[data-testid="score-skeleton"]')?.textContent).toContain('Preparing the score… 40%')
+    expect($(view.container, '[data-testid="score-skeleton"]')?.textContent).toContain('Preparing the score…')
     expect(r.strips).toHaveLength(0)
     prepared()
     await settle(r)
-    expect($(view.container, '[data-testid="score-skeleton"]')).toBeNull()
+    // The blank staves fade off the score that is already there, then go.
+    await vi.waitFor(async () => {
+      await settle(r)
+      expect($(view!.container, '[data-testid="score-skeleton"]')).toBeNull()
+    })
     expect($(view.container, 'h1')?.textContent).toBe('Two Hands')
     expect(r.strips).toHaveLength(1)
     click(byLabel(view.container, 'Start'))

@@ -66,7 +66,7 @@ function Loaded({ env, request }: { env: PracticeEnv; request: PracticeRequest }
   if (load.state === 'loading') {
     return (
       <section class={styles.center} aria-busy="true">
-        <p class={styles.muted}>{msg('Opening the piece…')}</p>
+        <p class={`${styles.muted} ${styles.opening}`}>{msg('Opening the piece…')}</p>
       </section>
     )
   }

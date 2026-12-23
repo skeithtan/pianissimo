@@ -1925,6 +1925,15 @@
   margin: 0;
   color: var(--fg-muted);
 }
+/* Said only when storage is slow: the score's blank staves are usually there first. */
+.opening {
+  animation: openingAppear var(--dur-base) var(--ease-standard) 400ms backwards;
+}
+@keyframes openingAppear {
+  from {
+    opacity: 0;
+  }
+}
 .otherHand {
   display: grid;
   gap: var(--space-5);

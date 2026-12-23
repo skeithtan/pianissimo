@@ -45,7 +45,7 @@ test.describe('practice screenshots', () => {
           await shot('preparing')
           if (size.name === 'phone') {
             await page.emulateMedia({ reducedMotion: 'reduce' })
-            await expect(skeleton.locator('[aria-hidden="true"]')).toHaveCSS('animation-name', 'none')
+            await expect(skeleton.locator('[data-sweep]')).toBeHidden()
             await shot('preparing-reduced-motion')
             await page.emulateMedia({ reducedMotion: 'no-preference' })
           }

@@ -599,8 +599,8 @@ describe('on a phone', () => {
 })
 
 describe('translation coverage', () => {
-  // The piece title, the composer, note names and the port's name are literal data.
-  const literal = ['Two Hands', 'Pianissimo fixtures', 'Test piano', /\b[A-G][♯♭]?-?\d\b/u]
+  // The piece title, the composer, note names and the port's name are literal data; 8va is notation.
+  const literal = ['Two Hands', 'Pianissimo fixtures', 'Test piano', /\b[A-G][♯♭]?-?\d\b/u, /^va$/u]
 
   it.each([...MODES])('%s shows no text that bypasses the catalogs', async (mode) => {
     const restore = usePseudoCatalog()
