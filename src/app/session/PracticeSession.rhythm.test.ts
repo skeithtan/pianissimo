@@ -434,6 +434,47 @@ describe('Keep time: playing against the music', () => {
     })
   })
 
+  it('judges every press on the beat as the learner hears it, after a measured sound delay (P45)', async () => {
+    const settings = testSettings({ rhythm: { ...DEFAULT_SETTINGS.rhythm, delayMs: 220 } })
+    const h = open({}, { settings })
+    await begin(h)
+    // All of these are too late without the delay; the first bar's silent-bar check waits for it too.
+    playOnTime(h, [60, 62, 64, 65, 67, 69, 71, 72], [220, 240, 190, 220, 270, 220, 210, 220])
+    h.frames.flush()
+    const record = h.attempts.at(-1)!
+    expect(record).toMatchObject({ completion: 'completed', passed: true, rhythm: { toleranceMs: 150 } })
+    expect(record.rhythm).not.toHaveProperty('delayMs')
+    expect(record.groups?.map((g) => g.offsetMs)).toEqual([0, 20, -30, 0, 50, 0, -10, 0])
+    expect(record.completionTimeSec).toBeCloseTo(7)
+  })
+
+  it('leaves the delay out while the click is off: the piano itself sounds on the beat', async () => {
+    const h = open(
+      {},
+      {
+        settings: testSettings({
+          rhythm: { ...DEFAULT_SETTINGS.rhythm, delayMs: 220 },
+          metronome: { ...DEFAULT_SETTINGS.metronome, keepTime: false },
+        }),
+      },
+    )
+    await begin(h)
+    playOnTime(h, [60, 62, 64, 65, 67, 69, 71, 72])
+    h.frames.flush()
+    expect(h.attempts.at(-1)).toMatchObject({ completion: 'completed', passed: true })
+  })
+
+  it('goes round a loop with a sound delay', async () => {
+    const settings = testSettings({ rhythm: { ...DEFAULT_SETTINGS.rhythm, delayMs: 220 } })
+    const h = open({ range: LOOP }, { settings, options: { repeat: true } })
+    await begin(h)
+    playOnTime(h, [60, 62, 64, 65], [], RUN + 220)
+    at(h, RUN + 5000)
+    expect(h.attempts.at(-1)).toMatchObject({ completion: 'completed', passed: true })
+    const next = h.session.engine.state
+    expect(['ready', 'preparing', 'running']).toContain(next.phase)
+  })
+
   it('the result summary counts on-time and missed groups; a miss fails the attempt', async () => {
     const h = open()
     await begin(h)

@@ -54,7 +54,7 @@ export function FindScoresSheet({
               name="MuseTrainer"
               href="https://musetrainer.github.io/library/"
               tag={msg('Free')}
-              text={msg('Well-known public-domain pieces, one tap to download.')}
+              text={msg('Well-known piano pieces, one tap to download.')}
               tile="clay"
               opening={OPENINGS.entertainer}
             />

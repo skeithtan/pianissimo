@@ -1521,7 +1521,7 @@
   "6042": "Pumili kung saan maghahanap",
   "6043": "Libre",
   "6044": "Mga pieza para sa piano sa lahat ng antas, mga baguhan muna.",
-  "6045": "Mga kilalang pieza sa public domain, isang tap para i-download.",
+  "6045": "Mga kilalang pieza para sa piano, isang tap para i-download.",
   "6046": "Libreng account",
   "6047": "Napakalaking aklatan. Libre ang mga nasa public domain at ang mga sariling likha ng mga gumagamit.",
   "6048": "Iba pang site",
@@ -1669,5 +1669,18 @@
   "6198": "Hindi pa nasisimulan",
   "6199": "Mananatili sa partitura ang huling mga tuntunin mo hangga’t hindi naaayos ang mga naka-highlight na problema.",
   "6200": "Hindi nakakabit ang piano",
-  "6201": "Bumalik"
+  "6201": "Bumalik",
+  "6202": "Antala ng tunog",
+  "6203": "Maaaring mahuli ang dating ng mga tik, lalo na sa Bluetooth. Sukatin ang antala para isaalang-alang ito sa Sabayan ang kumpas.",
+  "6204": "Sukatin ang antala",
+  "6205": "Sukatin muli",
+  "6206": "Tumipa ng kahit anong tecla sa bawat tik, hanggang sa huli.",
+  "6207": "Kulang ang mga tipa. Tumipa ng isang tecla sa bawat tik.",
+  "6208": "Hindi pantay ang mga tipa kaya hindi masukat. Subukan muli.",
+  "6209": "Hindi mapatunog ang mga tik.",
+  "6210": "Ikabit ang piano para sukatin ang antala ng tunog.",
+  "6211": "Lakasan ang volume ng metronomo para sukatin ang antala ng tunog.",
+  "6212": "Isinasaalang-alang ng Sabayan ang kumpas ang {0} ms.",
+  "6213": "Sukatin muli kapag nagpalit ng speaker o headphones.",
+  "6214": "Huminto ang pagsubok nang baguhin ang antala ng tunog."
 }

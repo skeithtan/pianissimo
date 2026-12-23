@@ -1521,7 +1521,7 @@
   "6042": "Choisissez où chercher",
   "6043": "Gratuit",
   "6044": "Des morceaux de piano pour tous les niveaux, à commencer par les débutants.",
-  "6045": "Des œuvres connues du domaine public, à télécharger en un geste.",
+  "6045": "Des morceaux de piano connus, à télécharger en un geste.",
   "6046": "Compte gratuit",
   "6047": "Une immense bibliothèque. Les partitions du domaine public et les œuvres originales sont gratuites.",
   "6048": "Autres sites",
@@ -1669,5 +1669,18 @@
   "6198": "Pas encore commencés",
   "6199": "La partition garde vos dernières règles tant que les problèmes signalés ne sont pas corrigés.",
   "6200": "Piano non connecté",
-  "6201": "Revenir"
+  "6201": "Revenir",
+  "6202": "Retard du son",
+  "6203": "Les clics peuvent vous parvenir en retard, surtout en Bluetooth. Mesurez ce retard et le mode En mesure en tiendra compte.",
+  "6204": "Mesurer le retard",
+  "6205": "Mesurer à nouveau",
+  "6206": "Jouez une touche quelconque à chaque clic, jusqu’au dernier.",
+  "6207": "Trop peu de notes. Jouez une touche à chaque clic.",
+  "6208": "Les notes étaient trop irrégulières pour la mesure. Réessayez.",
+  "6209": "Les clics n’ont pas pu être joués.",
+  "6210": "Connectez votre piano pour mesurer le retard du son.",
+  "6211": "Montez le volume du métronome pour mesurer le retard du son.",
+  "6212": "En mesure tient compte de {0} ms.",
+  "6213": "Mesurez à nouveau si vous changez d’enceintes ou de casque.",
+  "6214": "Le changement du retard du son a interrompu l’essai."
 }

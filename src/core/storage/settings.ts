@@ -4,7 +4,9 @@ import {
   DEFAULT_SETTINGS,
   DISABLED_RULE,
   MAX_RHYTHM_TOLERANCE_MS,
+  MAX_SOUND_DELAY_MS,
   MIN_RHYTHM_TOLERANCE_MS,
+  MIN_SOUND_DELAY_MS,
   SETTINGS_VERSION,
 } from '../model/settings'
 import type {
@@ -240,6 +242,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
       toleranceMs: Math.round(
         clamped(rhythm['toleranceMs'], d.rhythm.toleranceMs, MIN_RHYTHM_TOLERANCE_MS, MAX_RHYTHM_TOLERANCE_MS),
       ),
+      delayMs: int(rhythm['delayMs'], d.rhythm.delayMs, MIN_SOUND_DELAY_MS, MAX_SOUND_DELAY_MS),
       scorePlayback: bool(rhythm['scorePlayback'], d.rhythm.scorePlayback),
       scorePlaybackVolume: num(rhythm['scorePlaybackVolume'], d.rhythm.scorePlaybackVolume, 0, 1),
     },

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { expect, test } from '../browser-test'
 import { DEFAULT_SETTINGS } from '../../src/core/model/settings'
+import { appleTextWidths } from './app-helpers'
 import { chooseMode, installFakeMidi, play, playWhenDue, seedPiece, waitForOnset } from './practice-helpers'
 
 const shots = process.env['PW_RESTART_SHOTS']
@@ -176,6 +177,7 @@ test('Restart loop clears the result pill and Return to current position at ever
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await installFakeMidi(page)
   await seedPiece(page)
+  await appleTextWidths(page)
   await page.getByRole('button', { name: /^(?:Practice|Continue practice) Two Hands$/ }).click()
   await expect(page.locator('.pn-strip')).toBeVisible({ timeout: 60_000 })
   await page.getByRole('button', { name: 'Repeat from here' }).click()

@@ -83,6 +83,8 @@ export type TimingDirection = 'rushing' | 'dragging'
 export interface RhythmParams {
   /** A group completed within this many ms of its scheduled time is on time (pass condition). */
   readonly toleranceMs: number
+  /** How much later than the music's beat an on-time press arrives (DECISIONS P45). Not stored with an attempt. */
+  readonly delayMs?: number
   /** Full score playback is recorded on the comparison context. */
   readonly scorePlayback?: true
 }

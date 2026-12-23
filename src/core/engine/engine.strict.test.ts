@@ -291,6 +291,40 @@ describe('Strict transport: judging against the scheduled time', () => {
   })
 })
 
+describe('Strict transport: a measured sound delay (P45)', () => {
+  const late = (delayMs: number) => session(SCALE, 150, { rhythm: { toleranceMs: 150, delayMs } })
+
+  it('judges a press against the beat as it is heard, before and after its gate arrives', () => {
+    const { d, at, go } = late(200)
+    go()
+    expect(d.state.clockStartedAt).toBe(START + 200)
+    at(START + 200)
+    d.tap(C4)
+    expect(d.state.lastOffsetMs).toBe(0)
+    // On the music's own beat it is 200 ms early; 100 ms after it, it counts.
+    at(START + 990)
+    d.tap(D4)
+    expect(d.of('wrong').map((w) => [w.group, w.reason])).toEqual([[1, 'early']])
+    at(START + 1100)
+    d.tap(D4)
+    expect(d.state.lastOffsetMs).toBe(-100)
+  })
+
+  it('closes a group later by the delay, or earlier for an early habit', () => {
+    const { d, at, go } = late(200)
+    go()
+    at(START + 349)
+    expect(d.of('missed')).toEqual([])
+    at(START + 351)
+    expect(d.of('missed').map((m) => [m.group, m.time])).toEqual([[0, START + 350]])
+
+    const early = late(-50)
+    early.go()
+    early.at(START + 101)
+    expect(early.d.of('missed').map((m) => [m.group, m.time])).toEqual([[0, START + 100]])
+  })
+})
+
 describe('Strict transport: missing by the clock', () => {
   it('an incomplete group closes at arrival + tolerance and the next group is current at once', () => {
     const { d, at, go } = session()

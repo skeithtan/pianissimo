@@ -65,7 +65,7 @@ const custom: AppSettings = {
   },
   sound: { destination: 'browser', browserVolume: 0.25, monitorInput: true },
   metronome: { enabled: true, keepTime: false, volume: 0.1, outputId: 'usb-output' },
-  rhythm: { toleranceMs: 250, scorePlayback: true, scorePlaybackVolume: 0.45 },
+  rhythm: { toleranceMs: 250, delayMs: 140, scorePlayback: true, scorePlaybackVolume: 0.45 },
   recording: { inputId: 'usb-input', inputLabel: 'USB Audio' },
   view: { language: 'es-ES', zoom: 1.75, pageZoom: 1.25, theme: 'dark', scorePaper: 'light' },
   suggestions: { enabled: false },
@@ -141,7 +141,12 @@ describe('normalizeSettings', () => {
   })
 
   it('reads the Keep time tolerance: clamped to 40–500 ms, whole ms, the default for anything else', () => {
-    expect(DEFAULT_SETTINGS.rhythm).toEqual({ toleranceMs: 150, scorePlayback: false, scorePlaybackVolume: 1 })
+    expect(DEFAULT_SETTINGS.rhythm).toEqual({
+      toleranceMs: 150,
+      delayMs: 0,
+      scorePlayback: false,
+      scorePlaybackVolume: 1,
+    })
     expect(normalizeSettings({ rhythm: { toleranceMs: 80 } }).rhythm.toleranceMs).toBe(80)
     expect(normalizeSettings({ rhythm: { toleranceMs: 10 } }).rhythm.toleranceMs).toBe(40)
     expect(normalizeSettings({ rhythm: { toleranceMs: 9000 } }).rhythm.toleranceMs).toBe(500)
@@ -149,6 +154,8 @@ describe('normalizeSettings', () => {
     for (const toleranceMs of ['tight', null, Number.NaN, Infinity]) {
       expect(normalizeSettings({ rhythm: { toleranceMs } }).rhythm.toleranceMs).toBe(150)
     }
+    expect(normalizeSettings({ rhythm: { delayMs: -60 } }).rhythm.delayMs).toBe(-60)
+    expect(normalizeSettings({ rhythm: { delayMs: 5000 } }).rhythm.delayMs).toBe(0)
     expect(normalizeSettings({ rhythm: 'loose' }).rhythm.toleranceMs).toBe(150)
     expect(normalizeSettings({ rhythm: { scorePlayback: true } }).rhythm.scorePlayback).toBe(true)
     expect(normalizeSettings({ rhythm: { scorePlayback: 'true' } }).rhythm.scorePlayback).toBe(false)

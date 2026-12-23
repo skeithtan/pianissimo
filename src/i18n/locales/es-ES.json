@@ -1521,7 +1521,7 @@
   "6042": "Elige dónde buscar",
   "6043": "Gratis",
   "6044": "Piezas de piano para todos los niveles, empezando por las fáciles.",
-  "6045": "Piezas conocidas de dominio público, listas para descargar con un toque.",
+  "6045": "Piezas de piano conocidas, listas para descargar con un toque.",
   "6046": "Cuenta gratuita",
   "6047": "Una biblioteca enorme. Las partituras de dominio público y las obras originales son gratuitas.",
   "6048": "Más sitios",
@@ -1669,5 +1669,18 @@
   "6198": "Sin empezar",
   "6199": "La partitura conserva tus últimas reglas hasta que se corrijan los problemas señalados.",
   "6200": "Piano sin conectar",
-  "6201": "Volver"
+  "6201": "Volver",
+  "6202": "Retardo del sonido",
+  "6203": "Los clics pueden llegarte tarde, sobre todo por Bluetooth. Mide el retardo y A compás lo tendrá en cuenta.",
+  "6204": "Medir el retardo",
+  "6205": "Medir de nuevo",
+  "6206": "Toca cualquier tecla con cada clic, hasta el último.",
+  "6207": "Muy pocas pulsaciones. Toca una tecla con cada clic.",
+  "6208": "Las pulsaciones fueron demasiado irregulares para medir. Inténtalo de nuevo.",
+  "6209": "No se pudieron reproducir los clics.",
+  "6210": "Conecta el piano para medir el retardo del sonido.",
+  "6211": "Sube el volumen del metrónomo para medir el retardo del sonido.",
+  "6212": "A compás tiene en cuenta {0} ms.",
+  "6213": "Mide de nuevo cuando cambies de altavoces o auriculares.",
+  "6214": "El intento se ha detenido al cambiar el retardo del sonido."
 }

@@ -5,6 +5,7 @@ import en from '../../src/i18n/locales/en-US.json' with { type: 'json' }
 import fil from '../../src/i18n/locales/fil-PH.json' with { type: 'json' }
 import fr from '../../src/i18n/locales/fr-FR.json' with { type: 'json' }
 import { test, expect, type Locator, type Page } from '../browser-test'
+import { appleTextWidths } from './app-helpers'
 import {
   chooseMode,
   installFakeMidi,
@@ -130,12 +131,21 @@ const setupSheet = (page: Page) => page.getByRole('dialog', { name: 'Record perf
 const pill = (page: Page) => page.getByRole('group', { name: 'Take saved', exact: true })
 const recordings = (page: Page) => page.getByRole('dialog', { name: 'Recordings', exact: true })
 
-/** A take's controls (or its pill) are in view, in the header or footer, and cover neither the timeline nor the score. */
+/**
+ * A take's controls (or its pill) are in view, in the header or footer, and cover neither the timeline nor
+ * the music at rest. An upright page passes behind the header and the footer, between `--ceil` and `--floor` (U193).
+ */
 async function checkPlace(page: Page, controls: Locator) {
   await expect(page.locator('header, footer, [data-testid="practice-bar"]').filter({ has: controls })).toHaveCount(1)
   const box = (await controls.boundingBox())!
-  for (const element of [page.getByRole('slider', { name: 'Piece overview' }), page.getByTestId('strip-host')]) {
-    const other = (await element.boundingBox())!
+  const music = await page.getByTestId('strip-host').evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    const stage = getComputedStyle(el.parentElement!)
+    const under = [stage.marginTop, stage.marginBottom].map((margin) => Math.max(0, -parseFloat(margin)))
+    return { x, y: y + under[0]!, width, height: height - under[0]! - under[1]! }
+  })
+  for (const other of [(await page.getByRole('slider', { name: 'Piece overview' }).boundingBox())!, music]) {
+    expect(other.height).toBeGreaterThan(0)
     expect(
       box.y + box.height <= other.y ||
         other.x + other.width <= box.x ||
@@ -220,8 +230,8 @@ test('records a scored take, downloads both real files and manages recording his
   await page.getByRole('button', { name: 'Start recording' }).click()
   await checkTransport(page)
   const active = page.getByRole('group', { name: 'Recording', exact: true })
-  // A take takes the connection's place in the header (U156).
-  await expect(connected).toHaveCount(0)
+  // The connection steps aside for a take (U192).
+  await expect(connected).toBeHidden()
   const activeBox = (await active.boundingBox())!
   expect(activeBox.height).toBe(connectedBox.height)
   expect(activeBox.y).toBe(connectedBox.y)
@@ -804,6 +814,7 @@ for (const language of ['en-US', 'fr-FR', 'fil-PH'])
         view: { ...DEFAULT_SETTINGS.view, language: language as AppSettings['view']['language'] },
       })
       await page.goto(`./#/practice/${PIECE_ID}`)
+      await appleTextWidths(page)
       await expect(page.locator('.pn-strip')).toBeVisible({ timeout: 60_000 })
       await expect(page.locator('header [data-state="connected"]')).toBeVisible()
       const header = page.getByTestId('practice-header')

@@ -159,7 +159,8 @@ time)`, judged at their own time like any press, so an early first downbeat coun
 negative offset. Strict records use `matchingRules` `strict-v1-tol-<n>ms` and
 carry `rhythm`, `missedGroups` and per-group `offsetMs` / `missed`; they pass only with no wrong
 attack, no missed group and every group within the tolerance. Close times come
-from injected arrivals and surface through `nextDeadline()`. Strict `input-complete` also
+from injected arrivals and surface through `nextDeadline()`. With `rhythm.delayMs` (P45) every group is due that
+much after its arrival; arrivals and the ETA stay the transport's own. Strict `input-complete` also
 carries `onsetOffsetMs`, the first matched attack's offset, for live timing feedback. The
 record stores the completion offset for grading and an optional differing first-attack
 offset for the review strip. The event never releases a gate in strict mode.

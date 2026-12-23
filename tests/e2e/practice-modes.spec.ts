@@ -12,7 +12,7 @@ import en from '../../src/i18n/locales/en-US.json' with { type: 'json' }
 import fil from '../../src/i18n/locales/fil-PH.json' with { type: 'json' }
 import fr from '../../src/i18n/locales/fr-FR.json' with { type: 'json' }
 import ja from '../../src/i18n/locales/ja-JP.json' with { type: 'json' }
-import { idbAll } from './app-helpers'
+import { appleTextWidths, idbAll } from './app-helpers'
 import {
   PIECE_ID,
   chooseMode,
@@ -470,6 +470,7 @@ for (const language of ['en-US', 'fr-FR', 'ja-JP', 'es-ES', 'fil-PH'] as const)
           view: { ...DEFAULT_SETTINGS.view, language: language as AppSettings['view']['language'] },
         })
         await page.goto(`./#/practice/${PIECE_ID}`)
+        await appleTextWidths(page)
         await expect(page.locator('.pn-strip')).toBeVisible(COLD)
         await expect(page.locator(`header [data-state="${piano ? 'connected' : 'disconnected'}"]`)).toBeVisible()
         for (const long of [false, true]) {

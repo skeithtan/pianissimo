@@ -548,10 +548,12 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
+    gap: 12px 24px;
+    /* A control that would leave the words a narrow column goes under them. */
+    flex-wrap: wrap;
   }
   .setting > .settingHead {
-    flex: 1 1 0;
+    flex: 1 1 240px;
     min-width: 0;
   }
   .setting > :not(.settingHead) {

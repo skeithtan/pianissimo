@@ -16,7 +16,7 @@ rules in view and focused.
 | --- | --- | --- |
 | Reading help, Note names | Off / Conditional / All; per-clef rules (G and F first, then any other clef key in settings): Show below / Show above toggles, threshold pitch inputs, strict wording, validation, plain-language summary, live sample, treble preset | immediately (U189) |
 | Reading help, Naming style | Letter / fixed do, si / ti, octave, *Always show effective accidentals* (default on), *Simplify enharmonic names* (default off); live examples (B♯4 in C♯ major, C♯4 in D major, F𝄪4, B♭4 in F major) computed with `core/naming` | immediately |
-| Reading help, Hints | Automatic threshold 1 / 2 / 3 / custom positive integer / off; lifetime 10 / 20 / 30 / 60 s / custom / Until correct; fade duration (100–1000 ms, default 300); red flash; Rushing and Dragging indicators with cursor tint; a **Keep time** group (`KeepTimeGroup.tsx`, P13): the timing window Tight ±80 ms / Normal ±150 ms (default) / Loose ±250 ms with one line of explanation (a stored non-preset value shows "Now ±N ms." with no choice selected) | immediately (a new Keep time window stops a Keep time attempt in progress, like a Note names change) |
+| Reading help, Hints | Automatic threshold 1 / 2 / 3 / custom positive integer / off; lifetime 10 / 20 / 30 / 60 s / custom / Until correct; fade duration (100–1000 ms, default 300); red flash; Rushing and Dragging indicators with cursor tint; a **Keep time** group (`KeepTimeGroup.tsx`, P13): the timing window Tight ±80 ms / Normal ±150 ms (default) / Loose ±250 ms with one line of explanation (a stored non-preset value shows "Now ±N ms." with no choice selected), and the sound delay (`SoundDelaySetting.tsx`, P45): tap along with 16 clicks, then the measured delay with Reset | immediately (a new Keep time window stops a Keep time attempt in progress, like a Note names change) |
 | Piano and sound, Piano | The piano setup (`views/connection`): your piano, live input, playback to the piano, hint pedal with its action | see its README |
 | Piano and sound, Sound | Destination: Auto (default) / Connected piano (MIDI) / Browser sound; browser volume; accompaniment level (only here); optional input monitoring | immediately |
 | Piano and sound, Metronome | "Metronome click" (`metronome.enabled`, off: Listen, Wait, Follow), "Click in Keep time" (`metronome.keepTime`, on: the Keep time attempt after its count-in, P20) and one volume (disabled only when both are off; the Practice menu edits the switch that applies, U87), a remembered audio output where supported, and Test click (U114) | immediately |
@@ -50,7 +50,7 @@ Closing Settings discards a held rule and shows a toast; the tab shows a dot whi
 
 `SettingsOverlay.tsx` (sheet, tabs, the Reading help and Piano and sound panels, close handling),
 `LabelsSection.tsx`, `RuleEditor.tsx`, `PitchInput.tsx`, `labelDraft.ts`, `NamingSection.tsx` +
-`namingExamples.ts`, `HintsSection.tsx` + `numbers.ts` + `KeepTimeGroup.tsx`, `SoundSection.tsx`
+`namingExamples.ts`, `HintsSection.tsx` + `numbers.ts` + `KeepTimeGroup.tsx` + `SoundDelaySetting.tsx`, `SoundSection.tsx`
 (Sound, Metronome, Performance recording, Microphone), `AppSection.tsx`, `DataPanel.tsx`
 (`BackupSection.tsx`, recordings, `AboutSection.tsx`), `pedalSummary.ts` (used by the piano setup),
 `parts.tsx` (layout), `settings.module.css`, `testkit.tsx` (test helpers).

@@ -522,16 +522,16 @@ for (const size of [
   })
 
 /**
- * The footer menu's last action (Record performance) keeps the rows' rhythm: a hairline above it,
- * the rows' spacing above and below, its icon and label at the start of the full width (as the phone
- * menu's actions). MENU_SHOTS=<dir outside the repo> also saves the open menu as
+ * The footer menu's actions (Progress, then Record performance beside Recordings) keep the rows' rhythm: a
+ * hairline above them, the rows' spacing above and below, icon and label at the start of the full width
+ * (as the phone menu's actions). MENU_SHOTS=<dir outside the repo> also saves the open menu as
  * <dir>/<browser>-menu-<size>-<MENU_SHOTS_LABEL or "after">.png.
  */
 for (const size of [
   { width: 1194, height: 834 },
   { width: 834, height: 1194 },
 ]) {
-  test(`${size.width}×${size.height}: the footer menu's Record performance has the rows' spacing`, async ({
+  test(`${size.width}×${size.height}: the footer menu's actions have the rows' spacing`, async ({
     page,
     browserName,
   }) => {
@@ -558,26 +558,28 @@ for (const size of [
           bottom: r.bottom - parseFloat(style.borderBottomWidth),
         }
       }
-      const button = popover.querySelector(':scope > button')!
-      const rows = [...popover.children].filter((el) => el !== button)
+      const last = popover.lastElementChild!
+      const actions = [...popover.children].filter((el) => el === last || el.matches('button'))
+      const rows = [...popover.children].filter((el) => !actions.includes(el))
       const above = rows.at(-1)!
-      const b = button.getBoundingClientRect()
+      const b = last.getBoundingClientRect()
       const box = inner(popover)
       const result = {
         below: Math.round((box.bottom - b.bottom) * 10) / 10,
-        above: Math.round((b.top - above.getBoundingClientRect().bottom) * 10) / 10,
+        above: Math.round((actions[0]!.getBoundingClientRect().top - above.getBoundingClientRect().bottom) * 10) / 10,
         hairline: getComputedStyle(above).borderBottomWidth,
         width: Math.round(b.width),
         rowWidth: Math.round(above.getBoundingClientRect().width),
-        // The record icon, then the label after it.
-        iconStart: Math.round(button.querySelector('svg')!.getBoundingClientRect().left - b.left),
-        // The rows' own spacing (the first row is Note names).
-        rowPadding: parseFloat(getComputedStyle(rows[0]!).paddingTop),
+        // The first icon of each line, then the label after it.
+        iconStart: Math.max(
+          ...actions.map((el) => Math.round(el.querySelector('svg')!.getBoundingClientRect().left - b.left)),
+        ),
+        // The rows' own spacing.
+        rowPadding: parseFloat(getComputedStyle(above).paddingTop),
       }
-      // Without the button: what the last row keeps below its content.
-      button.remove()
-      const last = rows.at(-1)!
-      const content = last.getBoundingClientRect().bottom - parseFloat(getComputedStyle(last).paddingBottom)
+      // Without the actions: what the last row keeps below its content.
+      for (const el of actions) el.remove()
+      const content = above.getBoundingClientRect().bottom - parseFloat(getComputedStyle(above).paddingBottom)
       const rowBelow = Math.round((inner(popover).bottom - content) * 10) / 10
       return { ...result, rowBelow }
     })

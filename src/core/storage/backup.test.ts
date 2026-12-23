@@ -673,6 +673,7 @@ describe('settings policy', () => {
       await target.saveSettings({
         ...DEFAULT_SETTINGS,
         recording: { inputId: 'my-usb', inputLabel: 'USB Audio' },
+        rhythm: { ...DEFAULT_SETTINGS.rhythm, delayMs: 45 },
       })
       return { bytes, target }
     }
@@ -682,6 +683,7 @@ describe('settings policy', () => {
       await target.restore(bytes)
       const restored = await target.loadSettings()
       expect(restored.recording).toEqual({ inputId: 'my-usb', inputLabel: 'USB Audio' })
+      expect(restored.rhythm.delayMs).toBe(45)
       expect(restored.labels).toEqual(CUSTOM_SETTINGS.labels)
     })
 

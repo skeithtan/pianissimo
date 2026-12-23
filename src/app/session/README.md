@@ -536,7 +536,9 @@ both hands, the other hand automatic with one; its click per `metronome.keepTime
   selected loop; a speed change then returns the engine to the loop at its start. With Repeat closed, the playhead is also draggable while paused. A pass from the
   cursor (U128) that reaches the end rewinds everything to zero (U126: its transport, which
   stopped at the cursor, goes); Start then counts in from the top, Again from that pass's start.
-- **Settings.** A changed `settings.rhythm.toleranceMs` goes to the engine
+- **Sound delay (P45).** `#endCountIn` starts the transport at the count-in's end, and the silent-bar windows, the
+  captured take and the attempt clock `settings.rhythm.delayMs` later: on the downbeat as the learner hears it.
+- **Settings.** A changed `settings.rhythm.toleranceMs` or `delayMs` goes to the engine
   (`updateSettings({ rhythm })`), which interrupts an active strict attempt ('setting-change'); the
   interruption then reads "The Keep time tolerance changed, so the attempt stopped."
   `SessionSettings.rhythm` is optional (absent = the engine default).

@@ -211,7 +211,8 @@ onset group is judged against its scheduled time, the transport's arrival at its
    (U107). The record stores that value when it differs from the completion offset for the
    review strip (U108). A completed group advances at once: strict never sets
    `waitingForTransport`.
-4. **Closing by the clock.** Group i closes at `arrival(i) + toleranceMs` if still incomplete:
+4. **Closing by the clock.** Group i closes at `arrival(i) + toleranceMs` (plus `rhythm.delayMs`, the measured
+   sound delay by which every group is due after its arrival, P45) if still incomplete:
    event `missed { group, notes, time }`, outcome `missed: true`, `missedGroups` + 1, a group with
    errors of its bar (and `MeasureTraversal.missedGroups`, counting non-synthetic misses, present
    whenever the bar had a miss; the traversal can still be `complete`: missed groups count as

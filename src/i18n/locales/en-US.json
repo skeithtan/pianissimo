@@ -1521,7 +1521,7 @@
   "6042": "Pick a place to look",
   "6043": "Free",
   "6044": "Piano pieces for every level, beginners first.",
-  "6045": "Well-known public-domain pieces, one tap to download.",
+  "6045": "Well-known piano pieces, one tap to download.",
   "6046": "Free account",
   "6047": "A huge library. Public-domain and original scores are free.",
   "6048": "More sites",
@@ -1669,5 +1669,18 @@
   "6198": "Not started",
   "6199": "The score keeps your last rules until the highlighted problems are fixed.",
   "6200": "Piano not connected",
-  "6201": "Return"
+  "6201": "Return",
+  "6202": "Sound delay",
+  "6203": "Clicks can reach you late, above all through Bluetooth. Measure the delay, and Keep time allows for it.",
+  "6204": "Measure the delay",
+  "6205": "Measure again",
+  "6206": "Tap any key with every click, to the last one.",
+  "6207": "Too few taps. Tap one key with every click.",
+  "6208": "The taps were too uneven to measure. Try again.",
+  "6209": "The clicks could not play.",
+  "6210": "Connect your piano to measure the sound delay.",
+  "6211": "Turn the metronome volume up to measure the sound delay.",
+  "6212": "Keep time allows for {0} ms.",
+  "6213": "Measure again when you change speakers or headphones.",
+  "6214": "The sound delay changed, so the attempt stopped."
 }

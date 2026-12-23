@@ -85,7 +85,13 @@ function checkRhythm(r: RhythmParams | null | undefined): RhythmParams {
   if (!Number.isFinite(r.toleranceMs) || r.toleranceMs < 0) {
     throw new RangeError(`Invalid rhythm tolerance: ${r.toleranceMs}`)
   }
-  return { toleranceMs: r.toleranceMs, ...(r.scorePlayback ? { scorePlayback: true } : {}) }
+  const delayMs = r.delayMs ?? 0
+  if (!Number.isFinite(delayMs)) throw new RangeError(`Invalid rhythm delay: ${delayMs}`)
+  return {
+    toleranceMs: r.toleranceMs,
+    ...(delayMs !== 0 ? { delayMs } : {}),
+    ...(r.scorePlayback ? { scorePlayback: true } : {}),
+  }
 }
 
 function checkStrictMode(mode: PracticeMode): void {
@@ -250,7 +256,7 @@ export class PracticeEngine {
   /** Non-early wrong presses of the current group awaiting a nearby right strike (capped at 8). */
   #undecidedWrong: { readonly pitch: number; readonly time: number }[] = []
   #pending: PendingPress[] = []
-  /** Strict: close time per gate reached (arrival + tolerance; a skipped gate closes at the arrival that skipped it). */
+  /** Strict: close time per gate reached (arrival + delay + tolerance; a skipped gate closes at the arrival that skipped it). */
   readonly #closeAt = new Map<number, number>()
   /** Strict: the group that most recently closed as missed (late-slip detection, O(1)). */
   #lastClosed: { readonly group: number; readonly pitches: readonly number[]; readonly at: number } | null = null
@@ -334,6 +340,17 @@ export class PracticeEngine {
   /** Strict: the rhythm tolerance; otherwise the early-press grace (pending-press window). */
   get #windowMs(): number {
     return this.#strict ? this.#rhythm!.toleranceMs : this.#graceMs
+  }
+
+  /** Strict: how much later than the transport plays a beat the learner's press for it arrives (P45). */
+  get #delayMs(): number {
+    return (this.#strict && this.#rhythm!.delayMs) || 0
+  }
+
+  /** Milliseconds from `time` until group `gi` is due, before its gate is reached; null when unknown. */
+  #dueIn(gi: number, time: number): number | null {
+    const eta = this.#transportEta?.(gi, time) ?? null
+    return eta === null ? null : eta + this.#delayMs
   }
 
   // ── Input ────────────────────────────────────────────────────────────────────────────
@@ -568,7 +585,7 @@ export class PracticeEngine {
   #untilMoment(gi: number, time: number, since: number): number | null {
     if (this.#transport !== 'free') {
       if (this.#transportGate >= gi) return (this.#arrivedAt.get(gi) ?? time) - time
-      const eta = this.#transportEta?.(gi, time) ?? null
+      const eta = this.#dueIn(gi, time)
       if (eta !== null) return eta
     }
     const groups = this.#timeline.groups
@@ -603,18 +620,16 @@ export class PracticeEngine {
    * Strict: the nearest group j ≥ gi + 2 that requires `pitch` and whose scheduled time is within
    * the tolerance of `time`, else null. Without it, a slip on a group closer than half the
    * tolerance to the next ones spends the on-time press of gi + 2 as a wrong attack, and every
-   * second group after it is missed. A gate already reached is within the tolerance (gi is still
-   * open); an unknown ETA or one beyond the tolerance ends the search, later gates being further.
+   * second group after it is missed. An unknown time or one beyond the tolerance ends the search,
+   * later gates being further.
    */
   #laterGroupWithin(gi: number, pitch: number, time: number): number | null {
     const groups = this.#timeline.groups
     const tol = this.#rhythm!.toleranceMs
     const end = Math.min(groups.length, gi + 2 + STRICT_LOOK_AHEAD_GROUPS)
     for (let j = gi + 2; j < end; j++) {
-      if (this.#transportGate < j) {
-        const eta = this.#transportEta?.(j, time) ?? null
-        if (eta === null || eta > tol) return null
-      }
+      const due = this.#transportGate < j ? this.#dueIn(j, time) : (this.#arrivedAt.get(j) ?? time) - time
+      if (due === null || due > tol) return null
       if (groups[j]!.pitches.includes(pitch)) return j
     }
     return null
@@ -643,7 +658,7 @@ export class PracticeEngine {
       // A reached gate: only a press stamped before its arrival can be early (a count-in press, a
       // late delivery), judged as it would have been then.
       if (this.#transportGate >= gi) return (this.#arrivedAt.get(gi) ?? -Infinity) - time > this.#rhythm!.toleranceMs
-      const eta = this.#transportEta?.(gi, time) ?? null
+      const eta = this.#dueIn(gi, time)
       return eta === null || eta > this.#rhythm!.toleranceMs
     }
     if (this.#transport === 'free' || this.#transportEta === null || this.#transportGate >= gi) return false
@@ -958,7 +973,7 @@ export class PracticeEngine {
   #offsetMs(gi: number, time: number): number | null {
     const at = this.#transportGate >= gi ? this.#arrivedAt.get(gi) : undefined
     if (at !== undefined) return wholeMs(this.#afterLead(gi, time - at))
-    const eta = this.#transportEta?.(gi, time) ?? null
+    const eta = this.#dueIn(gi, time)
     return eta === null ? null : wholeMs(-eta)
   }
 
@@ -1084,7 +1099,7 @@ export class PracticeEngine {
       } else if (expired || this.#transportEta === null) {
         verdict = 'early'
       } else {
-        const eta = this.#transportEta(cur, p.time)
+        const eta = this.#dueIn(cur, p.time)
         verdict = eta === null ? 'keep' : eta <= tol ? 'accept' : 'early'
       }
     } else if (this.#transport === 'free' || this.#transportEta === null) {
@@ -1144,11 +1159,12 @@ export class PracticeEngine {
   #strictArrived(group: number, now: number): void {
     this.#now(now)
     if (group > this.#transportGate) {
+      const due = now + this.#delayMs
       const tol = this.#rhythm!.toleranceMs
       for (let g = this.#transportGate + 1; g <= group; g++) {
-        this.#arrivedAt.set(g, now)
+        this.#arrivedAt.set(g, due)
         const lead = this.#timeline.groups[g]?.ornamentLeadSec ?? 0
-        this.#closeAt.set(g, g < group ? now : now + tol + lead * 1000)
+        this.#closeAt.set(g, g < group ? now : Math.max(now, due + tol + lead * 1000))
       }
       this.#transportGate = group
       this.#gateAt = now
@@ -1205,14 +1221,15 @@ export class PracticeEngine {
 
   /**
    * Strict transport, scored: the count-in ended, the transport runs from `now`. Ready → Running,
-   * the attempt clock starts at `now` (event `clock-started`). A no-op in any other transport or
+   * the attempt clock starts on the beat the learner hears (`now` plus the delay, P45; event
+   * `clock-started`). A no-op in any other transport or
    * phase (e.g. still Preparing, already Running).
    */
   startRunning(now: number): void {
     this.#now(now)
     if (!this.#strict || this.#mode !== 'scored' || this.#phase !== 'ready') return
     this.#passPlayback = !!this.#rhythm?.scorePlayback
-    this.#startClock(now)
+    this.#startClock(now + this.#delayMs)
     this.#setPhase('running', now)
     this.#runDue(this.#lastNow, true)
     this.#touch()
@@ -1481,7 +1498,8 @@ export class PracticeEngine {
     }
     if (patch.rhythm) {
       const rhythm = checkRhythm(patch.rhythm)
-      if (rhythm.toleranceMs !== this.#rhythm?.toleranceMs && this.#strict && this.#attemptActive())
+      const { toleranceMs, delayMs } = this.#rhythm ?? {}
+      if ((rhythm.toleranceMs !== toleranceMs || rhythm.delayMs !== delayMs) && this.#strict && this.#attemptActive())
         this.interrupt('setting-change', now)
       this.#rhythm = rhythm
       if (this.#phase === 'running' && rhythm.scorePlayback) this.#passPlayback = true

@@ -92,3 +92,30 @@ export async function storedSettings(page: Page): Promise<Record<string, any> | 
     }
   })
 }
+
+/**
+ * The interface text at the widths it has on Apple devices, for a test of what fits: the system font of
+ * a Linux machine is wider, and the reference tablet's header has 5 px to spare. Liberation Sans, which
+ * Playwright installs there, has Arial's widths. The ratios to the system font at 15 px were measured on
+ * macOS over the short strings of the en, fr, es and fil catalogs, equal to 0.3% in Chromium and WebKit.
+ * On a Mac nothing changes, unless APPLE_WIDTHS=1 checks the ratios themselves. Call once the app is open.
+ */
+export async function appleTextWidths(page: Page): Promise<void> {
+  if (process.platform === 'darwin' && !process.env['APPLE_WIDTHS']) return
+  const face = (weights: string, name: string, percent: number) =>
+    `@font-face { font-family: 'Apple widths'; font-weight: ${weights}; size-adjust: ${percent}%;
+      src: local('Liberation Sans${name}'), local('Arial${name}'); }`
+  const content = [
+    face('1 500', '', 102.5),
+    face('501 575', ' Bold', 98.8),
+    face('576 650', ' Bold', 99.9),
+    face('651 900', ' Bold', 102.1),
+    `:root { --font-ui: 'Apple widths', system-ui, sans-serif; }`,
+  ].join('\n')
+  await page.addStyleTag({ content })
+  const loaded = await page.evaluate(async () => {
+    const faces = await Promise.all([400, 550, 600, 700].map((w) => document.fonts.load(`${w} 15px 'Apple widths'`)))
+    return faces.every((found) => found.length === 1)
+  })
+  expect(loaded).toBe(true)
+}

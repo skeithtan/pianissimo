@@ -145,6 +145,11 @@ export interface MetronomeSettings {
 export interface RhythmSettings {
   /** Milliseconds, in [MIN_RHYTHM_TOLERANCE_MS, MAX_RHYTHM_TOLERANCE_MS]. */
   readonly toleranceMs: number
+  /**
+   * How much later than the click a press played with it arrives on this device (DECISIONS P45),
+   * in [MIN_SOUND_DELAY_MS, MAX_SOUND_DELAY_MS]; negative = earlier. 0 until measured.
+   */
+  readonly delayMs: number
   /** Play both scored parts during Keep time (default off). */
   readonly scorePlayback: boolean
   /** 0..1 relative to the usual automatic playback level. */
@@ -153,6 +158,8 @@ export interface RhythmSettings {
 
 export const MIN_RHYTHM_TOLERANCE_MS = 40
 export const MAX_RHYTHM_TOLERANCE_MS = 500
+export const MIN_SOUND_DELAY_MS = -100
+export const MAX_SOUND_DELAY_MS = 400
 
 /**
  * The audio input performance recordings use (DECISIONS D20): set when a take starts from the
@@ -247,7 +254,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   sound: { destination: 'auto', browserVolume: 0.8, monitorInput: false },
   metronome: { enabled: false, keepTime: true, volume: 0.6, outputId: null },
-  rhythm: { toleranceMs: 150, scorePlayback: false, scorePlaybackVolume: 1 },
+  rhythm: { toleranceMs: 150, delayMs: 0, scorePlayback: false, scorePlaybackVolume: 1 },
   recording: { inputId: null, inputLabel: null },
   view: { language: 'system', zoom: 1, pageZoom: 1, theme: 'system', scorePaper: 'theme' },
   suggestions: { enabled: true },

@@ -750,8 +750,8 @@ export async function restoreBackup(db: Db, source: ZipSource, options: RestoreO
         const incoming = normalizeSettings(backup.settings)
         const local = normalizeSettings(await tx.objectStore('settings').get(SETTINGS_KEY))
         // The metronome's audio output and the recording input name devices of the machine that
-        // made the backup, like the MIDI route: all stay this device's unless the route is
-        // restored too.
+        // made the backup, and the sound delay was measured on it, like the MIDI route: all stay
+        // this device's unless the route is restored too.
         const next: AppSettings =
           options.route === 'backup'
             ? incoming
@@ -759,6 +759,7 @@ export async function restoreBackup(db: Db, source: ZipSource, options: RestoreO
                 ...incoming,
                 route: local.route,
                 metronome: { ...incoming.metronome, outputId: local.metronome.outputId },
+                rhythm: { ...incoming.rhythm, delayMs: local.rhythm.delayMs },
                 recording: local.recording,
               }
         await tx.objectStore('settings').put(next, SETTINGS_KEY)

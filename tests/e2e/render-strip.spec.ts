@@ -290,13 +290,16 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         mask: parseFloat(getComputedStyle(stage).maskPosition),
         staffMask: parseFloat(getComputedStyle(staff).maskPosition),
       })
+      const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
+      // The size observer's first report draws the mounted strip once more, at once: not part of a glide.
+      await frame()
+      await frame()
       const begin = sample()
       const originalsHidden = original.every((clef) => getComputedStyle(clef).visibility === 'hidden')
       const pinAt = root.getBoundingClientRect().width / 3 / matrix.a + layout.contextChanges[0]!.openingX!
       const next = layout.occurrences
         .flatMap((o) => o.anchors.slice(0, -1).map(([offset, x]) => ({ position: o.start + offset, x })))
         .find(({ x }) => x > pinAt + 20)!
-      const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
       // A smooth seek, sampled after the strip's own work on every frame until well after it lands.
       const glide = async (position: number) => {
         strip.setCursor(position)

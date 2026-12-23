@@ -30,7 +30,8 @@ jobs:
   e2e:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A job cut off prints no reasons for its failures: leave room for the slowest shard's retries.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

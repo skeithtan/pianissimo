@@ -8,6 +8,7 @@ import { msg } from '../../i18n/messages'
 import { settings, updateSettings } from '../../app/state'
 import { Segmented } from '../../ui/controls'
 import { Group, Help, Setting } from './parts'
+import { SoundDelaySetting } from './SoundDelaySetting'
 
 type ToleranceChoice = '80' | '150' | '250'
 
@@ -41,6 +42,7 @@ export function KeepTimeGroup() {
           {toleranceMs} ms.
         </Help>
       ) : null}
+      <SoundDelaySetting />
     </Group>
   )
 }

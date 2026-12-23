@@ -68,7 +68,7 @@
   flex: 1 1 auto;
   justify-content: flex-start;
 }
-.popover > :is(.row, .group):has(+ button) {
+.popover > :is(.row, .group):has(+ :is(button, .pair)) {
   border-block-end: 1px solid var(--border);
 }
 .label,

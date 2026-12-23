@@ -2160,9 +2160,19 @@ export class PracticeSession {
     return settings.rhythm?.toleranceMs ?? DEFAULT_RHYTHM_TOLERANCE_MS
   }
 
+  /**
+   * How much later than the music's beat an on-time press arrives (the measured sound delay, P45).
+   * Without the click through the attempt the learner follows the piano, which sounds on the beat.
+   */
+  #delayMs(settings: SessionSettings): number {
+    const { metronome, rhythm } = settings
+    return metronomeOn(metronome, 'keepTime') && metronome.volume > 0 ? (rhythm?.delayMs ?? 0) : 0
+  }
+
   #rhythmParams(settings = this.#settings): RhythmParams {
     return {
       toleranceMs: this.#toleranceMs(settings),
+      delayMs: this.#delayMs(settings),
       // Playback at 0% plays nothing and counts as off for history.
       ...(playbackHeard(settings) ? { scorePlayback: true } : {}),
     }
@@ -2222,7 +2232,7 @@ export class PracticeSession {
       remaining: plan.beats,
       timer: null,
       // A transport moving the music later only moves this window later: earlier presses never count.
-      from: now + plan.beats * plan.beatMs - this.#toleranceMs(this.#settings),
+      from: now + plan.beats * plan.beatMs + this.#delayMs(this.#settings) - this.#toleranceMs(this.#settings),
       pressTimes: new Float64Array(COUNT_IN_PRESSES),
       pressNotes: new Uint8Array(COUNT_IN_PRESSES),
       pressVelocities: new Uint8Array(COUNT_IN_PRESSES),
@@ -2291,12 +2301,14 @@ export class PracticeSession {
     // Every way to a new pass hands on the last one first; a record still waiting is kept here too.
     this.#releaseKeepTime()
     this.#setCorrectionsVisible(false)
-    this.#watchKeepTimeActivity(at)
-    this.#capture.begin(at)
+    // The learner is judged on the beat as they hear it (P45); the music itself plays from `at`.
+    const heard = at + this.#delayMs(this.#settings)
+    this.#watchKeepTimeActivity(heard)
+    this.#capture.begin(heard)
     this.#engine.startRunning(at)
     for (let g = 0; g < this.#engine.timeline.groups.length; g++) t.releaseGate(g + this.#gateOffset)
     t.play(at)
-    if (c && c.pressCount > 0) this.#replayCountIn(c, at)
+    if (c && c.pressCount > 0) this.#replayCountIn(c, heard)
     this.#process(this.#deps.clock())
   }
 
@@ -3294,12 +3306,15 @@ export class PracticeSession {
       }
     }
     const playbackChanged = (prev.rhythm?.scorePlayback ?? false) !== (next.rhythm?.scorePlayback ?? false)
-    if (this.#toleranceMs(prev) !== this.#toleranceMs(next)) {
+    const delayChanged = this.#delayMs(prev) !== this.#delayMs(next)
+    if (delayChanged || this.#toleranceMs(prev) !== this.#toleranceMs(next)) {
       const was = this.#engine.state.phase
       this.#engine.updateSettings({ rhythm: this.#rhythmParams(next) }, now)
       if (was !== 'interrupted' && this.#engine.state.phase === 'interrupted') {
         this.#cancelCountIn(now)
-        this.#interruptText = msg('The Keep time tolerance changed, so the attempt stopped.')
+        this.#interruptText = delayChanged
+          ? msg('The sound delay changed, so the attempt stopped.')
+          : msg('The Keep time tolerance changed, so the attempt stopped.')
       }
     }
     const muteChanged = playbackAudible(prev) !== playbackAudible(next)

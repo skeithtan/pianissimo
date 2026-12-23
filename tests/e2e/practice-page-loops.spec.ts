@@ -95,6 +95,7 @@ test('the narrow page wraps a held end handle once at its right edge', async ({ 
   await expect(page.locator('.pn-loop.pn-on[data-system="2"]')).toHaveCount(0)
   await page.mouse.up()
   await expect(page.locator('.pn-loop.pn-on[data-system="1"]')).toHaveCount(1)
-  const endLabel = await page.getByTestId('repeat-controls').getByRole('group', { name: 'Loop end' }).textContent()
-  expect(Number(endLabel?.match(/Bar (\d+)/)?.[1])).toBeGreaterThan(1)
+  // The panel follows once the release is stored.
+  const endLabel = page.getByTestId('repeat-controls').getByRole('group', { name: 'Loop end' })
+  await expect.poll(async () => Number((await endLabel.textContent())?.match(/Bar (\d+)/)?.[1])).toBeGreaterThan(1)
 })
