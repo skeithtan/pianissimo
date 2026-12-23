@@ -64,7 +64,7 @@ function HandToggle({
   return (
     <button
       type="button"
-      class={[styles.hand, hand === 'left' ? styles.left : styles.right, extraClass].filter(Boolean).join(' ')}
+      class={['glass', styles.hand, hand === 'left' ? styles.left : styles.right, extraClass].filter(Boolean).join(' ')}
       aria-pressed={on}
       aria-label={name}
       title={msg('{0}: {1}', name, text)}
@@ -117,7 +117,7 @@ export function HandToggles({
       {toggle('left')}
       <button
         type="button"
-        class={styles.play}
+        class={`glass ${styles.play}`}
         aria-label={playLabel}
         title={playLabel}
         disabled={playDisabled}

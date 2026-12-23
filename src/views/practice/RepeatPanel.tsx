@@ -274,7 +274,7 @@ function GoalPopover(
       {popover.mounted ? (
         <div
           ref={panel}
-          class={`${styles.goalPopover} ${fit?.side === 'up' ? styles.goalPopoverUp : ''}`}
+          class={`glass glass-panel ${styles.goalPopover} ${fit?.side === 'up' ? styles.goalPopoverUp : ''}`}
           // WebKit focuses no switch or button it clicks: the press focuses the popover, so Escape
           // still reaches it.
           tabIndex={-1}
@@ -314,61 +314,64 @@ export function RepeatPanel(props: RepeatPanelProps) {
   const goalSet = repeatTarget !== null || ladder !== null
   const panel = (
     <div
-      class={`${styles.repeatPanel} ${layout === 'docked' ? '' : styles.recedes}`}
+      // The goal's popover opens inside the floating panel, so there the glass is a layer under it.
+      class={`${layout === 'float' ? 'glass-under' : 'glass'} ${styles.repeatPanel}`}
       role="group"
       aria-label={msg('Repeat passage')}
       data-testid="repeat-controls"
       data-layout={layout}
       data-leaving={leaving || undefined}
     >
-      {layout === 'float' ? (
-        <span class={styles.barsLabel} aria-hidden="true">
-          {msg('Bars')}
-        </span>
-      ) : null}
-      <LoopSteppers
-        class={styles.passage}
-        loop={loop}
-        currentOcc={browsedOcc ?? currentOcc}
-        lastOcc={model.occurrences.length - 1}
-        onLoopChange={(range) => session.setSelection({ range })}
-        barLabel={(occ) => msg('Bar {0}', barLabel(model, occ))}
-        edgeLabel={(range, edge) => edgeText(model, range, edge, hands)}
-        shortLabel={(range, edge) => edgeShortText(model, range, edge, hands)}
-      />
-      {layout === 'float' ? (
-        <GoalPopover
-          session={session}
-          repeatTarget={repeatTarget}
-          multiplier={multiplier}
-          ladder={ladder}
-          playing={playing}
-          leaving={leaving}
+      <div class={styles.repeatRow}>
+        {layout === 'float' ? (
+          <span class={styles.barsLabel} aria-hidden="true">
+            {msg('Bars')}
+          </span>
+        ) : null}
+        <LoopSteppers
+          class={styles.passage}
+          loop={loop}
+          currentOcc={browsedOcc ?? currentOcc}
+          lastOcc={model.occurrences.length - 1}
+          onLoopChange={(range) => session.setSelection({ range })}
+          barLabel={(occ) => msg('Bar {0}', barLabel(model, occ))}
+          edgeLabel={(range, edge) => edgeText(model, range, edge, hands)}
+          shortLabel={(range, edge) => edgeShortText(model, range, edge, hands)}
         />
-      ) : (
+        {layout === 'float' ? (
+          <GoalPopover
+            session={session}
+            repeatTarget={repeatTarget}
+            multiplier={multiplier}
+            ladder={ladder}
+            playing={playing}
+            leaving={leaving}
+          />
+        ) : (
+          <button
+            type="button"
+            class={styles.moreButton}
+            aria-haspopup="dialog"
+            aria-expanded={optionsOpen ?? false}
+            aria-label={msg('Repeat options: {0}', goalWords(repeatTarget, ladder, multiplier))}
+            title={msg('Repeat options')}
+            onClick={() => onOpenOptions?.()}
+          >
+            <Icon name="more" size={22} />
+            {goalSet ? <span class={styles.moreDot} data-testid="repeat-goal-dot" aria-hidden="true" /> : null}
+          </button>
+        )}
+        {layout === 'float' ? <span class={styles.exitDivider} aria-hidden="true" /> : null}
         <button
           type="button"
-          class={styles.moreButton}
-          aria-haspopup="dialog"
-          aria-expanded={optionsOpen ?? false}
-          aria-label={msg('Repeat options: {0}', goalWords(repeatTarget, ladder, multiplier))}
-          title={msg('Repeat options')}
-          onClick={() => onOpenOptions?.()}
+          class={styles.iconButton}
+          aria-label={msg('Exit repeat')}
+          title={msg('Exit repeat')}
+          onClick={() => session.setSelection({ range: null })}
         >
-          <Icon name="more" size={22} />
-          {goalSet ? <span class={styles.moreDot} data-testid="repeat-goal-dot" aria-hidden="true" /> : null}
+          <Icon name="close" size={22} />
         </button>
-      )}
-      {layout === 'float' ? <span class={styles.exitDivider} aria-hidden="true" /> : null}
-      <button
-        type="button"
-        class={styles.iconButton}
-        aria-label={msg('Exit repeat')}
-        title={msg('Exit repeat')}
-        onClick={() => session.setSelection({ range: null })}
-      >
-        <Icon name="close" size={22} />
-      </button>
+      </div>
     </div>
   )
   return layout === 'docked' ? (

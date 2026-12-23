@@ -1,9 +1,10 @@
 import { msg } from '../../i18n/messages'
 /**
- * The mode of the score screen (DECISIONS U141): Listen, Wait, Keep time or Follow. A tablet's or
- * desktop's header shows all four (`ModeChoice`). Where they do not fit (`useModeFit`) and on a
+ * The mode of the score screen (DECISIONS U141, U192): Listen, Wait, Keep time, Follow or Memorize. A
+ * tablet's or desktop's header shows all five (`ModeChoice`). In a narrow window (`useModeFit`) and on a
  * phone on its side one button names the mode (`ModeButton`), and an upright phone's title is that
- * button (`ModeTitle`). Both open `ModeSheet`, a floating, untitled sheet like the phone menus
+ * button (`ModeTitle`). While a take runs the mode is not for changing: they step out, and an upright
+ * phone's title only names it. The buttons open `ModeSheet`, a floating, untitled sheet like the phone menus
  * (U81, U82), where each mode has its description. Choosing one closes it and starts nothing.
  */
 import type { PracticeMode } from '../../core/model/practice'
@@ -17,7 +18,7 @@ interface ModeProps {
   readonly onMode: (mode: PracticeMode) => void
 }
 
-/** All four modes, each titled by its description. */
+/** All five modes, each titled by its description. */
 export function ModeChoice({ mode, onMode }: ModeProps) {
   return (
     <Segmented<PracticeMode>
@@ -63,21 +64,39 @@ export function ModeButton({ class: extra, ...p }: ModeButtonProps & { readonly 
 /** An upright phone's title block: the title, and the mode where the composer would be. */
 export function ModeTitle({
   title,
+  fixed,
   class: extra,
   ...p
-}: ModeButtonProps & { readonly title: string; readonly class?: string | undefined }) {
-  return (
-    <button {...openerProps(p)} class={[styles.titleButton, extra].filter(Boolean).join(' ')}>
+}: ModeButtonProps & {
+  readonly title: string
+  /** A take runs: the mode is only named. */
+  readonly fixed: boolean
+  readonly class?: string | undefined
+}) {
+  const className = [styles.titleButton, extra].filter(Boolean).join(' ')
+  const words = (
+    <>
       <span class={styles.title}>{title}</span>
       <span class={styles.titleMode}>
         <span class={styles.name}>{modeLabel(p.mode)}</span>
-        <Icon name="down" size={12} />
+        <span class={styles.chevron} data-away={fixed || undefined}>
+          <Icon name="down" size={12} />
+        </span>
       </span>
+    </>
+  )
+  return fixed ? (
+    <div class={className} data-fixed>
+      {words}
+    </div>
+  ) : (
+    <button {...openerProps(p)} class={className}>
+      {words}
     </button>
   )
 }
 
-/** The four modes as radio rows. Arrow keys move the focus, and a choice closes the sheet. */
+/** The five modes as radio rows. Arrow keys move the focus, and a choice closes the sheet. */
 export function ModeSheet({ mode, onMode, open, onClose }: ModeProps & { open: boolean; onClose: () => void }) {
   const move = (event: KeyboardEvent, from: number) => {
     const step =

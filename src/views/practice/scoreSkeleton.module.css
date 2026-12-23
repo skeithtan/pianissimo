@@ -12,7 +12,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 72px;
-  padding: 48px max(24px, 4vw);
+  padding: calc(48px + var(--ceil, 0px)) max(24px, 4vw) calc(48px + var(--floor, 0px));
   animation: breathe 1.8s ease-in-out infinite;
 }
 .system {

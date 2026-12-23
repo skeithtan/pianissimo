@@ -1,7 +1,7 @@
 /* Practice view. Theme tokens only (U8); touch targets ≥ 44 px; motion tokens. Landscape first:
    header and overview (the lid) / stage (flex, full width, touches the footer) / keyboard guide /
-   footer. The lid is green and rounded below (U154); the keyboard guide and the footer continue the
-   stage's theme's score surface with nothing between them (U155); narrow screens wrap the footer
+   footer. The lid, the keyboard guide and the footer continue the stage's theme's score surface with
+   nothing between them (U155, U192); narrow screens wrap the footer
    tools above the hand cluster; the stage keeps the remaining height. */
 
 .screen {
@@ -27,40 +27,42 @@
   transition-duration: calc(var(--dur-slow) * 2);
 }
 
-/* ── The lid (U154) ─────────────────────────────────────────────────────── */
-/* One green ground under the header and the overview. In focus mode it fades away, and a faint gray
-   capsule fades in around a shorter, gray overview (`.overview::before`): the header is still there
-   and asks for no attention. Nothing changes shape; only the overview's height moves (user). */
+/* ── The header's ground (U192) ─────────────────────────────────────────── */
+/* The header and the drawing under it stand straight on the page, with nothing around them. In focus
+   mode what is said there goes, and the drawing turns gray where it is: nothing moves. */
 .lid {
   flex: none;
   position: relative;
   isolation: isolate;
   background: var(--practice-surface);
-  --overview-height: 48px;
+  --overview-height: 26px;
+  --overview-floor: 0px;
+  --overview-sections: 18px;
+  --overview-ticks: 0;
+  --overview-loop-over: 6px;
+  --overview-loop-under: 6px;
+  /* The loop band's green on the score (strip.css). */
+  --overview-loop: color-mix(in srgb, var(--lid) 85%, transparent);
 }
-.lid::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 0 0 26px 26px;
-  background: var(--lid);
-  transition: opacity var(--dur-slow) var(--ease-standard);
-}
-.screen[data-recede='true'] .lid::before {
-  opacity: 0;
+/* Over the upright page it is glass, and the music runs under it (U193). */
+.lid[data-over] {
+  z-index: 8;
+  background: none;
+  --bar-ground: var(--practice-surface);
+  --fg-muted: var(--glass-muted);
 }
 .screen[data-recede='true'] .lid {
-  --overview-height: 24px;
-  --overview-floor: 0px;
-  --overview-sections: 0px;
-  --overview-ticks: 0;
+  --overview-details: 0;
+  --overview-map: color-mix(in srgb, var(--fg) 55%, var(--practice-surface));
   --overview-note: color-mix(in srgb, var(--fg) 14%, var(--practice-surface));
   --overview-note-left: color-mix(in srgb, var(--fg) 10%, var(--practice-surface));
-  --overview-played: color-mix(in srgb, var(--fg) 32%, var(--practice-surface));
-  --overview-played-left: color-mix(in srgb, var(--fg) 20%, var(--practice-surface));
-  --overview-marker: color-mix(in srgb, var(--fg) 44%, var(--practice-surface));
-  --overview-loop: color-mix(in srgb, var(--fg) 10%, transparent);
+  --overview-played: color-mix(in srgb, var(--fg) 44%, var(--practice-surface));
+  --overview-played-left: color-mix(in srgb, var(--fg) 28%, var(--practice-surface));
+  --overview-marker: color-mix(in srgb, var(--fg) 60%, var(--practice-surface));
+  --overview-loop: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+.screen[data-recede='true'] :is(.lid, .banners) .recedes {
+  opacity: 0;
 }
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
@@ -93,39 +95,26 @@
 .screen[data-recede='true'][data-recording-header] .bar > :not([data-recording-control], .overviewInline) {
   visibility: hidden;
 }
-/* The four modes sit centered; the composer and the title shorten first, then the connection chip,
-   down to its dot. Where that is not enough (`useModeFit`) one button names the mode, after the
-   title, and the rest is the tools'. */
+/* The five modes sit centered between two sides that share the rest: the composer and the title shorten,
+   and the connection chip, down to its dot. `--header-end` is what a saved take's pill needs at the
+   end (`useModeFit`): only past the end's half do the modes make room for it. */
 .header {
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(var(--header-end, 0px), 1fr);
   align-items: center;
   column-gap: var(--space-3);
   min-width: 0;
-  min-height: 60px;
-  padding: 6px calc(20px + var(--safe-r)) 6px calc(20px + var(--safe-l));
-  /* The tools at their narrowest: the chip's dot, Settings and the gap. */
-  --tools-min: calc(2 * var(--touch) + var(--space-2));
+  min-height: 56px;
+  padding: 4px calc(14px + var(--safe-r)) 4px calc(14px + var(--safe-l));
 }
-.header[data-modes='one'] {
-  grid-template-columns: fit-content(42%) max-content minmax(var(--tools-min), 1fr);
-}
-/* A take: the pill without its words, the chip's dot and Settings, whatever it shows now, so the mode
-   button stays in place. The mode's name is whole; a long title gives way. */
-.header[data-modes='one']:has([data-recording-control]) {
-  --tools-min: 364px;
-}
-/* In focus mode everything on the header fades in place (U147, on its side too); a take in progress
+/* In focus mode everything on the header fades in place (U147, U192); a running take, in the center,
    keeps its controls. A tap on the header brings everything back before it acts. */
-.header > .titleBlock,
-.header > .headerTools > * {
+.header > :is(.titleBlock, .headerTools) {
   transition: opacity var(--dur-base) var(--ease-standard);
 }
-.screen[data-recede='true'] .header > .titleBlock,
-.screen[data-recede='true'] .header:not([data-recording]) > .headerTools > *,
-.screen[data-recede='true'] .header[data-recording] > .headerTools > .settingsButton {
-  opacity: var(--practice-recede);
+.screen[data-recede='true'] .header > :is(.titleBlock, .headerTools) {
+  opacity: 0;
   pointer-events: none;
   transition-duration: calc(var(--dur-slow) * 2);
 }
@@ -134,10 +123,39 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  container-type: inline-size;
+}
+/* Beside a saved take in a long language: a letter or two say nothing. */
+@container (max-width: 96px) {
+  .titleText {
+    visibility: hidden;
+  }
+}
+/* The modes, and a running take in their place (U192). */
+.headerCenter {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.headerCenter > * {
+  grid-area: 1 / 1;
 }
 .modes {
   display: flex;
   min-width: 0;
+}
+/* What steps aside for a take fades, and is gone for the pointer and the keyboard. */
+:is(.modes, .headerChip, .settingsButton) {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    visibility 0s;
+}
+:is(.modes, .headerChip, .settingsButton)[data-away] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    visibility 0s var(--dur-base);
 }
 .titleText {
   min-width: 0;
@@ -156,7 +174,7 @@
 .subtitle {
   margin: 1px 0 0;
   font-size: 0.8125rem;
-  color: color-mix(in srgb, var(--fg) 72%, var(--lid));
+  color: color-mix(in srgb, var(--fg) 72%, var(--practice-surface));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -186,37 +204,36 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
+  position: relative;
   min-width: 0;
-  /* The chip's dot, Settings and the gaps. */
-  --take-beside: calc(2 * var(--touch) + 2 * var(--space-2));
+  /* Settings and the gap before it. */
+  --take-beside: calc(var(--touch) + var(--space-2));
+}
+.headerTools[data-alone] {
+  --take-beside: 0px;
+}
+.headerChip {
+  display: flex;
+  min-width: 0;
+}
+/* Out of the row where they are, so that the pill has their room while they fade under it. */
+.headerTools > [data-away] {
+  position: absolute;
+  inset-inline-end: 0;
+}
+.headerTools > .headerChip[data-away] {
+  inset-inline-end: calc(var(--touch) + var(--space-2));
 }
 
 /* ── Overview ───────────────────────────────────────────────────────────── */
-/* The whole-piece overview has its own full-width row and nothing else (U11), with room above it. */
+/* The whole-piece overview has its own full-width row and nothing else (U11, U192). */
 .overview {
   position: relative;
-  padding: 10px calc(24px + var(--safe-r)) 14px calc(24px + var(--safe-l));
-  transition: padding var(--dur-slow) var(--ease-standard);
+  padding: 7px calc(24px + var(--safe-r)) 15px calc(24px + var(--safe-l));
 }
-.screen[data-recede='true'] .overview {
-  padding-block: 7px 9px;
-}
-/* Focus mode's capsule: in its place all along, seen only then. */
-.overview::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 1px;
-  right: calc(10px + var(--safe-r));
-  left: calc(10px + var(--safe-l));
-  height: 36px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--fg) 6.5%, var(--practice-surface));
-  opacity: 0;
-  transition: opacity var(--dur-slow) var(--ease-standard);
-}
-.screen[data-recede='true'] .overview::before {
-  opacity: 1;
+/* The names of the piece's sections have some of the room under the drawing. */
+.overview:has([data-sections]) {
+  padding-bottom: 8px;
 }
 
 /* ── Stage ──────────────────────────────────────────────────────────────── */
@@ -232,6 +249,31 @@
 .stripHost {
   position: absolute;
   inset: 0;
+}
+/* The upright page runs under the header (`--ceil`, its height) and the controls at the bottom
+   (`--floor`, theirs; both from `useReviewInset`), and under the Repeat panel. Its music passes behind their glass and
+   comes to rest clear of them (`PageView.setReviewInset`, U193). */
+.stage {
+  margin-block: calc(-1 * var(--ceil, 0px)) calc(-1 * var(--floor, 0px));
+}
+.floor {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.floor[data-over] {
+  position: relative;
+  z-index: 7;
+  pointer-events: none;
+  /* What recedes while playing goes altogether: over notes, a trace of it is only in their way. */
+  --practice-recede: 0;
+}
+/* A phone's result details fill the screen, over the header too. */
+.floor[data-over]:has(.resultDetails[data-layout='screen']) {
+  z-index: 9;
+}
+.floor[data-over] > * {
+  pointer-events: auto;
 }
 .preparing {
   position: absolute;
@@ -254,7 +296,7 @@
 .stageCue {
   position: absolute;
   left: calc(var(--cursor-line, 33.333%) - 28px);
-  top: 50%;
+  top: calc(50% + (var(--ceil, 0px) - var(--floor, 0px)) / 2);
   transform: translate(-100%, -50%);
   display: flex;
   align-items: center;
@@ -263,9 +305,7 @@
   min-width: 48px;
   height: 48px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
   border-radius: 24px;
-  background: var(--bg-elevated);
   color: var(--danger);
   font-family: var(--font-ui);
   font-size: var(--text-m);
@@ -312,7 +352,7 @@
 /* The top overlay column: the Repeat panel (Repeat mode), then the banners. */
 .banners {
   position: absolute;
-  top: var(--space-2);
+  top: calc(var(--ceil, 0px) + var(--space-2));
   left: calc(var(--space-3) + var(--safe-l));
   right: calc(var(--space-3) + var(--safe-r));
   display: flex;
@@ -322,8 +362,10 @@
   pointer-events: none;
   z-index: 4;
 }
-.stage:has(> .stripHost :global(.pn-score-viewport)[data-timing-enabled]) > .banners {
-  top: calc(var(--space-2) + var(--pn-timing-lane-height));
+/* Below the timing cue's row, unless the Repeat panel leads the column: that is always right under the
+   header, in every mode (U192), and gone while the cue shows. */
+.stage:has(> .stripHost :global(.pn-score-viewport)[data-timing-enabled]) > .banners:not(:has(> .repeatZone)) {
+  top: calc(var(--ceil, 0px) + var(--space-2) + var(--pn-timing-lane-height));
 }
 /* A status is the brief capsule's form (the piano connecting, `NoticeArea`): small, paper, a
    hairline edge, the tone in the icon's round chip, a title over a muted second line. */
@@ -417,17 +459,15 @@
 .loopRestart {
   position: absolute;
   left: calc(16px + var(--safe-l));
-  bottom: 14px;
+  bottom: calc(14px + var(--floor, 0px));
   border: 0;
-  color: var(--fg-muted);
+  color: var(--fg);
   pointer-events: auto;
   z-index: 3;
   border-radius: 999px;
-  background: var(--fill);
 }
 .loopRestart:hover {
-  background: var(--bg-sunken);
-  color: var(--fg);
+  background-color: color-mix(in srgb, var(--fg) 7%, var(--glass));
 }
 .resultDock > .loopRestart {
   left: 0;
@@ -452,23 +492,16 @@
 .screen[data-playing] .stripHost :global(.pn-browsing:not(.pn-page) .pn-return) {
   display: none;
 }
-/* A narrow page: while the score view shows Return to current position on the same line, the
-   action moves up above it (both pills do not fit side by side, P11). */
-@media (max-width: 640px) {
-  .stage:has(> .stripHost :global(.pn-browsing)) > .loopRestart {
-    bottom: calc(14px + 44px + var(--space-2));
-  }
-}
-
-/* Upright (the page): the page scrolls under anything laid over it, so the result takes a row of
-   its own under the stage (the stage gives up that height; the page is not engraved again, its
-   width is unchanged) and covers nothing. Empty, the row is gone. */
+/* Upright (the page): the result has a row of its own above the footer. The music passes behind it
+   and rests above it, and a touch beside the pill reaches the page. Empty, the row is gone. */
 .resultRow {
   flex: none;
   display: flex;
   justify-content: center;
   padding: var(--space-2) calc(var(--space-3) + var(--safe-r)) var(--space-2) calc(var(--space-3) + var(--safe-l));
-  background: var(--practice-surface);
+}
+.floor > .resultRow {
+  pointer-events: none;
 }
 .resultRow:empty {
   display: none;
@@ -613,6 +646,9 @@
   touch-action: none;
   user-select: none;
 }
+.result:global(.glass) {
+  background: var(--glass);
+}
 .resultSummary {
   display: flex;
   align-items: center;
@@ -623,6 +659,10 @@
    (`.resultWindow`). Its sides are the expanded row's too, so opening moves the badge by the card's
    growth only. */
 .resultCard[data-preview]:not([data-expanded]) .result {
+  --fg: var(--glass-ink);
+  --fg-muted: var(--glass-muted);
+  --danger: var(--glass-danger);
+  --success: var(--glass-success);
   isolation: isolate;
   padding: var(--result-air) var(--space-2) calc(var(--result-air) + var(--result-peek));
   border-color: transparent;
@@ -658,7 +698,6 @@
   border: 1px solid var(--result-border);
   border-bottom: 0;
   border-radius: var(--result-radius) var(--result-radius) 0 0;
-  background: var(--bg-elevated);
 }
 /* Only what the pill shows of the card fades, never the pill. */
 .resultFade {
@@ -755,12 +794,9 @@
   /* Past the pill's bottom edge, however far it is pulled. */
   min-height: 200px;
   padding: 3px var(--space-3) 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  background: var(--bg);
-}
-.peekMistake[data-keeps] {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  /* Glass on the card's own, as in the details (U193). */
+  background: var(--glass-card);
+  box-shadow: var(--glass-rim);
 }
 .peekMistake > * {
   animation: result-peek-in 220ms var(--ease-out) both;
@@ -847,6 +883,41 @@
 .resultCard[data-opening] .resultDetails[data-layout] {
   animation: none;
 }
+/* The open card is glass too (U193), dense to be read. A parent's clip would leave nothing to blur,
+   so it is paper while it grows or folds, and clears once it stands still. */
+.resultCard[data-expanded] :is(.result, .resultDetails) {
+  --fg: var(--glass-ink);
+  --fg-muted: var(--glass-muted);
+  --danger: var(--glass-danger);
+  --success: var(--glass-success);
+}
+.resultCard[data-expanded][data-layout='panel'] :is(.result, .resultDetails) {
+  background: var(--glass-dense);
+  backdrop-filter: var(--glass-filter-broad);
+}
+/* The paper: a layer that fades, so nothing but opacity animates. */
+.resultCard[data-opening][data-layout='panel'] .result {
+  isolation: isolate;
+}
+.resultCard[data-opening][data-layout='panel'] :is(.result, .resultDetails)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bg-elevated);
+  opacity: 0;
+  pointer-events: none;
+  animation: result-clear 200ms linear var(--result-open-duration) backwards;
+}
+.resultCard[data-layout='panel']:has(> .resultDetails[data-phase='leaving']) :is(.result, .resultDetails) {
+  background: var(--bg-elevated);
+}
+@keyframes result-clear {
+  from {
+    opacity: 1;
+  }
+}
 @keyframes result-unfold {
   from {
     clip-path: inset(100% 0 0 0 round var(--result-radius) var(--result-radius) 0 0);
@@ -898,8 +969,10 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--result-tone-bg);
-  color: var(--result-tone);
+  /* Tinted glass on the pill's own: no second blur, only the tone let through and the rim. */
+  background: color-mix(in srgb, var(--result-tone) 17%, transparent);
+  box-shadow: var(--glass-rim);
+  color: color-mix(in srgb, var(--result-tone) 78%, var(--fg));
 }
 .resultCount {
   font-size: var(--text-l);
@@ -1173,7 +1246,7 @@
     min-height: calc(60px + env(safe-area-inset-top, 0px));
     padding: calc(var(--space-1) + env(safe-area-inset-top, 0px)) calc(var(--space-2) + var(--safe-r)) var(--space-1)
       calc(var(--space-2) + var(--safe-l));
-    background: var(--bg-elevated);
+    --bar-ground: var(--bg-elevated);
     border-bottom: 1px solid color-mix(in srgb, var(--result-tone, var(--fg-muted)) 30%, var(--border));
     touch-action: none;
     user-select: none;
@@ -1239,47 +1312,114 @@
 /* ── Repeat panel (Repeat mode only, U14; revised 15 November 2026) ───────── */
 /* "Bars", the passage selector, the goal (a button with a popover, or ⋯ on a phone) and an
    always-visible ✕ on one filled capsule, nothing inside it boxed (U156). `float` and `compact` sit
-   at the top of the stage and recede; `docked` is the upright phone's own row under the overview. */
+   at the top of the stage, right under the header, and recede; `docked` is the upright phone's own row
+   under the overview. */
 .repeatZone {
   pointer-events: auto;
   max-width: 100%;
+  transition: margin-bottom var(--dur-slow) var(--ease-standard);
+}
+/* Playing, the panel has gone from its row over the page: what follows takes its place there, clear
+   of the music. */
+.screen[data-recede='true'] .stage[data-repeat-row] > .banners > .repeatZone {
+  margin-bottom: -60px;
 }
 .repeatPanel {
+  border-radius: 30px;
+}
+.repeatRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   padding: 6px 8px 6px 10px;
-  border-radius: 30px;
-  background: var(--fill);
-  animation: rise var(--dur-base) var(--ease-out) both;
+}
+/* Its glass and its row fade side by side, never the panel: a parent that fades leaves the glass
+   nothing to blur. */
+.repeatPanel[data-layout='float']::before,
+.repeatRow {
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+.screen[data-recede='true'] .repeatPanel[data-layout='float']::before,
+.screen[data-recede='true'] .repeatPanel[data-layout='float'] .repeatRow {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: calc(var(--dur-slow) * 2);
+}
+.repeatPanel[data-layout='compact'] {
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+.screen[data-recede='true'] .repeatPanel[data-layout='compact'] {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: calc(var(--dur-slow) * 2);
+}
+.repeatPanel[data-layout='float'] {
+  animation: drop var(--dur-base) var(--ease-out) backwards;
+}
+.repeatPanel[data-layout='float']::before,
+.repeatPanel[data-layout='float'] > .repeatRow {
+  animation: appear var(--dur-base) var(--ease-out) backwards;
+}
+.repeatPanel[data-layout='compact'] {
+  animation: rise var(--dur-base) var(--ease-out) backwards;
+}
+@keyframes drop {
+  from {
+    transform: translateY(-6px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 /* Its buttons are circles: the ✕ at the capsule's end is then concentric with it (the capsule's
    radius less the padding is the button's own half height). */
 .repeatPanel .iconButton {
   border-radius: 50%;
 }
-.repeatPanel[data-layout='compact'] {
+.repeatPanel[data-layout='compact'] .repeatRow {
   flex-wrap: nowrap;
   gap: var(--space-1);
 }
-/* The upright phone's row: the selector takes the width left by ⋯ and ✕. */
+/* The upright phone's: the selector takes the width left by ⋯ and ✕. */
 .repeatPanel[data-layout='docked'] {
+  margin: 2px calc(var(--space-2) + var(--safe-r)) 0 calc(var(--space-2) + var(--safe-l));
+}
+.repeatPanel[data-layout='docked'] .repeatRow {
   flex-wrap: nowrap;
   justify-content: stretch;
-  gap: 6px;
-  margin: var(--space-2) calc(var(--space-3) + var(--safe-r)) 2px calc(var(--space-3) + var(--safe-l));
-  padding: 2px 6px;
-  animation: none;
+  gap: 2px;
+  padding: 1px 2px;
 }
 .repeatPanel[data-layout='docked'] .passage {
   flex: 1 1 auto;
 }
 /* Leaving Repeat mode (U14): the panel sinks back up and fades while it is still mounted. */
 .repeatPanel[data-leaving] {
-  animation: sink var(--dur-base) var(--ease-in) both;
   pointer-events: none;
+}
+.repeatPanel[data-leaving][data-layout='compact'] {
+  animation: sink var(--dur-base) var(--ease-in) both;
+}
+.repeatPanel[data-leaving][data-layout='float'] {
+  animation: lift var(--dur-base) var(--ease-in) both;
+}
+.repeatPanel[data-leaving][data-layout='float']::before,
+.repeatPanel[data-leaving][data-layout='float'] > .repeatRow {
+  animation: vanish var(--dur-base) var(--ease-in) both;
+}
+@keyframes lift {
+  to {
+    transform: translateY(-6px);
+  }
+}
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
 }
 @keyframes sink {
   to {
@@ -1363,10 +1503,8 @@
   transform-origin: top left;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--border);
   /* The other popovers' radius (U174), so the family stays alike. */
-  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
-  background: var(--bg-elevated);
+  border-radius: calc(var(--radius-m) + var(--space-4));
   text-align: start;
   outline: none;
   animation: drop-menu var(--dur-fast) var(--ease-out) both;
@@ -1445,9 +1583,9 @@
   box-sizing: border-box;
 }
 .repeatOptions [role='radio'] {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 4px;
+  /* As wide as its words, then an even share of the rest: "Sans limite" is no quarter of the row. */
+  flex: 1 0 auto;
+  padding: 0 12px;
 }
 .optionLabel {
   font-size: var(--text-xs);
@@ -1478,30 +1616,30 @@
 }
 /* The upright phone's Repeat row: it folds away with the chrome while playing (U60/U80 revised),
    like the tablet header, and a tap brings it back. Hidden, it is inert. */
+/* It floats over the top of the page (U193), whose music rests below it. */
 .repeatSlot {
   flex: none;
-  display: grid;
-  grid-template-rows: 1fr;
-  background: var(--practice-surface);
-  transition: grid-template-rows var(--dur-slow) var(--ease-standard);
+  position: relative;
+  z-index: 5;
+  height: 0;
 }
 .repeatSlotClip {
-  min-height: 0;
-  overflow: hidden;
+  position: absolute;
+  inset: 0 0 auto;
 }
 .repeatSlotClip > * {
   transition:
     transform var(--dur-slow) var(--ease-standard),
     opacity var(--dur-base) var(--ease-standard);
 }
-.screen[data-recede='true'] .repeatSlot,
-.repeatSlot:is([data-phase='entering'], [data-phase='leaving']) {
-  grid-template-rows: 0fr;
-}
 .screen[data-recede='true'] .repeatSlotClip > *,
 .repeatSlot:is([data-phase='entering'], [data-phase='leaving']) .repeatSlotClip > * {
-  transform: translateY(-100%);
+  transform: translateY(-12px);
   opacity: 0;
+}
+.repeatSlot:has(> .repeatSlotClip > [data-leaving]),
+.screen[data-recede='true'] .repeatSlot {
+  pointer-events: none;
 }
 .select {
   appearance: none;
@@ -1557,6 +1695,18 @@
   padding: var(--space-2) calc(20px + var(--safe-r)) calc(var(--space-2) + var(--safe-b)) calc(20px + var(--safe-l));
   background: var(--practice-surface);
 }
+/* Over the upright page the music fades out toward the bottom edge behind the controls. Not under an
+   open keyboard guide, where it would come out again. */
+.floor[data-over] > .footer {
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--score-paper) 55%, transparent) 45%,
+    color-mix(in srgb, var(--score-paper) 88%, transparent)
+  );
+}
+.floor[data-over] > .guideSlot[data-open='true'] ~ .footer {
+  background: var(--practice-surface);
+}
 .footerToolsSlot,
 .footerToolsClip,
 .footerTools {
@@ -1569,13 +1719,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  transition: opacity var(--dur-base) var(--ease-standard);
+}
+/* Each glass piece fades by itself (see glass.css). */
+.footerSide :global(.glass) {
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-base) var(--ease-standard),
+    translate var(--dur-base) var(--ease-out);
 }
 /* One row in both orientations (U88): while playing the tools dim where they are, as slowly as the
    other chrome. */
 .screen[data-recede='true'] .footerSide {
-  opacity: var(--practice-recede);
   pointer-events: none;
+}
+.screen[data-recede='true'] .footerSide :global(.glass) {
+  opacity: var(--practice-recede);
   transition-duration: calc(var(--dur-slow) * 2);
 }
 .footerEnd {
@@ -1658,9 +1816,12 @@
     color var(--dur-fast) var(--ease-standard),
     opacity var(--dur-base) var(--ease-standard);
 }
+.tool:global(.glass) {
+  background-color: var(--glass);
+}
 .tool:hover:not(:disabled),
 .tool[aria-expanded='true'] {
-  background: var(--hover);
+  background-color: color-mix(in srgb, var(--fg) 7%, var(--glass));
 }
 .tool[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -1678,25 +1839,21 @@
 .menuSlot {
   display: contents;
 }
-.menuSlot > * {
-  transition: opacity var(--dur-base) var(--ease-standard);
-}
 /* In focus mode Memorize's Peek stays at full strength and takes a tap (U13's exception, like a
    take's controls): only the Menu beside it recedes. */
 .screen[data-recede='true'] .footerEnd[data-peek] {
-  opacity: 1;
   pointer-events: auto;
 }
+.screen[data-recede='true'] .footerEnd[data-peek] > .peek {
+  opacity: 1;
+}
 .screen[data-recede='true'] .footerEnd[data-peek] > .menuSlot > * {
-  opacity: var(--practice-recede);
   pointer-events: none;
-  transition-duration: calc(var(--dur-slow) * 2);
 }
 /* Memorize's Peek beside the Menu: a footer tool with its word, ringed like Speed. */
 .peek {
   gap: var(--space-1);
   padding-inline: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
   border-radius: 999px;
   font-size: var(--text-s);
 }
@@ -1716,10 +1873,9 @@
 .peekFloat {
   position: absolute;
   right: calc(16px + var(--safe-r));
-  bottom: 14px;
+  bottom: calc(14px + var(--floor, 0px));
   min-height: 48px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  border: 0;
   color: var(--fg);
   z-index: 3;
   touch-action: manipulation;
@@ -1727,9 +1883,14 @@
 .peekFloat[data-raised] {
   bottom: 72px;
 }
+.tool:global(.glass):disabled {
+  opacity: 1;
+}
+:is(.tool, .peekFloat):global(.glass):disabled > * {
+  opacity: 0.6;
+}
 .peekFloat:disabled {
   color: var(--fg-muted);
-  opacity: 0.6;
   cursor: default;
 }
 .stage:has(> .stripHost :global(.pn-browsing)) > .peekFloat {
@@ -1862,7 +2023,7 @@
     left: calc(var(--space-2) + var(--safe-l));
     right: calc(var(--space-2) + var(--safe-r));
   }
-  .repeatPanel {
+  .repeatRow {
     padding: 2px;
   }
   .footerTools {
@@ -1877,6 +2038,16 @@
   }
 }
 
+/* An upright tablet: the sides are as wide as they can be, for all five modes. */
+@media (max-width: 900px) {
+  .header {
+    padding-inline: calc(8px + var(--safe-l)) calc(8px + var(--safe-r));
+  }
+  /* Settings has room of its own around it: the chip's words use some. */
+  .headerChip {
+    margin-inline-end: -6px;
+  }
+}
 @media (max-width: 520px) {
   .header {
     padding-inline: calc(var(--space-3) + var(--safe-l)) calc(var(--space-3) + var(--safe-r));
@@ -1926,48 +2097,21 @@
   min-width: 0;
   padding: 0 14px;
 }
-.screen[data-compact='true'] .lid {
-  --overview-height: 36px;
-}
 .screen[data-compact='true'] .overview {
-  padding-block: 6px 14px;
+  padding-top: 13px;
 }
-.screen[data-compact='true'][data-recede='true'] .lid {
-  --overview-height: 22px;
+/* On its side it fits the bar with its section names. */
+.screen[data-sideways='true'] .lid {
+  --overview-height: 24px;
+  --overview-sections: 14px;
+  --overview-loop-over: 5px;
+  --overview-loop-under: 4px;
 }
-.screen[data-compact='true'][data-recede='true'] .overview {
-  padding-block: 11px 9px;
-}
-.screen[data-compact='true'] .overview::before {
-  top: 5px;
-  height: 33px;
-}
-/* On its side the overview stands in the bar, which hides in focus mode; while recording the bar
-   stays and the capsule is the overview's own. */
-.screen[data-sideways='true'] .lid,
-.screen[data-sideways='true'][data-recede='true'] .lid {
-  --overview-height: 32px;
-}
-.screen[data-sideways='true'] .lid::before {
-  border-radius: 0 0 24px 24px;
-}
-.screen[data-sideways='true'][data-recede='true'] .lid {
-  --overview-height: 26px;
-}
-.overviewInline::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 50% 0 auto;
-  height: 34px;
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--fg) 6.5%, var(--practice-surface));
-  opacity: 0;
-  transform: translateY(-50%);
-  transition: opacity var(--dur-slow) var(--ease-standard);
-}
-.screen[data-recede='true'][data-recording-header] .overviewInline::before {
-  opacity: 1;
+/* A small phone keeps both edges' bar numbers whole. */
+@media (max-width: 380px) {
+  .repeatPanel[data-layout='docked'] .passage [data-edge] {
+    font-size: var(--text-s);
+  }
 }
 .screen[data-compact='true'] .stage {
   min-height: 120px;
@@ -1982,6 +2126,9 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+.screen[data-sideways='true'] .stage > .banners:has(> .repeatZone) {
+  top: 2px;
 }
 /* A phone on its side keeps the score clear of the camera island and the rounded corners (U158):
    the paper reaches the edges, the notation does not, and it fades out at the far end. The cursor
@@ -2010,9 +2157,7 @@
   max-width: calc(100% - 2 * var(--space-3));
   margin: 0;
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
   border-radius: var(--radius-m);
-  background: var(--bg-elevated);
   color: var(--fg);
   font-size: var(--text-xs);
   text-align: center;
@@ -2107,9 +2252,6 @@
 .resultCard .resultBadge {
   font-size: 1.375rem;
 }
-.peekMistake,
-.peekMistake[data-keeps] {
-  border: 0;
+.peekMistake {
   border-radius: 22px 22px 0 0;
-  background: var(--fill);
 }

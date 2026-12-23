@@ -1,0 +1,79 @@
+/* Glass (DECISIONS U193): one material for whatever floats over the music or a page (the Repeat
+   panel, the score's actions, the footer, popovers and menus, notices, the result pill, the app bar).
+   What is read stays on paper. No browser gives web pages the system's own material, so this is the
+   part all of them draw alike: one flat tint, what is behind it blurred, and a thin lit rim. No gradients.
+
+   Tints are tokens in global.css, solid unless the browser can blur. A piece is one of:
+   - `glass`: the element itself is the glass. It fades by its own opacity: under a parent with
+     opacity, a filter or a mask there is nothing to blur.
+   - `glass-under`: the glass is a layer under the content. For a piece that holds a popover: inside
+     an element that blurs, the popover would see only that element. Fade its children, not it.
+   - `glass-bar`: a bar over a page that scrolls under it (the app bar, Practice's header, a sheet's
+     sticky ends): a layer too, clear, the color of that page (`--bar-ground`).
+   `glass-panel` with either is the denser one, for a popover's controls and small print;
+   `glass-neutral` has no green, for what tells you something (the result, a notice), whose own tone counts. The filters are written out:
+   WebKit's prefixed property ignores custom properties. `:where` lets any component rule win. */
+:where(.glass),
+:where(.glass-under)::before {
+  background: var(--glass);
+  box-shadow: var(--glass-rim);
+}
+/* Words are a step stronger here, the quiet ones too: there may be notes behind them. */
+:where(.glass, .glass-under) {
+  --fg: var(--glass-ink);
+  --fg-muted: var(--glass-muted);
+}
+:where(.glass:not(.glass-panel)) {
+  --danger: var(--glass-danger);
+  --success: var(--glass-success);
+}
+:where(.glass-panel) {
+  --glass: var(--glass-dense);
+  --glass-filter: var(--glass-filter-broad);
+}
+:where(.glass-neutral) {
+  --glass: var(--glass-neutral);
+}
+:where(.glass-under) {
+  position: relative;
+  isolation: isolate;
+}
+:where(.glass-bar)::before {
+  --glass-filter: var(--glass-filter-broad);
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--bar-ground, var(--bg)) var(--glass-bar), transparent);
+  pointer-events: none;
+}
+:where(.glass-under)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+@supports (backdrop-filter: blur(1px)) and (content-visibility: auto) {
+  :where(.glass),
+  :where(.glass-under, .glass-bar)::before {
+    backdrop-filter: var(--glass-filter);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .glass,
+  .glass-under::before,
+  .glass-bar::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .glass,
+  .glass-under {
+    outline: 1px solid CanvasText;
+  }
+}

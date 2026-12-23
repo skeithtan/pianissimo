@@ -291,7 +291,7 @@ export function PieceCard({
               {optionsMenu.mounted ? (
                 <div
                   ref={menu}
-                  class={cardStyles.menu}
+                  class={`glass glass-panel ${cardStyles.menu}`}
                   id={menuId}
                   role="group"
                   aria-label={msg('Manage {0}', piece.title)}

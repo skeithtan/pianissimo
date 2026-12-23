@@ -131,6 +131,8 @@
   position: sticky;
   bottom: calc(-1 * var(--space-2));
   z-index: 1;
+  background: none;
+  --bar-ground: var(--bg-elevated);
 }
 .chosen {
   display: flex;

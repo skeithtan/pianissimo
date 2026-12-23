@@ -1,10 +1,11 @@
 import type { ComponentType } from 'preact'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import styles from './recordingControl.module.css'
 import { msg } from '../../i18n/messages'
 import { connectionStatus, pushNotice, settings } from '../../app/state'
 import type { RecordingSettings } from '../../core/model/settings'
 import { hasRememberedInput } from '../../core/recording/input'
+import { fadeDuration } from '../../ui/motion'
 import type { TakeTarget } from './take'
 import type { RecordingStorage } from './History'
 
@@ -27,10 +28,20 @@ export interface OneTap {
   readonly context: AudioContext | undefined
 }
 
+/** A take's pill fades in and out (the CSS `--dur-base`). */
+export const TAKE_FADE_MS = 200
+
+/**
+ * Where the header draws a take: the running one (its timer, Stop and Discard) in the center, the saved
+ * one's pill at the end (DECISIONS U192). A phone has one place for `both`.
+ */
+export type TakePlace = 'running' | 'saved' | 'both'
+
 type PanelProps = {
   onClose: () => void
   onPhase: (phase: TakePhase) => void
   controlsHost: HTMLElement | null
+  savedHost: HTMLElement | null
   covered: boolean
   /** Set while the recorder is up: stops and saves, or discards, the running take. */
   takeActions: { current: TakeActions | null }
@@ -52,8 +63,16 @@ function oneTapTake(): OneTap | null {
  */
 export function useRecordingDialog(playing = false, covered = false) {
   const [controlsHost, setControlsHost] = useState<HTMLElement | null>(null)
+  const [savedHost, setSavedHost] = useState<HTMLElement | null>(null)
+  const setBothHosts = useCallback((el: HTMLElement | null) => {
+    setControlsHost(el)
+    setSavedHost(el)
+  }, [])
   const [Panel, setPanel] = useState<ComponentType<PanelProps> | null>(null)
   const [phase, setPhase] = useState<TakePhase | null>(null)
+  /** The take is over and its pill, already inert, still fades out. */
+  const [leaving, setLeaving] = useState(false)
+  const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const now = useRef<TakePhase | null>(null)
   const generation = useRef(0)
   const takeActions = useRef<TakeActions | null>(null)
@@ -61,6 +80,7 @@ export function useRecordingDialog(playing = false, covered = false) {
   useLayoutEffect(
     () => () => {
       generation.current++
+      clearTimeout(leave.current)
     },
     [],
   )
@@ -68,10 +88,21 @@ export function useRecordingDialog(playing = false, covered = false) {
     now.current = next
     setPhase(next)
   }
+  const gone = () => {
+    clearTimeout(leave.current)
+    setLeaving(false)
+  }
   const close = () => {
     generation.current++
-    setPanel(null)
+    const pill = now.current !== null && PILL.has(now.current)
     enter(null)
+    if (pill) {
+      setLeaving(true)
+      leave.current = setTimeout(() => {
+        setPanel(null)
+        setLeaving(false)
+      }, fadeDuration(TAKE_FADE_MS))
+    } else if (!leaving) setPanel(null)
   }
   useEffect(() => {
     if (playing && now.current === 'saved') close()
@@ -82,7 +113,8 @@ export function useRecordingDialog(playing = false, covered = false) {
     const request = ++generation.current
     const oneTap = target ? oneTapTake() : null
     // The last take's pill goes when another starts.
-    if (target) setPanel(null)
+    if (target || leaving) setPanel(null)
+    gone()
     enter(oneTap ? 'opening' : target ? 'setup' : 'list')
     try {
       if (target) {
@@ -107,20 +139,25 @@ export function useRecordingDialog(playing = false, covered = false) {
     }
   }
   /**
-   * The header's place for a take: its busy state while the input opens, its status light, timer
+   * A place in the header for a take: its busy state while the input opens, its status light, timer,
    * Stop and Discard, then the saved take's pill. Otherwise it renders nothing (no space, nothing to
-   * focus); a take is started from the menus' Record performance button. On a portrait phone
-   * (`inHeader` false) the take shows in `phoneFooter` instead.
+   * focus); a take is started from the menus' Record performance button. An upright phone shows the
+   * take in `phoneFooter` instead.
    */
-  function controls(_onOpen: () => void, inHeader = true) {
-    if (!Panel || !inHeader) return null
+  function controls(place: TakePlace) {
+    if (!Panel) return null
     return (
       <div
         class={styles.control}
-        data-recording-control
+        data-recording-control={place}
         data-words={phase === 'opening' || phase === 'saved' ? '' : undefined}
+        data-leaving={leaving || undefined}
+        inert={leaving}
       >
-        <span class={styles.slot} ref={setControlsHost} />
+        <span
+          class={styles.slot}
+          ref={place === 'running' ? setControlsHost : place === 'saved' ? setSavedHost : setBothHosts}
+        />
       </div>
     )
   }
@@ -132,9 +169,21 @@ export function useRecordingDialog(playing = false, covered = false) {
     /** Stop the running take and drop it, with Undo. Nothing without one. */
     discard: () => takeActions.current?.discard(),
     controls,
-    phoneFooter: Panel ? <footer class={styles.phoneFooter} ref={setControlsHost} /> : null,
+    phoneFooter: Panel ? (
+      <footer class={styles.phoneFooter} ref={setBothHosts} data-leaving={leaving || undefined} inert={leaving} />
+    ) : null,
     dialog: Panel ? (
-      <Panel onClose={close} onPhase={enter} controlsHost={controlsHost} covered={covered} takeActions={takeActions} />
+      <Panel
+        onClose={close}
+        onPhase={(next) => {
+          if (!leaving) enter(next)
+        }}
+        controlsHost={controlsHost}
+        savedHost={savedHost}
+        // Fading out, the pill is silent at once.
+        covered={covered || leaving}
+        takeActions={takeActions}
+      />
     ) : null,
     /** A take is opening, recording or saving: no other can start. */
     busy,
@@ -142,9 +191,13 @@ export function useRecordingDialog(playing = false, covered = false) {
     recording: phase === 'recording',
     /** A take or the last one's pill holds the place `controls` (or `phoneFooter`) gives it. */
     showing: busy || phase === 'saved',
+    /** Its place is still taken: it shows, or fades out. */
+    holding: busy || phase === 'saved' || leaving,
     /** The recorder has the learner's attention (the menu that opened it closes): all but the pill. */
     isOpen: phase !== null && phase !== 'saved',
   }
 }
 
 const BUSY: ReadonlySet<TakePhase> = new Set(['opening', 'recording', 'saving'])
+/** Something of the take is drawn on the screen. */
+const PILL: ReadonlySet<TakePhase> = new Set([...BUSY, 'saved'])

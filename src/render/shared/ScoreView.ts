@@ -184,16 +184,16 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
     grip.tabIndex = 0
     grip.toggleAttribute('inert', true)
     this.cursorGrip = grip
-    this.readoutEl = div(doc, 'pn-cursor-readout')
+    this.readoutEl = div(doc, 'glass pn-cursor-readout')
     this.readoutEl.setAttribute('aria-hidden', 'true')
-    this.cursorBtn = this.button('pn-cursor-action', icon.repeat)
+    this.cursorBtn = this.button('glass pn-cursor-action', icon.repeat)
     this.cursorBtn.toggleAttribute('inert', true)
     // Without a handler the button is never shown, so it is not in the DOM.
     this.cursorEl.append(this.cursorBar, grip, this.readoutEl)
     if (opts.onCursorAction) this.cursorEl.append(this.cursorBtn)
 
-    this.startHandle = this.button('pn-loop-ctl pn-handle pn-handle-start', icon.left)
-    this.endHandle = this.button('pn-loop-ctl pn-handle pn-handle-end', icon.right)
+    this.startHandle = this.button('glass pn-loop-ctl pn-handle pn-handle-start', icon.left)
+    this.endHandle = this.button('glass pn-loop-ctl pn-handle pn-handle-end', icon.right)
   }
 
   // ---------------------------------------------------------------- what each view does its own way
@@ -716,7 +716,10 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
   /** The "Return to current position" button shown while browsing, unless the owner has its own. */
   protected addReturnButton(): void {
     if (this.opts.returnButton === false) return
-    const ret = this.button('pn-score-action pn-return', `${icon.back}<span></span>`)
+    const ret = this.button(
+      'glass pn-score-action pn-return',
+      `${icon.back}<span></span><span class="pn-return-short"></span>`,
+    )
     ret.addEventListener('click', () => this.returnToCurrent())
     this.root.append(ret)
   }

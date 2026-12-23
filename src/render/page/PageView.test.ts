@@ -14,7 +14,7 @@ import {
 } from '../types'
 import { PageGeometry, pageWidthFor } from './geometry'
 import { CURSOR_OVERHANG, HEAD_CLEARANCE } from '../shared/cursorReach'
-import { PAGE_PAD_TOP, PageView, type PageOptions } from './PageView'
+import { CUE_ROOM, PAGE_PAD_TOP, PageView, type PageOptions } from './PageView'
 
 const MEASURE = 180
 const PER_SYSTEM = 4
@@ -304,13 +304,47 @@ describe('PageView', () => {
     expect(root.classList.contains('pn-instant')).toBe(true)
     v.setTimingCue('rushing')
     v.flushNow()
-    expect(scroller(root).scrollTop).toBe(restAt(600))
+    // The cue's room, kept clear at the page's top, moves the first system down and the middle by half.
+    expect(scroller(root).scrollTop).toBe(restAt(600) + CUE_ROOM / 2)
     // The cue sits above this system, in the middle of the page (its extent starts at 600).
     const cue = host.querySelector<HTMLElement>('[data-testid="timing-cue"]')!
-    const top = PAGE_PAD_TOP + 600 - restAt(600)
+    const top = PAGE_PAD_TOP + CUE_ROOM / 2 + 600 - restAt(600)
     const bottom = Number(/, (-?[\d.]+)px, 0/.exec(cue.style.transform)![1]) + 36
     expect(bottom).toBeGreaterThan(top - 10)
     expect(bottom).toBeLessThanOrEqual(top)
+  })
+
+  it('runs under the controls over its edges and rests the music between them (U193)', () => {
+    const { v, root } = view()
+    const sheet = root.querySelector<HTMLElement>('.pn-page-sheet')!
+    const animate = vi.fn((_frames: Keyframe[]) => ({ cancel: vi.fn() }))
+    Object.defineProperty(sheet, 'animate', { value: animate })
+    const top = () => PAGE_PAD_TOP + 64
+    // Nothing scrolled: the first system starts below the panel, and glides there from where it was.
+    v.setReviewInset(84, 64)
+    v.flushNow()
+    expect(cursorXY(root)[1]).toBe(top() + 60 - CURSOR_OVERHANG)
+    expect(scroller(root).scrollTop).toBe(0)
+    expect(animate.mock.calls[0]![0][0]!.transform).toBe('translate3d(0px, -64px, 0)')
+    // Farther on, a system rests in the middle of what the controls leave clear.
+    v.setCursor(9)
+    v.flushNow()
+    expect(scroller(root).scrollTop).toBe(restAt(600) + (84 + 64) / 2)
+    // The panel leaves while the learner looks around: the music stays where it is on screen.
+    v.setBrowseEnabled(true)
+    const sc = scroller(root)
+    sc.scrollTop = 700
+    sc.dispatchEvent(new Event('scroll'))
+    v.flushNow()
+    expect(v.isBrowsing()).toBe(true)
+    v.setReviewInset(84, 0)
+    v.flushNow()
+    expect(sc.scrollTop).toBe(700 - 64)
+    // The header never goes: the timing cue's room is kept under it.
+    v.setReviewInset(84, 100, 100)
+    v.setTimingCue(null, true)
+    v.flushNow()
+    expect(sc.scrollTop).toBe(700 - 64 + 100 + CUE_ROOM)
   })
 
   it('keeps the whole glide filled for long seeks, loop wraps and rewinds without mounting the intervening score', () => {
@@ -2147,9 +2181,9 @@ describe('PageView leaves a scroll the learner drives alone until it settles (mo
     touch(sc, 'touchstart', 1)
     native(400)
     const height = sheet.style.height
-    // The cue row opens (a shorter viewport, so a shorter sheet) and browsing is disabled, mid-scroll.
+    // The timing cue comes on in a shorter viewport and browsing is disabled, mid-scroll.
     v.setTimingCue(null, true)
-    setHost(VIEW_W, VIEW_H - 40)
+    setHost(VIEW_W, VIEW_H - 100)
     notify()
     v.setBrowseEnabled(false)
     v.flushNow()

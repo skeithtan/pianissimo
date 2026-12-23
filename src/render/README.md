@@ -38,11 +38,11 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   clicks left, tail and last dot over the first note, one going per click; `shared/countIn.ts`;
   null ends it, restores the cursor `setCursor` last asked for and lifts the dimming),
   `setTimingCue('rushing'|'dragging'|null, enabled)`
-  (a gradient pill fixed just above the active staff that follows the playhead horizontally,
-  with left chevrons on slate blue or right chevrons on copper and a matching playhead tint;
+  (a glass pill fixed just above the active staff that follows the playhead horizontally,
+  with left chevrons on blue or right chevrons on copper and a matching playhead tint, U196;
   `shared/timingCue.ts` writes the direction on the pill and the cursor bar only, so a change never
   restyles the score; the pill is placed from the playhead's last place in the same call, and only
-  `transform` / `opacity` animate), `setOttavaEmphasis(spans)`,
+  `transform` / `translate` / `opacity` animate), `setOttavaEmphasis(spans)`,
   `setLabels(Map<note, text>)`, `setLabelOpacity(Map<note, 0..1>)` (every frame OK),
   `setLoop({fromOcc,toOcc,start?,end?}|null)` (a `PassageRange`; exact edges draw a note-level band),
   `setSnapPositions(onsets)` (the hands' exact onsets: loop edges and the dragged playhead snap to
@@ -257,7 +257,7 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   frame: the largest zoom, at most the playing zoom and at least `reviewMinZoom` (default
   `REVIEW_MIN_ZOOM` 0.6, never below `minZoom`), at which the loop's extent fits between the
   sticky signatures (their width + fade, scaled) and the right edge with 24 px margins and the
-  staves fit between the top and bottom insets (`setReviewInset(bottom, top)`); centered when it fits, else from the loop start. The strip root is `overflow: clip` (never scrolled itself). `PageView.setReview` only toggles `pn-review` (loop controls hidden, no zoom). Blend: scale
+  staves fit between the top and bottom insets (`setReviewInset(bottom, top)`); centered when it fits, else from the loop start. The strip root is `overflow: clip` (never scrolled itself). `PageView.setReviewInset(bottom, top, header)` is what floats over the page's edges (U193): the music scrolls under it, starts below it and rests in the middle of the rest. `PageView.setReview` only toggles `pn-review` (loop controls hidden, no zoom). Blend: scale
   `s0 → sR`; the cursor's screen x from the anchor to the cursor note's review x; the translate
   keeps the cursor note under the cursor on every frame, so a moving transport needs no
   retargeting. Driven in `flush` per frame (`pn-instant`, `performance.now()`), both ends mounted

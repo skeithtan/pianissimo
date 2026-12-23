@@ -1,5 +1,7 @@
+/* The page scrolls under it (App.module.css): a `glass-bar`. */
 .bar {
-  position: relative;
+  position: absolute;
+  inset: 0 0 auto;
   z-index: var(--z-bar);
   flex: none;
   display: flex;
@@ -8,7 +10,6 @@
   gap: var(--space-3);
   min-height: var(--header-h);
   padding: var(--space-3) calc(20px + var(--safe-r)) var(--space-3) calc(20px + var(--safe-l));
-  background: var(--bg);
 }
 .brand {
   flex: none;

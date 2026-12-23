@@ -14,11 +14,30 @@ export const CURSOR_OVERHANG = 16
 /** Past an outer notehead: a head on an outer staff line ends where the staves' overhang does. */
 export const HEAD_CLEARANCE = 11
 
+/** The strip's loop band past the outer staff lines (layout px): room for bar numbers and fingerings. */
+export const BAND_OVERHANG = 46
+
+/** What the loop band keeps around the cursor pill inside it (layout px). */
+export const BAND_CLEARANCE = 8
+
 export interface CursorReach {
   /** The staves and the overhang: the pill while Memorize hides what is ahead. */
   readonly base: Span
   /** The staves and every notehead of the line: the pill otherwise. */
   readonly full: Span
+}
+
+/**
+ * The strip's loop band (DECISIONS U195): as far above the staves as below them, and always around
+ * the whole cursor. The tallest mark of the piece has no say in it.
+ */
+export function bandReach(staves: Span, cursor: CursorReach): Span {
+  const over = Math.max(
+    BAND_OVERHANG,
+    staves.top - cursor.full.top + BAND_CLEARANCE,
+    cursor.full.bottom - staves.bottom + BAND_CLEARANCE,
+  )
+  return { top: staves.top - over, bottom: staves.bottom + over }
 }
 
 export function cursorReach(staves: Span, notes: Iterable<Pick<NoteGeometry, 'head'> | null | undefined>): CursorReach {

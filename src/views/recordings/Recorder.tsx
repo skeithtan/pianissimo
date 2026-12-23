@@ -4,6 +4,7 @@ import { Icon } from '../../ui/icons'
 import pill from '../../ui/statusPill.module.css'
 import control from './recordingControl.module.css'
 import { Button, Sheet } from '../../ui/controls'
+import { useFadePresence } from '../../ui/fade'
 import { msg } from '../../i18n/messages'
 import { openConnection } from '../../app/navigation'
 import { connectionStatus, pushNotice, updateSettings } from '../../app/state'
@@ -17,7 +18,7 @@ import { recorderErrorText } from './errors'
 import { beginTake, type TakeTarget } from './take'
 import { TAKE_LIMIT_MS, TAKE_WARNING_MS, startTakeClock } from './takeClock'
 import type { SavedTake } from './unsaved'
-import type { OneTap, TakeActions, TakePhase } from './useRecordingDialog'
+import { TAKE_FADE_MS, type OneTap, type TakeActions, type TakePhase } from './useRecordingDialog'
 import styles from './recordings.module.css'
 
 /** `enabling` and `ready` are the setup sheet's; `opening` is a one-tap take's, without a sheet. */
@@ -33,6 +34,7 @@ export function Recorder({
   onClose,
   onPhase,
   controlsHost,
+  savedHost = controlsHost,
   covered = false,
   takeActions,
 }: {
@@ -41,6 +43,8 @@ export function Recorder({
   onClose: () => void
   onPhase: (phase: TakePhase) => void
   controlsHost: HTMLElement | null
+  /** The saved take's pill stands here; the running take's place on a phone. */
+  savedHost?: HTMLElement | null
   /** Progress or Recordings is open over the score. */
   covered?: boolean
   /** Filled with this take's Stop and Discard, for the menus. */
@@ -280,6 +284,8 @@ export function Recorder({
     />
   )
   /** The take's place while its input opens, then its timer, Stop and Discard. */
+  const live = phase === 'opening' || phase === 'recording' || phase === 'saving'
+  const running = useFadePresence(live, TAKE_FADE_MS)
   function transport() {
     if (phase === 'opening')
       return (
@@ -307,12 +313,16 @@ export function Recorder({
           </button>
         </span>
       )
-    const savingTake = phase === 'saving'
+    // Saved, it fades out as it last was.
+    const savingTake = phase !== 'recording'
     return (
       <span
         class={`${pill.pill} ${control.transport}`}
         role="group"
         aria-label={savingTake ? msg('Saving recording…') : msg('Recording')}
+        data-leaving={!live || undefined}
+        inert={!live}
+        aria-hidden={!live || undefined}
       >
         <span class={control.readout}>
           <span class={pill.dot} aria-hidden="true" />
@@ -448,16 +458,18 @@ export function Recorder({
         {saved ? (
           <SavedTakePill
             take={saved}
-            host={controlsHost}
+            host={savedHost}
             listOpen={listOpen}
             covered={covered}
             takeFocus={stopHadFocus.current}
             onRecordings={() => setListOpen(true)}
             onClose={onClose}
           />
-        ) : (
-          controlsHost && createPortal(transport(), controlsHost)
-        )}
+        ) : null}
+        {/* On a tablet the pill has a place of its own, and the running take's controls fade out in theirs. */}
+        {controlsHost && (live || (running.mounted && controlsHost !== savedHost))
+          ? createPortal(transport(), controlsHost)
+          : null}
         {listOpen ? list : null}
       </>
     )

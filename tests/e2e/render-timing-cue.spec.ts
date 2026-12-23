@@ -13,7 +13,6 @@ for (const mode of ['strip', 'page'] as const) {
       const score = document.querySelector('.pn-strip')!
       const viewport = score.parentElement!
       const cue = document.querySelector('[data-testid="timing-cue"]')!
-      const sweep = cue.querySelector('.pn-timing-sweep')!
       const label = cue.querySelector('.pn-timing-label')!
       const signal = cue.querySelector('.pn-timing-signal')!
       const chevrons = cue.querySelector('.pn-timing-chevrons')!
@@ -74,7 +73,7 @@ for (const mode of ['strip', 'page'] as const) {
       const cueStyle = getComputedStyle(cue)
       const cornerRadius = cueStyle.borderTopLeftRadius
       const borderless = cueStyle.borderWidth === '0px' && cueStyle.outlineStyle === 'none'
-      const rushingGradient = getComputedStyle(sweep).backgroundImage
+      const rushingGround = getComputedStyle(cue).backgroundColor
       const rushingCursor = getComputedStyle(playhead).backgroundColor
       const pointsLeft =
         signal.getBoundingClientRect().right <= label.getBoundingClientRect().left &&
@@ -82,7 +81,7 @@ for (const mode of ['strip', 'page'] as const) {
       view.setTimingCue('dragging')
       view.flushNow()
       noteCueTop()
-      const draggingGradient = getComputedStyle(sweep).backgroundImage
+      const draggingGround = getComputedStyle(cue).backgroundColor
       const draggingCursor = getComputedStyle(playhead).backgroundColor
       const pointsRight =
         signal.getBoundingClientRect().left >= label.getBoundingClientRect().right &&
@@ -105,19 +104,14 @@ for (const mode of ['strip', 'page'] as const) {
         borderless,
         pointsLeft,
         pointsRight,
-        gradientsDiffer:
-          rushingGradient.startsWith('repeating-linear-gradient') &&
-          draggingGradient.startsWith('repeating-linear-gradient') &&
-          rushingGradient !== draggingGradient,
+        flatHues: cueStyle.backgroundImage === 'none' && rushingGround !== draggingGround,
         unifiedBackground: [signal, label].every((part) => {
           const style = getComputedStyle(part)
           return style.backgroundImage === 'none' && style.backgroundColor === 'rgba(0, 0, 0, 0)'
         }),
         cursorColorsDiffer: new Set([defaultCursor, rushingCursor, draggingCursor]).size === 3,
         cursorResetsWithCue: clearedCursor === defaultCursor,
-        static: [sweep, chevrons, ...chevrons.children].every(
-          (element) => getComputedStyle(element).animationName === 'none',
-        ),
+        static: [chevrons, ...chevrons.children].every((element) => getComputedStyle(element).animationName === 'none'),
         scoreHasNoVignette: ['::before', '::after'].every(
           (pseudo) => getComputedStyle(viewport, pseudo).backgroundImage === 'none',
         ),
@@ -130,11 +124,11 @@ for (const mode of ['strip', 'page'] as const) {
       cueInStage: true,
       cueVerticalPositions: 1,
       size: { width: 158, height: 36 },
-      cornerRadius: '8px',
+      cornerRadius: '999px',
       borderless: true,
       pointsLeft: true,
       pointsRight: true,
-      gradientsDiffer: true,
+      flatHues: true,
       unifiedBackground: true,
       cursorColorsDiffer: true,
       cursorResetsWithCue: true,
@@ -146,7 +140,7 @@ for (const mode of ['strip', 'page'] as const) {
   })
 }
 
-test('the timing gradient and chevrons repeat in the cue direction while it is visible', async ({ page }) => {
+test('the timing chevrons repeat in the cue direction while it is visible', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await openHarness(page)
   const motions = await page.evaluate(async () => {
@@ -154,35 +148,30 @@ test('the timing gradient and chevrons repeat in the cue direction while it is v
     window.harness.mount()
     const view = window.harness.strip()!
     const cue = document.querySelector('.pn-timing-cue')!
-    const sweep = cue.querySelector('.pn-timing-sweep')!
     const arrows = document.querySelector('.pn-timing-chevrons')!
     const directions = (['rushing', 'dragging'] as const).map((direction) => {
       view.setTimingCue(direction)
       view.flushNow()
-      return [
-        { element: arrows, position: () => arrows.getBoundingClientRect().x },
-        { element: sweep, position: () => sweep.getBoundingClientRect().x },
-      ].map(({ element, position }) => {
-        const style = getComputedStyle(element)
-        const animation = element.getAnimations()[0]
-        animation?.pause()
-        const [start, first, second, repeatFirst, repeatSecond] = [0, 100, 300, 1700, 1900].map((time) => {
-          if (animation) animation.currentTime = time
-          return position()
-        })
-        return {
-          name: style.animationName,
-          repetitions: style.animationIterationCount,
-          movesInDirection:
-            direction === 'rushing' ? start! > first! && first! > second! : start! < first! && first! < second!,
-          repeats: Math.abs(first! - repeatFirst!) < 0.1 && Math.abs(second! - repeatSecond!) < 0.1,
-        }
+      const style = getComputedStyle(arrows)
+      const animation = arrows.getAnimations()[0]
+      animation?.pause()
+      const [start, first, second, repeatFirst, repeatSecond] = [0, 100, 300, 1660, 1860].map((time) => {
+        if (animation) animation.currentTime = time
+        return arrows.getBoundingClientRect().x
       })
+      return {
+        name: style.animationName,
+        repetitions: style.animationIterationCount,
+        movesInDirection:
+          direction === 'rushing' ? start! > first! && first! > second! : start! < first! && first! < second!,
+        repeats: Math.abs(first! - repeatFirst!) < 0.1 && Math.abs(second! - repeatSecond!) < 0.1,
+      }
     })
+    // The pill's own fade in and out is a transition; what runs on is an animation.
+    const running = () => cue.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation)
     // Only compositor-friendly properties animate (no background or mask repaint per frame).
     const animated = new Set(
-      cue
-        .getAnimations({ subtree: true })
+      running()
         .flatMap((animation) => (animation.effect as KeyframeEffect).getKeyframes())
         .flatMap((keyframe) =>
           Object.keys(keyframe).filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
@@ -193,24 +182,22 @@ test('the timing gradient and chevrons repeat in the cue direction while it is v
     return {
       directions,
       animatedProperties: [...animated].sort(),
-      stopsWhenHidden: cue.getAnimations({ subtree: true }).length === 0,
+      stopsWhenHidden: running().length === 0,
     }
   })
   expect(motions).toEqual({
-    directions: Array.from({ length: 2 }, () =>
-      ['pn-timing-flow', 'pn-timing-gradient'].map((name) => ({
-        name,
-        repetitions: 'infinite',
-        movesInDirection: true,
-        repeats: true,
-      })),
-    ),
+    directions: Array.from({ length: 2 }, () => ({
+      name: 'pn-timing-flow',
+      repetitions: 'infinite',
+      movesInDirection: true,
+      repeats: true,
+    })),
     animatedProperties: ['opacity', 'transform'],
     stopsWhenHidden: true,
   })
 })
 
-test('in the page view the cue row opening and a rewind as it closes both glide', async ({ page }) => {
+test('in the page view the cue’s room opening and a rewind as it closes both glide', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await openHarness(page)
   const runs = await page.evaluate(async () => {
@@ -251,5 +238,6 @@ test('in the page view the cue row opening and a rewind as it closes both glide'
     expect(new Set(tops).size).toBeGreaterThan(5)
     expect(tops[1]).not.toBe(tops.at(-1))
   }
-  expect(runs.opening.at(-1)).toBeLessThan(runs.opening[0]!)
+  // The room is kept at the page's top, so the music moves down (U193).
+  expect(runs.opening.at(-1)).toBeGreaterThan(runs.opening[0]!)
 })

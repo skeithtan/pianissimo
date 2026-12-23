@@ -7,6 +7,7 @@
  */
 import { expect, test, type Page } from '../browser-test'
 import { DEFAULT_SETTINGS } from '../../src/core/model/settings'
+import { LETTER_NAMING } from '../../src/core/naming/testkit'
 import { idbAll } from './app-helpers'
 import {
   chooseMode,
@@ -49,6 +50,7 @@ test.describe('practice assistance and repeat', () => {
   test('automatic hints show temporary note names that fade out on their own', async ({ page }) => {
     // A short hint lifetime and a visible fade keep the test quick without fixed sleeps.
     await seedPiece(page, {
+      naming: LETTER_NAMING,
       hints: { autoThreshold: 1, lifetime: 1, fadeMs: 600, damageFlash: true, showTimingCues: true, reminders: false },
     })
     await openSeededPractice(page)
@@ -84,6 +86,7 @@ test.describe('practice assistance and repeat', () => {
     page,
   }) => {
     await seedPiece(page, {
+      naming: LETTER_NAMING,
       hints: {
         autoThreshold: 2,
         lifetime: 'until-correct',
@@ -105,7 +108,7 @@ test.describe('practice assistance and repeat', () => {
   })
 
   test('Labels All keeps note names on the score, Off removes them', async ({ page }) => {
-    await seedPiece(page)
+    await seedPiece(page, { naming: LETTER_NAMING })
     await openSeededPractice(page)
     await openFooterMenu(page)
     const group = page.getByRole('radiogroup', { name: 'Note names on the score' })
@@ -374,7 +377,7 @@ test.describe('browsing while playing (U151)', () => {
 test.describe('cursor repeat button and note names', () => {
   test('the repeat button sits in the gap between the staves ("Name every note")', async ({ page }) => {
     await installFakeMidi(page)
-    await seedPiece(page, { labels: { ...DEFAULT_SETTINGS.labels, mode: 'all' } })
+    await seedPiece(page, { naming: LETTER_NAMING, labels: { ...DEFAULT_SETTINGS.labels, mode: 'all' } })
     await openSeededPractice(page)
     const button = page.getByRole('button', { name: 'Repeat from here' })
     await expect(button).toBeVisible()

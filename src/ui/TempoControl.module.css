@@ -1,6 +1,10 @@
 .control {
   position: relative;
   display: inline-flex;
+}
+/* The popover stands beside the row, not in it: glass inside glass would blur only that. */
+.row {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-1);
 }
@@ -10,7 +14,6 @@
   min-height: 58px;
   padding: 0 5px;
   border-radius: 29px;
-  background: var(--fill);
 }
 
 .step {
@@ -22,7 +25,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--fg-muted);
+  color: var(--fg);
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
@@ -91,10 +94,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   /* Concentric with the presets and buttons in its corners (U174): their radius plus the panel's
-     padding and the border. */
-  border-radius: calc(var(--radius-m) + var(--space-4) + 1px);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+     padding. */
+  border-radius: calc(var(--radius-m) + var(--space-4));
   animation: popover-in var(--dur-base) var(--ease-out) both;
 }
 .up {

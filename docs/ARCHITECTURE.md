@@ -517,7 +517,7 @@ that same Start path; the page layout's scroll pauses nothing (U95). A loop chan
 Repeat plays keeps playing from the reached position inside the new loop, else its start (U94).
 `ui.canRestartLoop` exposes a playable Repeat loop while playback is stopped, including
 before the first pass. Practice floats Restart loop at the score's bottom left. It shares the
-pill shape of Return to current position and uses a neutral fill. `session.restartLoop()`
+pill shape and glass of Return to current position (U193). `session.restartLoop()`
 restores score following and uses the Start path for a fresh pass or Listen at the selection
 boundary (U118).
 Modes (U141): `PracticeMode` (`core/model/practice.ts`) is `'listen' | 'wait' | 'time' | 'follow' | 'memorize'`,
@@ -638,18 +638,24 @@ choice in Settings → Reading help → Hints (`KeepTimeGroup`).
 `views/practice/`: `PracticeView` reads `practiceRequest`, loads piece and package, builds the
 session and `StripView` (`prepareLayout` + IndexedDB layout cache; re-prepared when
 `maxLabelWidthChars` changes). The `PracticeEnv` seam is injectable for tests.
-The mode (U141) is in the header (`ModeControl.tsx`): all five centered, or one button that opens
-`ModeSheet` where they do not fit. `modeFit.ts` decides, measuring the header, the modes' natural
-width (kept in the DOM unseen while the button shows) and a take's controls or pill; the same
-measure drops the connection chip to its dot. A phone has the button in its bar (upright it is the
+The mode (U141, U192) is in the header (`ModeControl.tsx`): all five centered on every iPad, or one button that
+opens `ModeSheet` in a narrower window. `modeFit.ts` decides, measuring the header, the modes' natural
+width and a saved take's pill; the same measure drops the connection chip to its dot. A running take
+stands in the center in the modes' place: `useRecordingDialog` gives two places, `controls('running')`
+and `controls('saved')` (`'both'` on a phone), and `Recorder` draws into them. A phone has the button in its bar (upright it is the
 title). `PracticeMenuItems` shows the mode's rows, and `StartReason` (`Footer.tsx`) the reason the main
 button is unavailable with Connect piano when only a piano is missing. The disconnect banner shows
 only where the mode is played on the piano. `Banners` draws each status as the toasts' small capsule; each keeps its
 last words while `useFadePresence` keeps it mounted to slide out (U166). `views/shared/modes.ts` has the modes' words.
-The header and the overview stand on one ground, `.lid` (U154). Focus mode fades its `::before` away and the
-overview row's capsule in; the overview takes its height and colors from `--overview-*`.
-Focus mode collapses a phone's top bar (U93) and, on windows of 640 px or less, the wrapped footer-tools row, using CSS grid tracks (U60); a tablet's or desktop's header stays, its contents faded (U147), and a tablet's footer is one row in both orientations whose tools dim in place (U88).
-Only the stage height changes (by 32 px on a tablet), so the existing score view remeasures without re-engraving.
+The header and the overview stand on the page (`.lid`, U192). Focus mode turns the overview gray in place; it takes
+its height and colors from `--overview-*`.
+Focus mode collapses a phone's top bar (U93) and, on windows of 640 px or less, the wrapped footer-tools row, using CSS grid tracks (U60); a tablet's or desktop's header stays, its contents out of sight (U192), and a tablet's footer is one row in both orientations whose tools dim in place (U88), or go over the upright page (U193).
+Only the stage height changes (not at all on a tablet), so the existing score view remeasures without re-engraving.
+What floats is glass (`ui/glass.css`, U193). The upright page's stage reaches under the header (`.lid[data-over]`) by
+its height, `--ceil`, and under the `.floor` (the result, the keyboard guide, the footer) by its height, `--floor`, which
+`useReviewInset` measures; the same hook hands them and the Repeat panel's row to `PageView.setReviewInset(bottom, top,
+header)`, whose music scrolls under all three and rests between them; the timing cue stands right under the header. The page keeps the
+timing cue's room itself (`CUE_ROOM`); only the strip has a row for it.
 `useRecede` restores chrome on pause, pointer/touch interaction, or keyboard navigation; it is
 held off while `SessionUi.reviewing` (the review after a completed pass, U102). In Listen nothing
 recedes (U72); only the cursor's repeat button goes while it plays.

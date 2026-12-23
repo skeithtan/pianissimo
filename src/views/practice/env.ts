@@ -66,8 +66,11 @@ export interface StripHandle extends StripSink {
   whenRespaced?(): Promise<void>
   /** Hides labels (fading) on a view about to be respaced to show them. */
   holdLabels?(on: boolean): void
-  /** Screen px at the bottom (result card) and top (overlays) the review after a pass keeps free (U97). */
-  setReviewInset?(bottom: number, top?: number): void
+  /**
+   * Screen px at the bottom (result card) and top (overlays) the review after a pass keeps free (U97).
+   * The upright page keeps them free always; `header` is the part of `top` under the header (U193).
+   */
+  setReviewInset?(bottom: number, top?: number, header?: number): void
 }
 
 /** Which score view the Practice screen shows: the landscape strip or the portrait page. */

@@ -5,7 +5,7 @@ import { resetAppStateForTests, setConnectionStatus, updateSettings } from '../.
 import type { PianissimoStorage } from '../../core/storage'
 import { $, $$, mount, type Mounted } from '../shared/testing'
 import type { TakeTarget } from './take'
-import { useRecordingDialog, type OneTap, type TakePhase } from './useRecordingDialog'
+import { TAKE_FADE_MS, useRecordingDialog, type OneTap, type TakePhase } from './useRecordingDialog'
 
 interface RecorderProps {
   readonly target: TakeTarget
@@ -56,6 +56,7 @@ beforeEach(() => {
   vi.stubGlobal('AudioContext', FakeContext)
 })
 afterEach(() => {
+  vi.useRealTimers()
   view?.unmount()
   view = null
   vi.unstubAllGlobals()
@@ -69,7 +70,7 @@ function Screen({ playing = false, inHeader = true }: { playing?: boolean; inHea
   recorder = useRecordingDialog(playing)
   return (
     <>
-      <header>{recorder.controls(() => undefined, inHeader)}</header>
+      <header>{inHeader ? recorder.controls('both') : null}</header>
       {inHeader ? null : recorder.phoneFooter}
       {recorder.dialog}
     </>
@@ -239,11 +240,17 @@ describe('the saved pill and the score', () => {
     phase('saved')
   }
 
-  it('goes when the score starts playing', async () => {
+  it('fades out when the score starts playing: out of reach at once, then gone', async () => {
     await pill()
+    vi.useFakeTimers()
     play(true)
-    expect(shown.unmounted).toBe(1)
     expect(flags()).toEqual({ busy: false, isOpen: false, showing: false })
+    expect(recorder.holding).toBe(true)
+    expect($(view!.container, '[data-leaving]')!.hasAttribute('inert')).toBe(true)
+    expect(shown.unmounted).toBe(0)
+    act(() => void vi.advanceTimersByTime(TAKE_FADE_MS))
+    expect(shown.unmounted).toBe(1)
+    expect(recorder.holding).toBe(false)
   })
 
   it('stays when the take stopped while the score was playing, until it starts again', async () => {
@@ -257,7 +264,7 @@ describe('the saved pill and the score', () => {
     play(false)
     expect(recorder.showing).toBe(true)
     play(true)
-    expect(shown.unmounted).toBe(1)
+    expect(recorder.showing).toBe(false)
   })
 
   it('a take keeps going when the score starts', async () => {

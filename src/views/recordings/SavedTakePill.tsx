@@ -91,9 +91,9 @@ function useWordsRoom(words: RefObject<HTMLElement | null>, host: HTMLElement | 
 }
 
 /**
- * The pill after Stop (DECISIONS D20), in the place the timer and Stop had: the take's note score,
- * Listen, Recordings at this take, and Close. It is drawn into `host`, which changes when a phone
- * turns; the player does not.
+ * The pill after Stop (DECISIONS D20, U192), at the end of the header, or on a phone where the timer and
+ * Stop were: the take's note score, Listen, Recordings at this take, and Close. It is drawn into `host`,
+ * which changes when a phone turns; the player does not.
  */
 export function SavedTakePill({
   take,
@@ -141,9 +141,10 @@ export function SavedTakePill({
   useEffect(() => {
     if (listOpen || covered) player.current?.pause()
   }, [listOpen, covered])
+  // Again where the pill is drawn anew (its own place, a phone that turned): the focus went with it.
   useEffect(() => {
-    if (takeFocus) listen.current?.focus()
-  }, [])
+    if (takeFocus && (!document.activeElement || document.activeElement === document.body)) listen.current?.focus()
+  }, [host])
   const { interrupted, score } = take.info
   const text = interrupted ? msg('Interrupted') : msg('Take saved')
   useWordsRoom(words, host, text)
@@ -153,11 +154,12 @@ export function SavedTakePill({
       class={`${pill.pill} ${control.saved}`}
       role="group"
       aria-label={msg('Take saved')}
+      data-saved-take
       data-interrupted={interrupted || undefined}
     >
       <span class={control.text}>
         <Icon name={interrupted ? 'alert' : 'check'} size={16} />
-        <span ref={words} class={control.words}>
+        <span ref={words} class={control.words} data-pill-words>
           {text}
         </span>
         <span class={control.score}>{percentage(noteAccuracy(score))}</span>
@@ -176,6 +178,7 @@ export function SavedTakePill({
         ref={list}
         type="button"
         class={`${pill.action} ${control.icon}`}
+        data-pill-list
         aria-label={msg('Recordings')}
         title={msg('Recordings')}
         onClick={onRecordings}

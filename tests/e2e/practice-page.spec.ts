@@ -195,7 +195,7 @@ test.describe('practice page mode (portrait)', () => {
     await page.screenshot({ path: join(SHOT_DIR, `${browserName}-page-playing.png`) })
 
     // Pause, then seek to a late bar from the overview: the page scrolls to its system, which
-    // rests in the middle of the score, with the cursor on it.
+    // rests in the middle of what the controls leave clear (U193), with the cursor on it.
     await page.getByRole('button', { name: 'Pause', exact: true }).click()
     await expect.poll(chromeHeights).toEqual(expandedChrome)
     const overview = (await page.getByRole('slider', { name: 'Piece overview' }).boundingBox())!
@@ -203,8 +203,13 @@ test.describe('practice page mode (portrait)', () => {
     await expect.poll(() => scrollTop(page), { timeout: 5_000 }).toBeGreaterThan(100)
     await page.waitForTimeout(500)
     const stage = (await page.getByTestId('page-scroll').boundingBox())!
+    const footer = (await page.locator('footer').boundingBox())!
+    const header = (await page.getByTestId('practice-lid').boundingBox())!
+    // The score fills the window, under the header and the footer; the timing cue's 40 px stay clear below the header.
+    expect(stage.y).toBeLessThan(1)
+    expect(stage.y + stage.height).toBeGreaterThan(footer.y + footer.height - 1)
     const bar = (await cursorBox(page))!
-    expect(Math.abs(bar.y + bar.height / 2 - (stage.y + stage.height / 2))).toBeLessThan(12)
+    expect(Math.abs(bar.y + bar.height / 2 - (header.y + header.height + 40 + footer.y) / 2)).toBeLessThan(12)
     await page.screenshot({ path: join(SHOT_DIR, `${browserName}-page-seek.png`) })
   })
 })

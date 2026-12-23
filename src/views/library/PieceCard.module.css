@@ -244,8 +244,6 @@
   width: min(320px, calc(100vw - 64px));
   padding: var(--space-2);
   border-radius: var(--radius-m);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow);
   display: grid;
   gap: var(--space-1);
   scroll-margin-bottom: 20px;

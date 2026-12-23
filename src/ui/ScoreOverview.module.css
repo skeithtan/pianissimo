@@ -1,6 +1,6 @@
 /* The whole piece drawn from its notes (U154). Layers are absolutely positioned; playback only
    changes transforms. Its colors and height come from around it (`--overview-*`): the header's, and
-   in focus mode a quieter, shorter set. */
+   in focus mode a gray set. */
 .overview {
   position: relative;
   width: 100%;
@@ -10,7 +10,11 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  transition: height var(--dur-slow) var(--ease-standard);
+}
+/* The section names stand under the notes, which keep their height. */
+.overview[data-sections] {
+  --overview-below: var(--overview-sections, 0px);
+  height: calc(var(--overview-height, 40px) + var(--overview-below));
 }
 /* The finger's target is taller than the drawing. */
 .overview::before {
@@ -32,9 +36,7 @@
   position: absolute;
   inset: 0 0 var(--overview-floor, 8px);
   pointer-events: none;
-  transition: bottom var(--dur-slow) var(--ease-standard);
 }
-/* Room for the section names under the notes. */
 .overview[data-sections] .notes {
   bottom: max(var(--overview-floor, 8px), var(--overview-sections, 14px));
 }
@@ -101,7 +103,6 @@
   stroke-width: 1.5;
   stroke-linecap: round;
   opacity: var(--overview-ticks, 1);
-  transition: opacity var(--dur-base) var(--ease-standard);
 }
 .ticks path {
   vector-effect: non-scaling-stroke;
@@ -113,8 +114,8 @@
 /* ── Loop ───────────────────────────────────────────────────────────────── */
 .loop {
   position: absolute;
-  top: -4px;
-  bottom: -1px;
+  top: calc(-1 * var(--overview-loop-over, 4px));
+  bottom: calc(var(--overview-below, 0px) - var(--overview-loop-under, 1px));
   z-index: -1;
   min-width: 6px;
   margin-inline: -3px;
@@ -126,6 +127,7 @@
   /* Entering and leaving Repeat mode (U14): fades and scales from its center. */
   transform-origin: center;
   transition:
+    background var(--dur-slow) var(--ease-standard),
     opacity var(--dur-base) var(--ease-standard),
     scale var(--dur-base) var(--ease-out);
 }
@@ -139,8 +141,8 @@
    Whole bars only; note-level edges are set on the stage. */
 .handle {
   position: absolute;
-  top: -4px;
-  bottom: -1px;
+  top: calc(-1 * var(--overview-loop-over, 4px));
+  bottom: calc(var(--overview-below, 0px) - var(--overview-loop-under, 1px));
   width: 24px;
   margin-left: -12px;
   cursor: ew-resize;
@@ -176,8 +178,8 @@
 }
 .marker {
   position: absolute;
-  top: -3px;
-  bottom: -2px;
+  top: calc(1px - var(--overview-loop-over, 4px));
+  bottom: calc(var(--overview-below, 0px) - 1px - var(--overview-loop-under, 1px));
   left: -1.5px;
   width: 3px;
   border-radius: 2px;
@@ -193,7 +195,7 @@
   height: 9px;
   border-radius: 50%;
   background: inherit;
-  opacity: var(--overview-ticks, 1);
+  opacity: var(--overview-details, 1);
   transition: opacity var(--dur-base) var(--ease-standard);
 }
 
@@ -204,7 +206,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: var(--overview-ticks, 1);
+  opacity: var(--overview-details, 1);
   transition: opacity var(--dur-base) var(--ease-standard);
 }
 .section {
@@ -212,7 +214,7 @@
   bottom: -2px;
   display: flex;
   min-width: 0;
-  color: color-mix(in srgb, var(--fg) 72%, var(--lid));
+  color: color-mix(in srgb, var(--fg) 72%, var(--practice-surface));
 }
 .section::before {
   content: '';
@@ -236,7 +238,7 @@
 
 /* Memorize's map (`map`): a bar from memory is a calm filled bar, one that needed a peek or had a
    wrong note an open outline of the same size: shape tells them apart, not only tone. Soft, in the
-   lid's own ink. */
+   drawing's own ink. */
 .map {
   position: absolute;
   inset: 0 0 var(--overview-floor, 8px);
@@ -251,13 +253,16 @@
   border-radius: 3px;
   border: 1.5px solid transparent;
   background-clip: padding-box;
+  transition:
+    background var(--dur-slow) var(--ease-standard),
+    border-color var(--dur-slow) var(--ease-standard);
   /* A gap between neighboring bars. */
   transform: scaleX(0.86);
 }
 .mapBar[data-state='memory'] {
-  background: color-mix(in srgb, var(--lid-note) 55%, transparent);
+  background: color-mix(in srgb, var(--overview-map, var(--lid-note)) 55%, transparent);
 }
 .mapBar[data-state='help'] {
-  border-color: color-mix(in srgb, var(--lid-note) 75%, transparent);
+  border-color: color-mix(in srgb, var(--overview-map, var(--lid-note)) 75%, transparent);
   background: transparent;
 }

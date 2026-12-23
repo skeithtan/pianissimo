@@ -81,7 +81,7 @@ export function ProgressMap({ model, scoreVersionId, history, onPractice }: Prog
           )
         })}
       </div>
-      <div class={styles.chosen} role="status" data-bar={bar ? '' : undefined}>
+      <div class={bar ? `glass-bar ${styles.chosen}` : styles.chosen} role="status" data-bar={bar ? '' : undefined}>
         {bar ? (
           <>
             <p>

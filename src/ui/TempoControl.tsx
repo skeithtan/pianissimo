@@ -258,40 +258,42 @@ export function TempoControl({
   }, [popover.phase])
 
   return (
-    <div class={filled ? `${styles.control} ${styles.filled}` : styles.control} ref={root}>
-      <StepButton dir={-1} enabled={!locked && canStepMultiplier(multiplier, -1)} onStep={step(-1)} />
-      {noTempo ? (
-        <button type="button" class={styles.value} onClick={() => onRequestTempo?.()} disabled={disabled}>
-          <span class={styles.percent}>{msg('Set tempo…')}</span>
-          <span class={styles.bpm}>{msg('needed for speed control')}</span>
-        </button>
-      ) : (
-        <button
-          ref={trigger}
-          type="button"
-          class={styles.value}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={msg(
-            'Speed {0}, {1} = {2}. Open speed options',
-            formatSpeedPercent(multiplier),
-            unitName,
-            formatBpm(sourceBeatBpm * multiplier),
-          )}
-          disabled={disabled}
-          onClick={() => setOpen((o) => !o)}
-        >
-          <span class={styles.percent}>{formatSpeedPercent(multiplier)}</span>
-          <span class={styles.bpm}>
-            <BeatUnitIcon unit={beatUnit} class={styles.glyph} /> = {formatBpm(sourceBeatBpm * multiplier)}
-          </span>
-        </button>
-      )}
-      <StepButton dir={1} enabled={!locked && canStepMultiplier(multiplier, 1)} onStep={step(1)} />
+    <div class={styles.control} ref={root}>
+      <div class={filled ? `glass ${styles.row} ${styles.filled}` : styles.row}>
+        <StepButton dir={-1} enabled={!locked && canStepMultiplier(multiplier, -1)} onStep={step(-1)} />
+        {noTempo ? (
+          <button type="button" class={styles.value} onClick={() => onRequestTempo?.()} disabled={disabled}>
+            <span class={styles.percent}>{msg('Set tempo…')}</span>
+            <span class={styles.bpm}>{msg('needed for speed control')}</span>
+          </button>
+        ) : (
+          <button
+            ref={trigger}
+            type="button"
+            class={styles.value}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-label={msg(
+              'Speed {0}, {1} = {2}. Open speed options',
+              formatSpeedPercent(multiplier),
+              unitName,
+              formatBpm(sourceBeatBpm * multiplier),
+            )}
+            disabled={disabled}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span class={styles.percent}>{formatSpeedPercent(multiplier)}</span>
+            <span class={styles.bpm}>
+              <BeatUnitIcon unit={beatUnit} class={styles.glyph} /> = {formatBpm(sourceBeatBpm * multiplier)}
+            </span>
+          </button>
+        )}
+        <StepButton dir={1} enabled={!locked && canStepMultiplier(multiplier, 1)} onStep={step(1)} />
+      </div>
       {popover.mounted ? (
         <div
           ref={panel}
-          class={`${styles.popover} ${side === 'up' ? styles.up : ''}`}
+          class={`glass glass-panel ${styles.popover} ${side === 'up' ? styles.up : ''}`}
           role="dialog"
           aria-label={msg('Playback speed')}
           data-side={side}

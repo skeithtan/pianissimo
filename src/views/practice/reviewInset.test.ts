@@ -100,4 +100,44 @@ describe('review insets against the score view (P8)', () => {
     Resize.resized(document.getElementById('dock')!)
     expect(setReviewInset).toHaveBeenLastCalledWith(140 + REVIEW_CARD_GAP, 64 + REVIEW_CARD_GAP)
   })
+  it('hands the page what floats over it, also after a turn from the strip (U193)', () => {
+    vi.stubGlobal('ResizeObserver', Resize)
+    const setReviewInset = vi.fn()
+    let handle: ReviewInsetHandle | null = null
+    function Screen({ mode }: { mode: 'strip' | 'page' }) {
+      const dock = useRef<HTMLDivElement>(null)
+      const overlays = useRef<HTMLDivElement>(null)
+      const lid = useRef<HTMLDivElement>(null)
+      const floor = useRef<HTMLDivElement>(null)
+      const strip = useRef({ setReviewInset } as unknown as StripHandle)
+      handle = useReviewInset(dock, overlays, strip, mode, { lid, floor, top: 64 })
+      return h('div', { id: 'screen' }, [
+        h('div', { ref: lid, id: 'lid', key: 'lid' }),
+        h('div', { ref: overlays, key: 'overlays' }),
+        h('div', { ref: dock, key: 'dock' }),
+        h('div', { ref: floor, id: 'floor', key: 'floor' }),
+      ])
+    }
+    view = mount(h(Screen, { mode: 'strip' }))
+    const floor = document.getElementById('floor')!
+    let height = 84
+    Object.defineProperty(floor, 'offsetHeight', { get: () => height })
+    Object.defineProperty(document.getElementById('lid')!, 'offsetHeight', { get: () => 100 })
+    const reach = () =>
+      ['--ceil', '--floor'].map((name) => document.getElementById('screen')!.style.getPropertyValue(name)).join(' ')
+    expect(reach()).toBe(' ')
+    view.rerender(h(Screen, { mode: 'page' }))
+    setReviewInset.mockClear()
+    // The page is engraved, then mounted: it gets the insets measured before it was there.
+    act(() => handle!.attach())
+    expect(setReviewInset).toHaveBeenLastCalledWith(84, 164, 100)
+    expect(reach()).toBe('100px 84px')
+    // A result joins the footer.
+    height = 200
+    Resize.resized(floor)
+    expect(setReviewInset).toHaveBeenLastCalledWith(200, 164, 100)
+    expect(reach()).toBe('100px 200px')
+    view.rerender(h(Screen, { mode: 'strip' }))
+    expect(reach()).toBe(' ')
+  })
 })

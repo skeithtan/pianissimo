@@ -294,7 +294,7 @@ function Review({
           />
         ) : null}
       </ImportSummaryView>
-      <div class={styles.footer}>
+      <div class={`glass-bar ${styles.footer}`}>
         {phase.saveError ? <ImportNotice blocking>{importMessage(phase.saveError)}</ImportNotice> : null}
         <div class={styles.flowActions}>
           {phase.choiceOffered ? (

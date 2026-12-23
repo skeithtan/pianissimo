@@ -356,7 +356,9 @@
   padding: 12px 12px 20px;
   border: 0;
   border-radius: 30px;
-  background: var(--fill);
+  /* Glass on the card's own (U193): no second blur, a quiet tint and the rim. */
+  background: var(--glass-card);
+  box-shadow: var(--glass-rim);
 }
 .excerpt > figcaption,
 .excerpt > :is(.lines, .timingDetail, .listen) {

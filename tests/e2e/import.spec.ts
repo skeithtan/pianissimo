@@ -21,11 +21,11 @@ for (const c of CASES) {
     await importFile(page, c.file())
     await expect(page.getByText('is in your library')).toBeVisible()
     await page.getByRole('button', { name: 'Back to Library' }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Two Hands' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Two Hands' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^(?:Practice|Continue practice) Two Hands$/ })).toBeVisible()
 
     await page.reload()
-    await expect(page.getByRole('heading', { level: 2, name: 'Two Hands' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Two Hands' })).toBeVisible()
     expect(await idbAll(page, 'pieces')).toHaveLength(INITIAL_PIECES.length + 1)
   })
 }

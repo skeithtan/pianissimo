@@ -140,7 +140,7 @@ function ReviewForm({
         tempoEntry={tempoEntry}
         editHands
       />
-      <div class={styles.footer}>
+      <div class={`glass-bar ${styles.footer}`}>
         {error ? <Notice tone="danger">{error}</Notice> : null}
         {!gate.canSave ? (
           <div role="status">

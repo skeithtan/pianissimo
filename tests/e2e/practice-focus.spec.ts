@@ -13,6 +13,13 @@ const screen = (page: Page) => page.locator('[data-activity]')
 const header = (page: Page) => page.getByTestId('practice-header')
 const tools = (page: Page) => page.getByTestId('footer-tools-slot')
 const stage = (page: Page) => page.getByTestId('strip-host')
+/** The height the score has to itself: the upright page also runs on under the header and the footer (U193). */
+const clearHeight = (page: Page) =>
+  stage(page).evaluate((el) => {
+    const lid = document.querySelector('[data-testid="practice-lid"]')!
+    const floor = el.closest('[data-repeat-bounds]')!.nextElementSibling!
+    return floor.getBoundingClientRect().top - lid.getBoundingClientRect().bottom
+  })
 const speedButton = (page: Page) => page.getByRole('button', { name: /Open speed options/ })
 const menuButton = (page: Page) => page.locator('footer').getByRole('button', { name: 'Menu', exact: true })
 
@@ -41,7 +48,7 @@ async function focused(page: Page): Promise<void> {
 }
 
 /**
- * The header keeps its place: in full and taking input, or faded (focus mode, U147), when a tap on it
+ * The header keeps its place: in full and taking input, or gone from sight (focus mode, U192), when a tap on it
  * only brings it back.
  */
 async function headerStays(
@@ -53,8 +60,8 @@ async function headerStays(
   expect(await header(page).boundingBox()).toEqual(box)
   expect(await header(page).evaluate((el) => el.hasAttribute('inert') || !!el.closest('[inert]'))).toBe(false)
   const back = header(page).getByRole('button', { name: 'Back to Library' })
-  await expect.poll(() => strength(back)).toBe(faded ? 0.12 : 1)
-  expect(await strength(header(page).getByRole('button', { name: /MIDI status/ }))).toBe(faded ? 0.12 : 1)
+  await expect.poll(() => strength(back)).toBe(faded ? 0 : 1)
+  expect(await strength(header(page).getByRole('button', { name: /MIDI status/ }))).toBe(faded ? 0 : 1)
   expect(
     await back.evaluate((el) => {
       const r = el.getBoundingClientRect()
@@ -68,9 +75,6 @@ async function reveal(page: Page): Promise<void> {
   await page.locator('footer').click({ position: { x: 5, y: 5 } })
   await expect(screen(page)).not.toHaveAttribute('data-recede', 'true')
 }
-
-/** Focus mode draws the overview smaller on a tablet (U154): 72 px with its room become 40. */
-const OVERVIEW_RELEASES = 32
 
 for (const size of [
   // A window too narrow for one footer row: the tools wrap into their own row, which collapses.
@@ -87,10 +91,10 @@ for (const size of [
     await open(page)
     await expect(page.locator('.pn-page')).toBeVisible()
     const originalPage = await page.locator('.pn-page').elementHandle()
-    const originalHeight = await height(stage(page))
+    const originalHeight = await clearHeight(page)
     const headerBox = (await header(page).boundingBox())!
-    // The header stays. The wrapped tool row gives the score its height, and the overview some of its own.
-    const releasedHeight = OVERVIEW_RELEASES + (size.wraps ? await height(tools(page)) : 0)
+    // The header and the overview keep their place. The wrapped tool row gives the score its height.
+    const releasedHeight = size.wraps ? await height(tools(page)) : 0
     const playBefore = await page.getByRole('button', { name: 'Start', exact: true }).boundingBox()
     const speedBefore = await speedButton(page).boundingBox()
     const menuBefore = await menuButton(page).boundingBox()
@@ -98,13 +102,13 @@ for (const size of [
     await page.getByRole('button', { name: 'Start', exact: true }).click()
     await focused(page)
     if (size.wraps) await expect.poll(() => height(tools(page))).toBeLessThan(1)
-    await expect.poll(() => height(stage(page))).toBeGreaterThan(originalHeight + releasedHeight - 2)
-    expect(await height(stage(page))).toBeLessThan(originalHeight + releasedHeight + 2)
+    await expect.poll(() => clearHeight(page)).toBeGreaterThan(originalHeight + releasedHeight - 2)
+    expect(await clearHeight(page)).toBeLessThan(originalHeight + releasedHeight + 2)
     await headerStays(page, headerBox, { faded: true })
     if (!size.wraps) {
-      // Speed and Menu stay exactly where they were and dim, as in landscape.
-      await expect.poll(() => strength(menuButton(page))).toBe(0.12)
-      expect(await strength(speedButton(page))).toBe(0.12)
+      // Speed and Menu stay exactly where they were and go: over the page's notes no trace is left.
+      await expect.poll(() => strength(menuButton(page))).toBe(0)
+      expect(await strength(speedButton(page))).toBe(0)
       expect(await speedButton(page).boundingBox()).toEqual(speedBefore)
       expect(await menuButton(page).boundingBox()).toEqual(menuBefore)
     }
@@ -267,8 +271,8 @@ test.describe('tablet Repeat options', () => {
 })
 
 /**
- * Focus mode on a tablet keeps the header's place, its contents faded (U147): there is room for it. The score's stage gains only what the smaller overview gives up (U154), and the footer
- * tools dim as before. A phone's top bar still recedes (below).
+ * Focus mode on a tablet keeps the header's place, its contents out of sight (U192): there is room for it. The
+ * score's stage and the overview keep their size, and the footer tools dim as before. A phone's top bar still recedes (below).
  */
 test.describe('a tablet keeps its header in focus mode', () => {
   test.use({ hasTouch: true })
@@ -286,11 +290,11 @@ test.describe('a tablet keeps its header in focus mode', () => {
       const stageHeight = await height(stage(page))
       await page.getByRole('button', { name: 'Start', exact: true }).tap()
       await focused(page)
-      await expect.poll(() => strength(menuButton(page))).toBe(0.12)
+      await expect.poll(() => strength(menuButton(page))).toBe(size.mode === 'page' ? 0 : 0.12)
       // Past the recede delay and its transitions: the header is all there.
       await page.waitForTimeout(800)
       await headerStays(page, headerBox, { faded: true })
-      expect(Math.abs((await height(stage(page))) - stageHeight - OVERVIEW_RELEASES)).toBeLessThan(1)
+      expect(Math.abs((await height(stage(page))) - stageHeight)).toBeLessThan(1)
       await expect(screen(page)).toHaveAttribute('data-recede', 'true')
       // The first tap on the faded header, here where Settings is, only brings it back.
       const gear = (await header(page).getByRole('button', { name: 'Settings' }).boundingBox())!
@@ -344,13 +348,13 @@ test.describe('phone top bar', () => {
       const engraved = await score.elementHandle()
       const barHeight = await height(slot)
       expect(barHeight).toBeGreaterThanOrEqual(50)
-      const stageBefore = await height(stage(page))
+      const stageBefore = await clearHeight(page)
       expect(stageBefore).toBeGreaterThanOrEqual(size.height - 150)
 
       await page.getByRole('button', { name: 'Start', exact: true }).click()
       await expect(screen(page)).toHaveAttribute('data-recede', 'true')
       await expect.poll(() => height(slot)).toBeLessThan(1)
-      await expect.poll(() => height(stage(page))).toBeGreaterThan(stageBefore + barHeight - 2)
+      await expect.poll(() => clearHeight(page)).toBeGreaterThan(stageBefore + barHeight - 2)
       await expect(bar).toHaveCSS('opacity', '0')
       expect(await bar.evaluate((el) => el.hasAttribute('inert'))).toBe(true)
       // Upright the overview keeps its own row; on its side it went with the bar.
@@ -384,7 +388,7 @@ test.describe('phone top bar', () => {
       await expect.poll(() => height(slot)).toBeGreaterThan(barHeight - 2)
       await expect(position).toHaveAttribute('aria-valuetext', /^Bar 1 of 2/)
       // With the bar showing, a tap seeks as before.
-      await expect.poll(() => height(stage(page))).toBeLessThan(stageBefore + 2)
+      await expect.poll(() => clearHeight(page)).toBeLessThan(stageBefore + 2)
       Object.assign(svgBox, (await score.locator('svg').first().boundingBox())!)
       Object.assign(stageBox, (await stage(page).boundingBox())!)
       await stage(page).tap({ position: bar2() })
@@ -393,7 +397,7 @@ test.describe('phone top bar', () => {
       await expect(bar.getByRole('button', { name: /^(Start|Resume)$/ })).toBeVisible()
       await expect(screen(page)).not.toHaveAttribute('data-recede', 'true')
       expect(await bar.evaluate((el) => el.hasAttribute('inert'))).toBe(false)
-      await expect.poll(() => height(stage(page))).toBeLessThan(stageBefore + 2)
+      await expect.poll(() => clearHeight(page)).toBeLessThan(stageBefore + 2)
       expect(await engraved!.evaluate((el) => el.isConnected)).toBe(true)
 
       // The menu sheet holds Speed and the rest.

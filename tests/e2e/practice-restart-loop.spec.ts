@@ -55,9 +55,10 @@ for (const { name, width, height, theme, mode } of layouts) {
       )
       await expect(restart).toHaveCSS(property, value)
     }
-    const accentFill = await returnButton.evaluate((button) => getComputedStyle(button).backgroundColor)
-    await expect(restart).not.toHaveCSS('background-color', accentFill)
-    await expect(restart).toHaveCSS('border-top-width', '1px')
+    // Both are the same glass over the score (U193).
+    const tint = await returnButton.evaluate((button) => getComputedStyle(button).backgroundColor)
+    await expect(restart).toHaveCSS('background-color', tint)
+    for (const button of [restart, returnButton]) await expect(button).toHaveCSS('backdrop-filter', /blur/)
     const box = (await restart.boundingBox())!
     const bounds = (await score.boundingBox())!
     expect(box.x - bounds.x).toBeLessThan(32)
@@ -225,6 +226,9 @@ test('Restart loop clears the result pill and Return to current position at ever
         if (restart.left < 0 || restart.right > innerWidth) out.push('restart off screen')
         if (pill && overlap(restart, pill)) out.push('restart over the result pill')
         if (back && overlap(restart, back)) out.push('restart over Return to current position')
+        // An upright phone keeps the two on one line: Return is one word there, or its arrow alone.
+        if (back && innerWidth <= 640 && innerHeight > innerWidth && Math.abs(restart.top - back.top) > 1)
+          out.push('restart and Return on two lines')
         return out
       })
       if (process.env['P11_SHOTS'])

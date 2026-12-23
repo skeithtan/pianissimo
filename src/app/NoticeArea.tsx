@@ -64,7 +64,7 @@ function Toasts() {
         {brief.map(({ item, leaving }) => (
           <div
             key={item.id}
-            class={`${notice.capsule} ${styles.brief}`}
+            class={`glass glass-neutral ${notice.capsule} ${styles.brief}`}
             data-kind={item.kind}
             data-leaving={leaving || undefined}
             role="status"
@@ -160,7 +160,7 @@ function Toast({ item, leaving, duration }: { item: AppNotice; leaving: boolean;
   return (
     <div
       ref={ref}
-      class={`${notice.capsule} ${styles.toast}`}
+      class={`glass glass-neutral ${notice.capsule} ${styles.toast}`}
       data-kind={item.kind}
       data-leaving={leaving || undefined}
       role={item.kind === 'error' ? 'alert' : 'status'}

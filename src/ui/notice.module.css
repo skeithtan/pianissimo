@@ -12,6 +12,11 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 7%, transparent);
   color: var(--fg);
 }
+/* Floating over a page or the score (U193). */
+.capsule:global(.glass) {
+  background: var(--glass);
+  box-shadow: var(--glass-rim);
+}
 .capsule[data-kind='success'] {
   --tone: var(--success);
 }

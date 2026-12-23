@@ -100,14 +100,14 @@ export function StageCue({ session }: { session: PracticeSession }) {
   if (!cue) return null
   if (cue.kind === 'once-more') {
     return (
-      <div class={styles.stageCue} data-testid="stage-cue" data-kind="once-more" role="status">
+      <div class={`glass glass-neutral ${styles.stageCue}`} data-testid="stage-cue" data-kind="once-more" role="status">
         {msg('Once more')}
       </div>
     )
   }
   if (cue.kind === 'retry') {
     return (
-      <div class={styles.stageCue} data-testid="stage-cue" data-kind="retry" role="status">
+      <div class={`glass glass-neutral ${styles.stageCue}`} data-testid="stage-cue" data-kind="retry" role="status">
         {msg('Try again')}
       </div>
     )
@@ -115,7 +115,7 @@ export function StageCue({ session }: { session: PracticeSession }) {
   if (cue.kind === 'octave') {
     return (
       <div
-        class={styles.stageCue}
+        class={`glass glass-neutral ${styles.stageCue}`}
         data-testid="stage-cue"
         data-kind="octave"
         data-direction={cue.direction}
@@ -143,7 +143,7 @@ export function StageCue({ session }: { session: PracticeSession }) {
   const spoken = [name, word, rest].filter(Boolean).join(' ')
   return (
     <div
-      class={styles.stageCue}
+      class={`glass glass-neutral ${styles.stageCue}`}
       data-testid="stage-cue"
       data-kind="accidental"
       role="img"

@@ -134,6 +134,10 @@ function nearCursor(event: PointerEvent, view: StripHandle | null): boolean {
 /** Space kept between Restart loop and the result pill beside it (px). */
 const RESTART_GAP_PX = 8
 
+/** The Repeat panel's row over the top of the upright page, on a tablet and on a phone (px). */
+const REPEAT_ROW_PX = 64
+const REPEAT_ROW_PHONE_PX = 56
+
 /**
  * Restart loop sits at the start edge of the result dock, beside the centered pill. Where the pill
  * (as wide as its words, in the language shown) leaves it no room there, it moves up above the pill
@@ -425,7 +429,13 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   // Portrait shows the page (systems, moving cursor), landscape the strip (DECISIONS "Portrait
   // page mode"). The page is engraved for the stage width at its own zoom (`view.pageZoom`).
   const mode = useOrientation() === 'portrait' ? 'page' : 'strip'
-  const reviewInset = useReviewInset(resultDock, topOverlays, stripRef, mode)
+  const floor = useRef<HTMLDivElement>(null)
+  const lid = useRef<HTMLDivElement>(null)
+  const reviewInset = useReviewInset(resultDock, topOverlays, stripRef, mode, {
+    lid,
+    floor,
+    top: ui.repeat ? (phone ? REPEAT_ROW_PHONE_PX : REPEAT_ROW_PX) : 0,
+  })
   const restartStacked = useRestartStacked(resultDock, mode)
   const stageWidth = useStageWidth(host)
   // Every page is capped at the width it was engraved for and fitted to the stage, so the whole
@@ -456,8 +466,10 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const revealOnlyPress = useRef(false)
   const headerRevealTap = useRef(false)
   const fits = useModeFit(header, !phone)
+  const piano = connectionStatus.value.state === 'connected'
   // An upright phone gives the Repeat controls a row of their own that folds away while playing;
-  // elsewhere they float over the score (U14, U80, revised 15 November 2026). Their options open
+  // elsewhere they stand at the top of the stage, right under the header, and an upright tablet's page
+  // starts below them (U14, U80, U192). On a phone their options open
   // in a sheet on a phone, which closes when playback starts, like the menu.
   const dockedRepeat = phone && !sideways
   const [repeatOptionsOpen, setRepeatOptionsOpen] = useState(false)
@@ -913,7 +925,11 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
 
   const restartLoop =
     ui.canRestartLoop && prep.state === 'ready' && !(ui.lastResult && expandedResult === ui.lastResult.id) ? (
-      <button type="button" class={`pn-score-action ${styles.loopRestart}`} onClick={() => void session.restartLoop()}>
+      <button
+        type="button"
+        class={`glass pn-score-action ${styles.loopRestart}`}
+        onClick={() => void session.restartLoop()}
+      >
         <Icon name="restart" size={18} />
         <span>{msg('Restart loop')}</span>
       </button>
@@ -970,9 +986,15 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       data-compact={phone ? 'true' : undefined}
       data-sideways={sideways ? 'true' : undefined}
     >
-      {/* The header and the overview share one green ground (U154), which focus mode draws in to a quiet
-          capsule around the overview. */}
-      <div class={styles.lid} data-testid="practice-lid">
+      {/* The header's two lines, the color of the page (U192): the title, the modes and the piano, then the
+          piece drawn from its notes. In focus mode only the drawing stays, gray, where it was. The upright
+          page runs under it: there it is glass (U193). */}
+      <div
+        ref={lid}
+        class={mode === 'page' ? `glass-bar ${styles.lid}` : styles.lid}
+        data-over={mode === 'page' || undefined}
+        data-testid="practice-lid"
+      >
         {phone ? (
           // The phone's top bar (U80). In focus mode it slides up, fades and its row collapses (U93),
           // the overview with it on its side; a tap on the score brings it back without seeking.
@@ -985,16 +1007,24 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
                   <>
                     <h1 class={styles.srOnly}>{piece.title}</h1>
                     <OverviewBar session={session} model={model} range={ui.range} view={stripRef} inline />
-                    <ModeButton {...modeButton} class={`${styles.barMode} ${styles.recedes}`} />
+                    {/* A take runs in one mode (U192): the drawing has its button's room. */}
+                    {recorder.busy ? null : (
+                      <ModeButton {...modeButton} class={`${styles.barMode} ${styles.recedes}`} />
+                    )}
                   </>
                 ) : (
                   <>
                     <h1 class={styles.srOnly}>{piece.title}</h1>
-                    <ModeTitle {...modeButton} title={piece.title} class={`${styles.barTitle} ${styles.recedes}`} />
+                    <ModeTitle
+                      {...modeButton}
+                      title={piece.title}
+                      fixed={recorder.busy}
+                      class={`${styles.barTitle} ${styles.recedes}`}
+                    />
                   </>
                 )}
                 {hands}
-                {recorder.controls(openRecorder, sideways)}
+                {sideways ? recorder.controls('both') : null}
                 <button
                   type="button"
                   class={`${styles.iconButton} ${styles.recedes}`}
@@ -1019,7 +1049,8 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
             data-app-header
             data-testid="practice-header"
             data-modes={fits.modes ? 'all' : 'one'}
-            data-recording={recorder.showing || undefined}
+            data-pill-short={fits.list ? undefined : ''}
+            style={{ '--header-end': `${fits.end}px` }}
             {...recede.zone}
             // The touch that brings a faded header back must not also press what it uncovers; a take's
             // own controls never fade, so they act at once. The mode control guards its own press.
@@ -1037,31 +1068,40 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
               {back}
               {titleText}
             </div>
-            {/* The mode dims with the footer's tools while playing, and a brush then changes nothing: the
-                press brings it back before a touch's click arrives (a key's click has no detail). */}
-            <div
-              class={`${styles.modes} ${styles.recedes}`}
-              data-testid="practice-modes"
-              inert={receded}
-              onClickCapture={(event) => {
-                if (revealOnlyPress.current && event.detail > 0) event.stopPropagation()
-                revealOnlyPress.current = false
-              }}
-            >
-              <div class={modeStyles.choice} data-mode-choice data-measure={fits.modes ? undefined : ''}>
-                <div>
-                  <ModeChoice mode={ui.mode} onMode={onMode} />
+            <div class={styles.headerCenter}>
+              {/* The modes go while playing, and a brush then changes nothing: the press brings them back
+                  before a touch's click arrives (a key's click has no detail). A running take stands in
+                  their place, which they keep (U192). */}
+              <div
+                class={`${styles.modes} ${styles.recedes}`}
+                data-testid="practice-modes"
+                data-away={recorder.busy || undefined}
+                inert={receded || recorder.busy}
+                onClickCapture={(event) => {
+                  if (revealOnlyPress.current && event.detail > 0) event.stopPropagation()
+                  revealOnlyPress.current = false
+                }}
+              >
+                <div class={modeStyles.choice} data-mode-choice data-measure={fits.modes ? undefined : ''}>
+                  <div>
+                    <ModeChoice mode={ui.mode} onMode={onMode} />
+                  </div>
                 </div>
+                {fits.modes ? null : <ModeButton {...modeButton} />}
               </div>
-              {fits.modes ? null : <ModeButton {...modeButton} />}
+              {recorder.controls('running')}
             </div>
-            <div class={styles.headerTools} data-header-tools>
-              {recorder.controls(openRecorder)}
+            <div class={styles.headerTools} data-header-tools data-alone={fits.settings ? undefined : ''}>
+              {recorder.controls('saved')}
               {/* A take has a piano: its status is not worth the room (U156). */}
-              {recorder.busy ? null : <ConnectionChip dot={!fits.chip} plain />}
+              <span class={styles.headerChip} data-away={recorder.holding || undefined} inert={recorder.holding}>
+                <ConnectionChip dot={fits.chip === 'dot' || (fits.chip === 'trouble' && piano)} plain />
+              </span>
               <button
                 type="button"
                 class={`${styles.iconButton} ${styles.settingsButton}`}
+                data-away={fits.settings ? undefined : ''}
+                inert={!fits.settings}
                 aria-label={msg('Settings')}
                 title={msg('Settings')}
                 onClick={openSettings}
@@ -1107,6 +1147,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
       <div
         class={styles.stage}
         data-repeat-bounds
+        data-repeat-row={(!phone && mode === 'page' && ui.repeat) || undefined}
         // A pointer near the cursor line, or a tap anywhere, leaves focus mode (U13, U14); on a
         // phone any press does, since the hidden bar holds Pause (U93). The events still reach
         // the strip, but on a phone a tap that brings the hidden bar back does not seek (U93 e):
@@ -1137,7 +1178,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
           <PeekButton
             ui={ui}
             session={session}
-            class={`pn-score-action ${styles.peekFloat}`}
+            class={`glass pn-score-action ${styles.peekFloat}`}
             {...(mode === 'strip' && ui.lastResult ? { raised: true } : {})}
           />
         ) : null}
@@ -1170,44 +1211,46 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         {/* The strip docks its result above the footer. The page's result sits outside the score. */}
         {mode === 'strip' ? resultDockEl : restartLoop}
       </div>
-      {/* The page scrolls under anything over it: there the result takes a row of its own. */}
-      {mode === 'page' ? resultDockEl : null}
+      {/* What stands at the bottom. The upright page runs under it (U193), and its result floats there too. */}
+      <div ref={floor} class={styles.floor} data-over={mode === 'page' || undefined}>
+        {mode === 'page' ? resultDockEl : null}
 
-      <GuidePanel session={session} fadeMs={appSettings.hints.fadeMs} naming={appSettings.naming} />
+        <GuidePanel session={session} fadeMs={appSettings.hints.fadeMs} naming={appSettings.naming} />
 
-      {phone ? (
-        <>
-          {sideways ? null : recorder.phoneFooter}
-          <div class={styles.safeBottom} />
-        </>
-      ) : (
-        <Footer
-          onProgress={openProgress}
-          onRecord={openRecorder}
-          onRecordings={openRecordings}
-          recordingOpen={recorder.isOpen}
-          recordDisabled={recorder.busy}
-          onStopRecording={stopRecording}
-          onDiscardRecording={discardRecording}
-          onDuet={openDuet}
-          ui={ui}
-          session={session}
-          zone={recede.zone}
-          receded={receded}
-          onPlayPause={onPlayPause}
-          playLabel={playLabel}
-          playDisabled={playDisabled}
-          startReason={startReason}
-          tempo={source}
-          labels={appSettings.labels.mode}
-          onLabels={onLabels}
-          onNoteRules={openNoteRules}
-          onRequestTempo={() => setTempoOpen(true)}
-          scorePlayback={scorePlayback}
-          metronome={metronome}
-          onMetronome={onMetronome}
-        />
-      )}
+        {phone ? (
+          <>
+            {sideways ? null : recorder.phoneFooter}
+            <div class={styles.safeBottom} />
+          </>
+        ) : (
+          <Footer
+            onProgress={openProgress}
+            onRecord={openRecorder}
+            onRecordings={openRecordings}
+            recordingOpen={recorder.isOpen}
+            recordDisabled={recorder.busy}
+            onStopRecording={stopRecording}
+            onDiscardRecording={discardRecording}
+            onDuet={openDuet}
+            ui={ui}
+            session={session}
+            zone={recede.zone}
+            receded={receded}
+            onPlayPause={onPlayPause}
+            playLabel={playLabel}
+            playDisabled={playDisabled}
+            startReason={startReason}
+            tempo={source}
+            labels={appSettings.labels.mode}
+            onLabels={onLabels}
+            onNoteRules={openNoteRules}
+            onRequestTempo={() => setTempoOpen(true)}
+            scorePlayback={scorePlayback}
+            metronome={metronome}
+            onMetronome={onMetronome}
+          />
+        )}
+      </div>
 
       {ui.duet ? (
         <Sheet title={msg('Choose your piano')} wide open={duetOpen} onClose={() => setDuetOpen(false)} floating>

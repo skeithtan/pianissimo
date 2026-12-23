@@ -99,7 +99,7 @@
 .compact .segment {
   padding: 0 10px;
 }
-/* Tone on tone, for a colored ground. Thin to look at (the capsule and the chosen segment are drawn
+/* Quiet, straight on the page (U192): the chosen segment has the loop's green. Thin to look at (the capsule and the chosen segment are drawn
    inside their boxes): each segment is a 48 px target all the same. */
 .quiet {
   position: relative;
@@ -116,17 +116,17 @@
   z-index: -1;
   inset: 5px 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--fg) 3.5%, transparent);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 .quiet .segment {
   position: relative;
   min-height: var(--touch);
-  /* Narrower where the header is (every language's four modes fit an upright tablet, U141). */
+  /* Narrower where the header is (every language's five modes fit an upright tablet, U192). */
   padding: 0 clamp(10px, 1.3vw, 15px);
   border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 550;
-  color: color-mix(in srgb, var(--fg) 76%, var(--lid));
+  color: color-mix(in srgb, var(--fg) 76%, var(--practice-surface));
 }
 .quiet .segment::before {
   inset: 8px 0;
@@ -139,7 +139,7 @@
   box-shadow: none;
 }
 .quiet .segment[aria-checked='true']::before {
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  background: var(--lid-chosen);
 }
 .segment:disabled {
   cursor: default;

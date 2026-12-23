@@ -5,11 +5,16 @@
  * score view (`StripHandle.setReviewInset`) whenever one of them changes size (the card appears,
  * gains a note line, leaves; a banner comes or goes; the strip itself grows or shrinks). They are
  * measured against the strip's own root, which starts lower than the stage while the timing-cue row
- * is on: the overlay column moves down with it, so a move without a resize changes nothing. A view
+ * is on: the overlay column stays (U192), and the row resizes the strip, so it is measured again. A view
  * created later is measured and observed again (`attach`).
+ *
+ * The upright page runs under the glass (U193): the header (`lid`) and the Repeat panel's row at its
+ * top, the `floor` at its bottom (the result, the keyboard guide, the footer). The heights of the lid and
+ * the floor are written to the screen as `--ceil` and `--floor`, by which the stage reaches under them, and
+ * all are handed to the page, whose music rests between them.
  */
 import type { RefObject } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import type { StripHandle } from './env'
 
 /** Space kept between an overlay and the reviewed staves (px). */
@@ -49,22 +54,65 @@ export function useReviewInset(
   dock: RefObject<HTMLElement | null>,
   overlays: RefObject<HTMLElement | null>,
   strip: RefObject<StripHandle | null>,
-  /** The score view: `page` keeps the result in a row of its own (nothing measured). */
   layout?: string,
+  /** The upright page: the header over its top, the height of the row under that, and what floats over its bottom. */
+  page?: {
+    readonly lid: RefObject<HTMLElement | null>
+    readonly floor: RefObject<HTMLElement | null>
+    readonly top: number
+  },
 ): ReviewInsetHandle {
   const handle = useRef<ReviewInsetHandle | null>(null)
   const attach = useRef<() => void>(() => undefined)
+  /** The upright page's, which wins while it shows: turning the screen, the strip's effect ends after it began. */
+  const attachPage = useRef<(() => void) | null>(null)
   handle.current ??= {
     current: { bottom: 0, top: 0 },
-    attach: () => attach.current(),
+    attach: () => (attachPage.current ?? attach.current)(),
   }
   const insets = handle.current
+  const lid = page?.lid
+  const floor = page?.floor
+  const row = page?.top ?? 0
+  // Before paint: the stage grows under the header and the floor in the frame that shows them.
+  useLayoutEffect(() => {
+    const el = floor?.current
+    const screen = el?.parentElement
+    if (layout !== 'page' || !el || !screen) return
+    const measure = (force = false) => {
+      const bottom = el.offsetHeight
+      const header = lid?.current?.offsetHeight ?? 0
+      const top = header + row
+      screen.style.setProperty('--floor', `${bottom}px`)
+      screen.style.setProperty('--ceil', `${header}px`)
+      if (!force && bottom === insets.current.bottom && top === insets.current.top) return
+      insets.current = { bottom, top }
+      strip.current?.setReviewInset?.(bottom, top, header)
+    }
+    attachPage.current = () => measure(true)
+    measure(true)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure())
+    observer?.observe(el)
+    if (lid?.current) observer?.observe(lid.current)
+    return () => {
+      observer?.disconnect()
+      attachPage.current = null
+    }
+  }, [lid, floor, strip, layout, row])
+  useLayoutEffect(() => {
+    const screen = floor?.current?.parentElement
+    if (layout !== 'page' || !screen) return
+    return () => {
+      screen.style.removeProperty('--floor')
+      screen.style.removeProperty('--ceil')
+      insets.current = { bottom: 0, top: 0 }
+    }
+  }, [floor, layout])
   useEffect(() => {
     const el = dock.current
     const over = overlays.current
-    // The page has a row of its own for the result and does not zoom: nothing to keep free.
-    if (layout === 'page') insets.current = { bottom: 0, top: 0 }
-    if (!el || layout === 'page' || typeof ResizeObserver === 'undefined') {
+    if (layout === 'page') return
+    if (!el || typeof ResizeObserver === 'undefined') {
       attach.current = () => strip.current?.setReviewInset?.(insets.current.bottom, insets.current.top)
       return
     }

@@ -129,17 +129,17 @@ for (const size of [
 test.describe('in focus mode', () => {
   test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true })
 
-  test('the control dims and takes no input: a touch there brings it back and changes nothing', async ({ page }) => {
+  test('the control goes and takes no input: a touch there brings it back and changes nothing', async ({ page }) => {
     await installFakeMidi(page)
     await seedPiece(page)
     await openSeededPractice(page)
     const modes = page.getByTestId('practice-modes')
     await main(page, 'Start').click()
     await expect(screen(page)).toHaveAttribute('data-recede', 'true')
-    await expect(modes).toHaveCSS('opacity', '0.12')
+    await expect(modes).toHaveCSS('opacity', '0')
     await expect(modes).toHaveAttribute('inert', '')
-    // The header's other controls fade with it (U147).
-    await expect(header(page).getByRole('button', { name: 'Settings' })).toHaveCSS('opacity', '0.12')
+    // The header's other controls go with it (U192).
+    await expect(header(page).locator('[data-header-tools]')).toHaveCSS('opacity', '0')
     const listen = (await modes.getByRole('radio', { name: 'Listen', includeHidden: true }).boundingBox())!
     const at = { x: listen.x + listen.width / 2, y: listen.y + listen.height / 2 }
     await page.touchscreen.tap(at.x, at.y)
@@ -482,40 +482,24 @@ for (const language of ['en-US', 'fr-FR', 'ja-JP', 'es-ES', 'fil-PH'] as const)
             expect(b.bottom).toBeLessThanOrEqual(parts.header.bottom)
             if (i > 0) expect(b.left).toBeGreaterThanOrEqual(parts.row[i - 1]!.right)
           }
-          // The title keeps some words, beside all five modes wherever they fit.
-          expect(parts.row[1]!.right - parts.row[1]!.left).toBeGreaterThanOrEqual(long ? 96 : 60)
-          // Five modes need room: Filipino's take the one button below 1194 px, Spanish and French at 744 px.
-          const one =
-            language === 'fil-PH'
-              ? size.width < 1194
-              : (language === 'es-ES' || language === 'fr-FR') && size.width === 744
-          expect(parts.modes).toBe(one ? 'one' : 'all')
-          if (parts.modes === 'all') {
-            const middle = (b: { left: number; right: number }) => (b.left + b.right) / 2
-            expect(Math.abs(middle(parts.row[2]!) - middle(parts.header))).toBeLessThan(1)
-            expect(parts.options).toHaveLength(5)
-            for (const option of parts.options) {
-              expect(option.clipped).toBe(false)
-              expect(option.top).toBe(parts.options[0]!.top)
-            }
+          // The title keeps some words, beside all five modes in the middle: never one button (U192).
+          expect(parts.row[1]!.right - parts.row[1]!.left).toBeGreaterThanOrEqual(60)
+          expect(parts.modes).toBe('all')
+          const middle = (b: { left: number; right: number }) => (b.left + b.right) / 2
+          expect(Math.abs(middle(parts.row[2]!) - middle(parts.header))).toBeLessThan(1)
+          expect(parts.options).toHaveLength(5)
+          for (const option of parts.options) {
+            expect(option.clipped).toBe(false)
+            expect(option.top).toBe(parts.options[0]!.top)
           }
           // The chip says its words in enough room, else it is a dot.
           const chip = parts.row[3]!.right - parts.row[3]!.left
           expect(chip === 48 || chip >= 90).toBe(true)
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width)
         }
-        // It works wherever it is.
-        const one = header(page).getByRole('button', { name: new RegExp(`^${say('Mode')}`) })
-        if (await one.count()) {
-          await one.click()
-          await page
-            .getByRole('dialog', { name: say('Mode'), exact: true })
-            .getByRole('radio', { name: say('Keep time'), exact: true })
-            .click()
-        } else
-          await page
-            .getByRole('radiogroup', { name: say('Mode') })
-            .getByRole('radio', { name: say('Keep time'), exact: true })
-            .click()
+        await page
+          .getByRole('radiogroup', { name: say('Mode') })
+          .getByRole('radio', { name: say('Keep time'), exact: true })
+          .click()
         await expectMode(page, 'Keep time')
       })

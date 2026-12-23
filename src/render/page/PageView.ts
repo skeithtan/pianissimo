@@ -30,6 +30,7 @@
  * - A new engraving with other spacing (Labels Off ↔ on) keeps the cursor's line where it was on
  *   screen and glides the notes in from the previous view's columns (`respaceFrom`).
  */
+import { BAND_CLEARANCE } from '../shared/cursorReach'
 import type { TimingDirection } from '../../core/model/practice'
 import type { Rational } from '../../core/music/rational'
 import { toNumber } from '../../core/music/rational'
@@ -104,6 +105,10 @@ const TOUCH_EVENTS = typeof window !== 'undefined' && 'ontouchstart' in window
 const clampMagnify = (m: number): number => Math.max(1, Math.min(MAX_MAGNIFY, Number.isFinite(m) ? m : 1))
 /** Space above the first system (screen px). */
 export const PAGE_PAD_TOP = 16
+/** A smaller change of the floating controls' height is one frame of a slide (screen px). */
+const INSET_STEP = 24
+/** Kept clear over the current system for the timing cue (strip.css `--pn-timing-lane-height`). */
+export const CUE_ROOM = 40
 /** The page's follow scroll (`--dur-slow`), ms. */
 const SCROLL_MS = 300
 /** `--ease-standard` (global.css); read from the theme when available. */
@@ -152,6 +157,13 @@ export class PageView extends ScoreView<PageOptions> {
   private requestedZoom: number
   private hostW = 0
   private hostH = 0
+  /** Screen px at the top and bottom where controls float over the page (`setReviewInset`). */
+  private insetTop = 0
+  private insetBottom = 0
+  /** The part of `insetTop` that is always there: the header. */
+  private insetHeader = 0
+  /** What a change of `insetTop` moved the music by on the sheet, until a scroll takes it up. */
+  private padShift = 0
   /** Last scroll offset read or written (scroll events update it; no reads in the frame). */
   private scrollY = 0
   private scrollX = 0
@@ -194,7 +206,12 @@ export class PageView extends ScoreView<PageOptions> {
   private readonly ottavaBoxes = new Map<number, HTMLDivElement>()
   private readonly reminders = new Map<number, HTMLDivElement>()
 
-  private loopShown: { r: LoopRange | null; show: boolean; scale: number } = { r: null, show: false, scale: NaN }
+  private loopShown: { r: LoopRange | null; show: boolean; scale: number; pad: number } = {
+    r: null,
+    show: false,
+    scale: NaN,
+    pad: 0,
+  }
   private readonly bandEls: HTMLDivElement[] = []
   private snapSource: readonly Rational[] | null = null
   private readonly cursorKnotCache = new Map<number, CursorKnots>()
@@ -425,9 +442,9 @@ export class PageView extends ScoreView<PageOptions> {
   }
 
   setTimingCue(direction: TimingDirection | null, enabled = direction !== null): void {
-    const wasActive = this.timingCue.active
+    const room = this.topRoom()
     if (!this.timingCue.set(direction, enabled)) return
-    if (enabled !== wasActive) this.followRequest ??= 'smooth'
+    this.moveRoom(room, 'smooth')
     this.schedule()
   }
 
@@ -555,12 +572,12 @@ export class PageView extends ScoreView<PageOptions> {
     const gx = this.gutter()
     const x = (clientX - rect.left - gx) / this.scale
     let y: number
-    if (clientY !== undefined) y = (clientY - rect.top - PAGE_PAD_TOP) / this.scale + this.layout.top
+    if (clientY !== undefined) y = (clientY - rect.top - this.padTop()) / this.scale + this.layout.top
     else if (this.browsing) {
       const sr = this.scroller.getBoundingClientRect()
       // The opening systems never reach the middle: at the top of the page the first one reads.
-      const reading = rect.top >= sr.top ? 0 : this.hostH / 2
-      y = (sr.top + reading - rect.top - PAGE_PAD_TOP) / this.scale + this.layout.top
+      const reading = rect.top >= sr.top ? 0 : this.topRoom() + this.clearH() / 2
+      y = (sr.top + reading - rect.top - this.padTop()) / this.scale + this.layout.top
     } else {
       const span = this.geo.staffSpan(this.cursor.system)
       y = (span.top + span.bottom) / 2
@@ -616,7 +633,7 @@ export class PageView extends ScoreView<PageOptions> {
     const wasX = prev.frame.dx + prevGeo.cursorAt(this.cursorPos).x * prev.frame.scale
     const x = this.clampScrollX(this.gutter() + this.cursor.x * s - wasX)
     const was = prev.frame.dy + lineOf(prev.layout, occ).top * prev.frame.scale
-    const y = PAGE_PAD_TOP + (lineOf(L, occ).top - L.top) * s - was
+    const y = this.padTop() + (lineOf(L, occ).top - L.top) * s - was
     // Attaching at the current position may have started this new view's own follow glide.
     // The old view's visible position owns this handoff, even when its target scroll is equal.
     this.glideAnim?.cancel()
@@ -627,7 +644,7 @@ export class PageView extends ScoreView<PageOptions> {
     this.followXRequest = false
     this.flushNow()
     // Everything the glide may show is cut now: mount the page ± one viewport at once.
-    const toY = (sy: number): number => (sy - PAGE_PAD_TOP) / s + L.top
+    const toY = (sy: number): number => (sy - this.padTop()) / s + L.top
     const over = this.hostH / s
     const vy0 = toY(this.scrollY)
     const vy1 = toY(this.scrollY + this.hostH)
@@ -679,7 +696,7 @@ export class PageView extends ScoreView<PageOptions> {
     return {
       scale: s,
       dx: this.applied.gx - this.scrollX + offsetX,
-      dy: PAGE_PAD_TOP - this.layout.top * s - this.scrollY + offset,
+      dy: this.padTop() - this.layout.top * s - this.scrollY + offset,
     }
   }
 
@@ -786,7 +803,7 @@ export class PageView extends ScoreView<PageOptions> {
       const x = this.clampScrollX(this.gutter() + p.px * this.scale - fxv)
       const y = Math.max(
         0,
-        Math.min(this.sheetHeight() - this.hostH, PAGE_PAD_TOP + (p.py - this.layout.top) * this.scale - fyv),
+        Math.min(this.sheetHeight() - this.hostH, this.padTop() + (p.py - this.layout.top) * this.scale - fyv),
       )
       this.scrollTo(y, false, x)
       this.schedule()
@@ -802,7 +819,7 @@ export class PageView extends ScoreView<PageOptions> {
   private pagePointAt(fx: number, fy: number): { px: number; py: number } {
     return {
       px: (this.scrollX + fx - this.gutter()) / this.scale,
-      py: (this.scrollY + fy - PAGE_PAD_TOP) / this.scale + this.layout.top,
+      py: (this.scrollY + fy - this.padTop()) / this.scale + this.layout.top,
     }
   }
 
@@ -831,10 +848,54 @@ export class PageView extends ScoreView<PageOptions> {
     return this.clampScrollX(Math.max(x - right, Math.min(this.scrollX, x - left)))
   }
 
+  /** From the sheet's top to the music: clear of what floats over the page's top while unscrolled. */
+  private padTop(): number {
+    return PAGE_PAD_TOP + this.topRoom()
+  }
+
+  /** Kept clear at the top: the header, and the control under it or, when that goes in play, the timing cue. */
+  private topRoom(): number {
+    return Math.max(this.insetTop, this.insetHeader + (this.timingCue.active ? CUE_ROOM : 0))
+  }
+
+  /** The height between the controls floating over the page, where the music comes to rest. */
+  private clearH(): number {
+    return Math.max(0, this.hostH - this.topRoom() - this.insetBottom)
+  }
+
+  /**
+   * Glass floats over the page's edges (U193): the music scrolls under it, and rests in the middle of
+   * what it leaves clear. `header` is the part of `top` that never goes.
+   */
+  setReviewInset(bottom: number, top = 0, header = 0): void {
+    if (this.destroyed || (bottom === this.insetBottom && top === this.insetTop && header === this.insetHeader)) return
+    const by = Math.max(Math.abs(bottom - this.insetBottom), Math.abs(top - this.insetTop))
+    const was = this.topRoom()
+    this.insetTop = top
+    this.insetHeader = header
+    this.insetBottom = bottom
+    // A panel that slides open is followed frame by frame, one that is suddenly there with a glide.
+    this.moveRoom(was, by < INSET_STEP ? 'instant' : 'smooth')
+    this.schedule()
+  }
+
+  /** The room at the page's top was `was`: the sheet's music moved with it, and the scroll follows. */
+  private moveRoom(was: number, follow: 'smooth' | 'instant'): void {
+    const by = this.topRoom() - was
+    if (!this.browsing) {
+      this.padShift += by
+      this.followRequest ??= follow
+    } else if (by && !this.userScrolling()) {
+      // The learner's place stays put: only what lies over it changed.
+      this.flushNow()
+      this.scrollTo(Math.max(0, Math.min(this.sheetHeight() - this.hostH, this.scrollY + by)), false)
+    }
+  }
+
   /** The room under the music lets the last system reach the middle too. */
   private sheetHeight(): number {
-    const content = PAGE_PAD_TOP + this.layout.height * this.scale
-    return Math.ceil(content + Math.max(PAGE_PAD_TOP, this.hostH * 0.5))
+    const content = this.padTop() + this.layout.height * this.scale
+    return Math.ceil(content + Math.max(PAGE_PAD_TOP, this.clearH() * 0.5) + this.insetBottom)
   }
 
   // ---------------------------------------------------------------- frame
@@ -865,7 +926,7 @@ export class PageView extends ScoreView<PageOptions> {
         this.applied.sheetH = sheetH
       }
     }
-    const transform = `translate3d(${r2(gx)}px, ${PAGE_PAD_TOP}px, 0) scale(${s})`
+    const transform = `translate3d(${r2(gx)}px, ${this.padTop()}px, 0) scale(${s})`
     if (transform !== this.applied.transform) {
       this.content.style.transform = transform
       this.applied.transform = transform
@@ -895,7 +956,7 @@ export class PageView extends ScoreView<PageOptions> {
 
     // Keep overscan around the destination. The glide uses that same window, and its
     // entire path is required even if overscan or the optional mount budget is zero.
-    const toY = (sy: number): number => (sy - PAGE_PAD_TOP) / s + L.top
+    const toY = (sy: number): number => (sy - this.padTop()) / s + L.top
     const vy0 = toY(this.scrollY)
     const vy1 = toY(this.scrollY + this.hostH)
     if (this.glide && performance.now() < this.glide.until) this.schedule()
@@ -938,7 +999,7 @@ export class PageView extends ScoreView<PageOptions> {
       const target = this.geo.followScroll(system, {
         scale: this.scale,
         padTop: PAGE_PAD_TOP,
-        viewport: this.hostH,
+        viewport: this.clearH(),
         max: sheetH - this.hostH,
       })
       const animate = this.lastSystem >= 0 && request !== 'instant' && !this.reducedMotion
@@ -963,11 +1024,13 @@ export class PageView extends ScoreView<PageOptions> {
 
   /** Scrolls the page in both axes, animated as a FLIP glide of the sheet. */
   private scrollTo(y: number, animate: boolean, x = this.scrollX, animateX = true): void {
-    if (Math.abs(y - this.scrollY) < 1 && Math.abs(x - this.scrollX) < 1) return
+    const shift = this.padShift
+    this.padShift = 0
+    if (Math.abs(y - this.scrollY) < 1 && Math.abs(x - this.scrollX) < 1 && !shift) return
     const frame = this.screenFrame()
-    const visibleY = PAGE_PAD_TOP - this.layout.top * this.scale - frame.dy
+    const visibleY = this.padTop() - this.layout.top * this.scale - frame.dy
     // A long seek or loop wrap glides through the last viewport in the direction of travel.
-    const dy = Math.max(-this.hostH, Math.min(y - visibleY, this.hostH))
+    const dy = Math.max(-this.hostH, Math.min(y - visibleY - shift, this.hostH))
     const dx = animateX ? x - (this.applied.gx - frame.dx) : 0
     this.panTo(x)
     this.writtenY = y
@@ -999,7 +1062,7 @@ export class PageView extends ScoreView<PageOptions> {
     const notes = !this.memory?.on
     const span = this.geo.cursorSpan(this.cursor.system, notes)
     let sx = gx + this.cursor.x * s
-    let sy = PAGE_PAD_TOP + (span.top - L.top) * s
+    let sy = this.padTop() + (span.top - L.top) * s
     let h = (span.bottom - span.top) * s
     const handoff = this.cursorRespace
     if (handoff && this.respace) {
@@ -1017,7 +1080,7 @@ export class PageView extends ScoreView<PageOptions> {
       sx =
         mix((handoff.prev.dx + oldCursor.x * handoff.prev.scale) * k + dx, frame.dx + this.cursor.x * s) - frame.dx + gx
       // The cursor rides the sheet, whereas the notation's glide is in viewport coordinates.
-      sy = top - (frame.dy - PAGE_PAD_TOP + L.top * s)
+      sy = top - (frame.dy - this.padTop() + L.top * s)
       h = bottom - top
     }
     sx = r2(sx)
@@ -1039,7 +1102,7 @@ export class PageView extends ScoreView<PageOptions> {
       const prev = this.geo.systems[this.cursor.system - 1]
       const top = frame.dy + (sys?.y0 ?? L.top) * s
       const room = prev && sys ? (sys.y0 - prev.y1) * s : Infinity
-      this.timingCue.place(sx - gx + frame.dx, this.hostW, top, room, this.hostH)
+      this.timingCue.place(sx - gx + frame.dx, this.hostW, top, room, this.hostH, this.insetHeader + 2)
       if (this.countIn)
         this.countDots.place(frame.dx + this.countIn.startX * s, this.hostW, this.hostH, this.timingCue.rowY)
     }
@@ -1049,8 +1112,8 @@ export class PageView extends ScoreView<PageOptions> {
       const reach = this.geo.cursorSpan(spot.system, notes)
       const x0 = gx + spot.x0 * s
       const x1 = Math.max(gx + spot.x1 * s, x0 + SPOT_MIN_WIDTH)
-      const y0 = PAGE_PAD_TOP + (reach.top - L.top) * s
-      const y1 = PAGE_PAD_TOP + (reach.bottom - L.top) * s
+      const y0 = this.padTop() + (reach.top - L.top) * s
+      const y1 = this.padTop() + (reach.bottom - L.top) * s
       this.countSpot.place(x0 - SPOT_PAD, y0 - SPOT_PAD, x1 + SPOT_PAD, y1 + SPOT_PAD)
     }
     this.placeActionButton(span.top, h)
@@ -1155,7 +1218,7 @@ export class PageView extends ScoreView<PageOptions> {
     // Right of the cursor, or left of it where the page's edge would cut the pill off.
     const right = cx + REMINDER_GAP
     const x = right + this.reminderW > this.sheetWidth() ? cx - REMINDER_GAP - this.reminderW : right
-    const y = PAGE_PAD_TOP + (span.top - L.top) * this.scale - 22
+    const y = this.padTop() + (span.top - L.top) * this.scale - 22
     el.style.transform = `translate(${r2(x)}px, ${r2(y)}px) translateY(-50%)`
     el.classList.add('pn-on')
   }
@@ -1166,9 +1229,10 @@ export class PageView extends ScoreView<PageOptions> {
     const r = this.handleDrag?.range ?? this.loop
     const show = !!r && this.loopEditable
     const last = this.loopShown
-    if (last.r === r && last.show === show && last.scale === this.scale) return
+    const pad = this.padTop()
+    if (last.r === r && last.show === show && last.scale === this.scale && last.pad === pad) return
     const entering = !last.r && !!r
-    this.loopShown = { r, show, scale: this.scale }
+    this.loopShown = { r, show, scale: this.scale, pad }
     const bands: Band[] = r ? this.geo.loopBands(r) : []
     const doc = this.root.ownerDocument
     while (this.bandEls.length < bands.length) {
@@ -1184,8 +1248,12 @@ export class PageView extends ScoreView<PageOptions> {
       const sys = this.geo.systems[b.system]!
       el.style.left = `${r2(b.x0)}px`
       el.style.width = `${r2(b.x1 - b.x0)}px`
-      el.style.top = `${r2(sys.y0 - L.top)}px`
-      el.style.height = `${r2(sys.y1 - sys.y0)}px`
+      // The system's own ink, and always the whole cursor (U195).
+      const cursor = this.geo.cursorSpan(b.system, true)
+      const y0 = Math.min(sys.y0, cursor.top - BAND_CLEARANCE)
+      const y1 = Math.max(sys.y1, cursor.bottom + BAND_CLEARANCE)
+      el.style.top = `${r2(y0 - L.top)}px`
+      el.style.height = `${r2(y1 - y0)}px`
       el.dataset['system'] = String(b.system)
       const last = bands.length - 1
       el.dataset['part'] = last === 0 ? 'only' : i === 0 ? 'first' : i === last ? 'last' : 'middle'
@@ -1206,7 +1274,7 @@ export class PageView extends ScoreView<PageOptions> {
     const s = this.scale
     const midY = (k: number): number => {
       const span = this.geo.staffSpan(k)
-      return PAGE_PAD_TOP + ((span.top + span.bottom) / 2 - L.top) * s
+      return this.padTop() + ((span.top + span.bottom) / 2 - L.top) * s
     }
     this.place(this.startHandle, gx + first.x0 * s, midY(first.system))
     this.place(this.endHandle, gx + lastBand.x1 * s, midY(lastBand.system))
@@ -1621,7 +1689,7 @@ export class PageView extends ScoreView<PageOptions> {
     if (!bar || !seek) return false
     const rect = this.sheet.getBoundingClientRect()
     const x = (clientX - rect.left - this.gutter()) / this.scale
-    const system = this.geo.systemAtY((clientY - rect.top - PAGE_PAD_TOP) / this.scale + this.layout.top)
+    const system = this.geo.systemAtY((clientY - rect.top - this.padTop()) / this.scale + this.layout.top)
     const K = this.cursorKnotsOf(system)
     const k = knotInBar(K, bar, x)
     if (k < 0) return false
@@ -1755,7 +1823,7 @@ export class PageView extends ScoreView<PageOptions> {
     const d = this.handleDrag
     if (!d || !this.loop) return
     if (d.wrappedSystem !== null && Math.abs(d.clientY - d.wrappedY) > TAP_SLOP) d.wrappedSystem = null
-    const y = (d.clientY - d.top + this.scrollY - PAGE_PAD_TOP) / this.scale + this.layout.top
+    const y = (d.clientY - d.top + this.scrollY - this.padTop()) / this.scale + this.layout.top
     let system = d.wrappedSystem ?? this.geo.systemAtY(y)
     let knots = this.loopKnotsOf(system)
     const x = (d.clientX - d.left + this.scrollX - this.gutter()) / this.scale
@@ -1801,7 +1869,7 @@ export class PageView extends ScoreView<PageOptions> {
       // Keep the new line near the held finger. At the piece ends, the sticky system still
       // permits horizontal editing until the finger deliberately moves up or down.
       const span = this.geo.staffSpan(d.system)
-      const target = PAGE_PAD_TOP + ((span.top + span.bottom) / 2 - this.layout.top) * this.scale
+      const target = this.padTop() + ((span.top + span.bottom) / 2 - this.layout.top) * this.scale
       this.scrollHandleTo(target - (d.clientY - d.top), edge > 0 ? 0 : this.clampScrollX(Infinity))
     }
     if (!sameRange(next, d.range)) {
@@ -1827,12 +1895,13 @@ export class PageView extends ScoreView<PageOptions> {
       this.stopHandleScroll()
       return
     }
-    const rel = d.clientY - d.top
+    const rel = d.clientY - d.top - this.topRoom()
+    const height = d.height - this.topRoom() - this.insetBottom
     const depth =
       rel < HANDLE_SCROLL_ZONE
         ? -(HANDLE_SCROLL_ZONE - Math.max(0, rel)) / HANDLE_SCROLL_ZONE
-        : rel > d.height - HANDLE_SCROLL_ZONE
-          ? (HANDLE_SCROLL_ZONE - Math.max(0, d.height - rel)) / HANDLE_SCROLL_ZONE
+        : rel > height - HANDLE_SCROLL_ZONE
+          ? (HANDLE_SCROLL_ZONE - Math.max(0, height - rel)) / HANDLE_SCROLL_ZONE
           : 0
     this.handleScrollSpeed = depth * HANDLE_SCROLL_SPEED
     const horizontal = d.clientX - d.left

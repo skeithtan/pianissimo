@@ -728,61 +728,54 @@ const in_ = (language: string, source: string): string => {
 }
 
 /**
- * Every control and the title's words, as boxes: none meets another or leaves the header, and the
- * title keeps some words. The mode is there too (U141): all four, centered, or the one button.
+ * Every control and the title's words that show, as boxes: none meets another or leaves the header.
+ * What is in the middle is centered (U192): a running take, or all five modes beside a saved one.
  */
-async function expectTidyHeader(page: Page, name: string) {
+async function expectTidyHeader(page: Page, name: string, place: 'running' | 'saved') {
   const header = page.getByTestId('practice-header')
   const group = header.getByRole('group', { name, exact: true })
   await expect(group).toBeVisible()
-  const boxes = await header.evaluate((node) => {
-    const control = node.querySelector('[data-recording-control] [role="group"]')!
+  const modes = page.getByTestId('practice-modes')
+  await expect(modes).toHaveCSS('opacity', place === 'saved' ? '1' : '0')
+  expect(await modes.evaluate((el) => (el as HTMLElement).inert)).toBe(place === 'running')
+  await expect(header).toHaveAttribute('data-modes', 'all')
+  const boxes = await header.evaluate((node, running) => {
     const box = (el: Element) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return { left, right, top, bottom }
     }
-    const chip = node.querySelector('[data-state]')
-    const named: Record<string, Element> = {
-      back: node.querySelector('button')!,
-      title: node.querySelector('h1')!,
-      mode:
-        node.querySelector('[data-testid="practice-modes"] > button') ??
-        node.querySelector('[data-testid="practice-modes"] [role="radiogroup"]')!,
-      take: control,
-      // Not while a take runs (U156).
-      ...(chip ? { chip } : {}),
-      settings: node.lastElementChild!.lastElementChild!,
-    }
+    const control = node.querySelector(`[data-recording-control="${running ? 'running' : 'saved'}"] [role="group"]`)!
+    const settings = node.lastElementChild!.lastElementChild as HTMLElement
+    const title = node.querySelector('h1')!
+    const named: [string, Element][] = [['back', node.querySelector('button')!]]
+    if (getComputedStyle(title).visibility === 'visible') named.push(['title', title])
+    if (!running) named.push(['mode', node.querySelector('[data-testid="practice-modes"] [role="radiogroup"]')!])
+    named.push(['take', control])
+    if (!settings.inert) named.push(['settings', settings])
     return {
       header: box(node),
-      modes: node.dataset['modes'],
-      modeNames: [...node.querySelectorAll('[data-testid="practice-modes"] > button > span')].map(
-        (el) => el.scrollWidth <= el.clientWidth,
-      ),
-      named: Object.entries(named).map(([key, el]) => ({ key, ...box(el) })),
+      named: named.map(([key, el]) => ({ key, ...box(el) })),
       /** Inside the pill: its words, its score, its controls. */
-      parts: [...control.querySelectorAll(':scope > :first-child > *, button')].map((el) => box(el)),
+      parts: [...control.querySelectorAll(':scope > :first-child > *, button')]
+        .map((el) => box(el))
+        .filter((b) => b.right > b.left),
     }
-  })
-  const row = [...boxes.named].sort((a, b) => a.left - b.left)
-  const expected = ['back', 'title', 'mode', 'take', 'chip', 'settings']
-  const saved = boxes.named.some((b) => b.key === 'chip')
-  expect(row.map((b) => b.key)).toEqual(saved ? expected : expected.filter((key) => key !== 'chip'))
+  }, place === 'running')
   const at = (key: string) => boxes.named.find((b) => b.key === key)!
-  expect(at('title').right - at('title').left).toBeGreaterThan(64)
-  // The one button names its mode in full, whatever the title and the take need.
-  expect(boxes.modeNames).toEqual(boxes.modes === 'one' ? [true] : [])
-  if (boxes.modes === 'all') {
-    const middle = (b: { left: number; right: number }) => (b.left + b.right) / 2
-    expect(Math.abs(middle(at('mode')) - middle(boxes.header))).toBeLessThan(1)
-  }
-  for (const [i, b] of row.entries()) {
+  const middle = (b: { left: number; right: number }) => (b.left + b.right) / 2
+  // A saved take's pill may need more than its half of a narrow header: the modes then make room.
+  const roomy = page.viewportSize()!.width > 1000
+  if (place === 'running' || roomy)
+    expect(Math.abs(middle(at(place === 'running' ? 'take' : 'mode')) - middle(boxes.header))).toBeLessThan(1)
+  if (place === 'running' || roomy) expect(at('title').right - at('title').left).toBeGreaterThanOrEqual(60)
+  for (const [i, b] of boxes.named.entries()) {
     expect(b.left).toBeGreaterThanOrEqual(boxes.header.left)
     expect(b.right).toBeLessThanOrEqual(boxes.header.right)
     expect(b.bottom).toBeLessThanOrEqual(boxes.header.bottom)
-    if (i > 0) expect(b.left, `${row[i - 1]!.key} meets ${b.key}`).toBeGreaterThanOrEqual(row[i - 1]!.right)
+    const before = boxes.named[i - 1]
+    if (before) expect(b.left, `${before.key} meets ${b.key}`).toBeGreaterThanOrEqual(before.right)
   }
-  const take = boxes.named.find((b) => b.key === 'take')!
+  const take = at('take')
   for (const [i, part] of boxes.parts.entries()) {
     expect(part.left).toBeGreaterThanOrEqual(i > 0 ? boxes.parts[i - 1]!.right - 0.1 : take.left)
     expect(part.right).toBeLessThanOrEqual(take.right)
@@ -791,7 +784,6 @@ async function expectTidyHeader(page: Page, name: string) {
   expect(boxes.header.bottom).toBeLessThanOrEqual(overview.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
   for (const button of await group.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 })
-  return boxes.modes
 }
 
 for (const language of ['en-US', 'fr-FR', 'fil-PH'])
@@ -815,7 +807,6 @@ for (const language of ['en-US', 'fr-FR', 'fil-PH'])
       await expect(page.locator('.pn-strip')).toBeVisible({ timeout: 60_000 })
       await expect(page.locator('header [data-state="connected"]')).toBeVisible()
       const header = page.getByTestId('practice-header')
-      const modesBefore = await header.getAttribute('data-modes')
       const take = async () => {
         await holdOpening(page)
         await page
@@ -823,32 +814,23 @@ for (const language of ['en-US', 'fr-FR', 'fil-PH'])
           .getByRole('button', { name: say('Menu'), exact: true })
           .click()
         await page.getByRole('button', { name: say('Record performance') }).click()
-        // A narrow header has no room for the four modes beside a take. It goes to the one button at
-        // most once, and that stays where it is until the pill is gone.
-        const shown = [await expectTidyHeader(page, say('Opening audio input…'))]
+        await expectTidyHeader(page, say('Opening audio input…'), 'running')
         await openGate(page)
-        shown.push(await expectTidyHeader(page, say('Recording')))
+        await expectTidyHeader(page, say('Recording'), 'running')
         await header.getByRole('button', { name: say('Stop recording'), exact: true }).click()
-        shown.push(await expectTidyHeader(page, say('Take saved')))
-        expect(shown.join()).not.toContain('one,all')
-        if (viewport.width < 1000) expect(shown[0]).toBe('one')
+        await expectTidyHeader(page, say('Take saved'), 'saved')
       }
       await take()
-      const mode = header.getByRole('button', { name: new RegExp(`^${say('Mode')}`) })
-      if (viewport.width < 1000) {
-        await mode.click()
-        const sheet = page.getByRole('dialog', { name: say('Mode'), exact: true })
-        await sheet.getByRole('radio', { name: say('Keep time'), exact: true }).click()
-        await expect(sheet).toHaveCount(0)
-        await expect(page.locator('[data-activity]')).toHaveAttribute('data-mode', 'time')
-        await expectTidyHeader(page, say('Take saved'))
-      }
+      // The modes are back at once, and work beside the saved take.
+      await header.getByRole('radio', { name: say('Keep time'), exact: true }).click()
+      await expect(page.locator('[data-activity]')).toHaveAttribute('data-mode', 'time')
+      await expectTidyHeader(page, say('Take saved'), 'saved')
       await expect(page.getByRole('group', { name: say('Take saved') })).toContainText(say('Take saved'))
       // A long title gives up words, never a control.
       await page.locator('h1').evaluate((h1) => {
         h1.textContent = 'Invention No. 13 in A minor, arranged for two hands and a patient left one'
       })
-      await expectTidyHeader(page, say('Take saved'))
+      await expectTidyHeader(page, say('Take saved'), 'saved')
       // The pill's words say something or give way entirely.
       const shown = await page
         .getByRole('group', { name: say('Take saved') })
@@ -862,7 +844,9 @@ for (const language of ['en-US', 'fr-FR', 'fil-PH'])
         .getByRole('group', { name: say('Take saved') })
         .getByRole('button', { name: say('Close') })
         .click()
-      await expect(header).toHaveAttribute('data-modes', modesBefore!)
+      await expect(page.locator('header [data-state="connected"]')).toBeVisible()
+      await expect(header.getByRole('button', { name: say('Settings'), exact: true })).toBeVisible()
+      await expect(page.locator('[data-saved-take]')).toHaveCount(0)
     })
 
 for (const viewport of [

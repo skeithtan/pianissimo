@@ -48,7 +48,7 @@ import {
 import type { PreparedLayout } from '../types'
 import { sameRange, tapSelect, type LoopRange } from './loop'
 import { CursorPath } from './cursorPath'
-import { cursorReach, type CursorReach } from '../shared/cursorReach'
+import { bandReach, cursorReach, type CursorReach } from '../shared/cursorReach'
 import { cubicBezier, parseEasing, type Easing } from './glide'
 import {
   clampTranslate,
@@ -211,6 +211,13 @@ export class StripView extends ScoreView {
   private readonly stickyInner: HTMLDivElement
   private readonly stickyStaff: HTMLDivElement
   private readonly loopEl: HTMLDivElement
+  /** The loop's handles, moving with the content but outside the stage: glass inside a masked layer
+      has nothing to blur (U193). */
+  private readonly controls: HTMLDivElement
+  /** Ends the content's covers and boxes; the reminders come after it. */
+  private readonly coversEnd: Comment
+  /** Screen x where the stage's mask begins and ends to show the music, while something is pinned. */
+  private pinFade: { from: number; to: number } | null = null
   protected readonly store: StripSegmentStore
 
   private cursorX: number
@@ -374,23 +381,22 @@ export class StripView extends ScoreView {
     this.path = new CursorPath(layout.occurrences)
     const staves = layout.staves
     const top = staves[0]?.top ?? 0
-    this.reach = cursorReach({ top, bottom: staves[staves.length - 1]?.bottom ?? top }, layout.notes)
+    const span = { top, bottom: staves[staves.length - 1]?.bottom ?? top }
+    this.reach = cursorReach(span, layout.notes)
     this.cursorX = this.path.at(layout.occurrences[0]?.start ?? 0)
     this.firstCursorX = this.cursorX
     this.cursorKnots = buildCursorKnots(this.path, [])
     const doc = host.ownerDocument
     this.stage = div(doc, 'pn-stage')
     this.loopEl = div(doc, 'pn-loop')
-    this.loopEl.style.height = `${layout.height}px`
+    this.coversEnd = doc.createComment('')
+    const band = bandReach(span, this.reach)
+    this.loopEl.style.top = `${r2(band.top - layout.top)}px`
+    this.loopEl.style.height = `${r2(band.bottom - band.top)}px`
 
-    this.content.append(
-      this.loopEl,
-      this.reminderLayer,
-      this.segLayer,
-      this.corrLayer,
-      this.startHandle,
-      this.endHandle,
-    )
+    this.content.append(this.loopEl, this.reminderLayer, this.segLayer, this.corrLayer, this.coversEnd)
+    this.controls = div(doc, 'pn-controls')
+    this.controls.append(this.startHandle, this.endHandle)
     this.stickyEl = div(doc, 'pn-sticky')
     this.stickyEl.setAttribute('aria-hidden', 'true')
     this.stickyInner = div(doc, 'pn-sticky-inner')
@@ -409,7 +415,7 @@ export class StripView extends ScoreView {
     // Under the stage: the music lets touches through to it, its loop controls do not. The cursor is
     // in screen space, outside the scrolled content; its pill spans the staves and every note
     // (applyCursorBar).
-    this.root.append(this.swipe.el, this.stage, this.stickyEl, this.cursorEl)
+    this.root.append(this.swipe.el, this.stage, this.controls, this.stickyEl, this.cursorEl)
     this.countSpot = new CountInSpot(this.root, this.cursorEl)
     this.addReturnButton()
     this.cleanup.push(bindScoreLanguage(this.root, opts))
@@ -551,12 +557,12 @@ export class StripView extends ScoreView {
       () => 0,
       { opening: L.contextChanges[0]?.glyphEnd ?? -Infinity, reducedMotion: this.reducedMotion },
     )
-    this.content.insertBefore(m.el, this.startHandle)
+    this.content.insertBefore(m.el, this.coversEnd)
     return m
   }
 
   protected raiseLoop(raised: boolean): void {
-    this.content.insertBefore(this.loopEl, raised ? this.startHandle : this.content.firstChild)
+    this.content.insertBefore(this.loopEl, raised ? this.coversEnd : this.content.firstChild)
   }
 
   setTimingCue(direction: TimingDirection | null, enabled = direction !== null): void {
@@ -1244,7 +1250,9 @@ export class StripView extends ScoreView {
 
     const moved = tx !== prevTx || scale !== prevScale || this.ty !== this.applied.ty
     if (moved) {
-      this.content.style.transform = `translate3d(${r2(tx)}px, ${r2(this.ty)}px, 0) scale(${scale})`
+      const transform = `translate3d(${r2(tx)}px, ${r2(this.ty)}px, 0) scale(${scale})`
+      this.content.style.transform = transform
+      this.controls.style.transform = transform
       if (this.ty !== this.applied.ty || scale !== prevScale) {
         this.stickyStaff.style.setProperty(
           '--pn-staff-transform',
@@ -1329,6 +1337,7 @@ export class StripView extends ScoreView {
     if (this.pendingReminders) this.applyReminders()
     if (this.pendingCorrections) this.applyCorrections()
     const stickyW = this.applySticky(tx, view.x0)
+    this.fadeHandles(tx)
     // A cursor carried off with its note fades out before the pinned signatures, as the notes do.
     const clear = sx - stickyW * scale
     const opacity = away && !this.cursorDrag ? r2(Math.min(1, Math.max(0, clear / CONTEXT_FADE))) : 1
@@ -1469,7 +1478,7 @@ export class StripView extends ScoreView {
         box.style.top = `${g.box.y - L.top - 4}px`
         box.style.width = `${g.box.w + 10}px`
         box.style.height = `${g.box.h + 8}px`
-        this.content.insertBefore(box, this.startHandle)
+        this.content.insertBefore(box, this.coversEnd)
         this.ottavaBoxes.set(s, box)
         void box.offsetWidth
       }
@@ -1669,7 +1678,23 @@ export class StripView extends ScoreView {
       this.stage.style.maskPosition = this.stickyStaff.style.maskPosition = position
       this.stage.style.webkitMaskPosition = this.stickyStaff.style.webkitMaskPosition = position
     }
+    this.pinFade = on ? { from: width + shift, to: end + shift } : null
     return on ? Math.max(0, width + shift) / this.shown : 0
+  }
+
+  /** The handles fade under the pinned clef where the stage's mask fades the music. */
+  private fadeHandles(tx: number): void {
+    const { r, mid, width } = this.loopShown
+    if (!r) return
+    const fade = this.pinFade
+    for (const [el, x] of [
+      [this.startHandle, mid - width / 2],
+      [this.endHandle, mid + width / 2],
+    ] as const) {
+      const shown = fade ? Math.max(0, Math.min(1, (tx + x * this.shown - fade.from) / (fade.to - fade.from))) : 1
+      const value = shown === 1 ? '' : String(r2(shown))
+      if (el.style.getPropertyValue('--pn-pinned') !== value) el.style.setProperty('--pn-pinned', value)
+    }
   }
 
   // ---------------------------------------------------------------- input

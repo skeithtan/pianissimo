@@ -31,7 +31,7 @@ describe('TimingCue', () => {
   it('wraps the score in the viewport frame with the pill in a status layer', () => {
     expect(frame().firstElementChild).toBe(score)
     expect(host.querySelector('.pn-timing-layer')!.getAttribute('role')).toBe('status')
-    expect(pill().querySelector('.pn-timing-sweep')).not.toBeNull()
+    expect(pill().classList.contains('glass')).toBe(true)
     expect(pill().querySelectorAll('.pn-timing-chevron')).toHaveLength(4)
   })
 
@@ -50,6 +50,11 @@ describe('TimingCue', () => {
 
     expect(cue.set(null, true)).toBe(true)
     expect(pill().hasAttribute('data-direction')).toBe(false)
+    // It keeps its word and hue while it fades, then empties so that the next cue is announced.
+    expect(pill().dataset.hue).toBe('dragging')
+    expect(pill().querySelector('.pn-timing-label')!.textContent).toBe('Dragging')
+    pill().dispatchEvent(new Event('transitionend'))
+    expect(pill().querySelector('.pn-timing-label')!.textContent).toBe('')
     expect(cursor.hasAttribute('data-timing')).toBe(false)
     expect(frame().hasAttribute('data-timing-direction')).toBe(false)
     expect(cue.visible).toBe(false)

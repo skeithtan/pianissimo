@@ -14,7 +14,9 @@
 .dialog > header button {
   width: var(--touch);
   padding: 0;
-  background: color-mix(in srgb, var(--bg-raised) 72%, transparent);
+  background: var(--glass-clear);
+  box-shadow: var(--glass-rim);
+  backdrop-filter: var(--glass-filter);
 }
 
 .scroll {

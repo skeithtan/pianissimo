@@ -48,14 +48,12 @@
   /* The loop's grips (U156): solid, ringed in the paper's color. */
   --pn-grip-bg: var(--accent-fill, #59643b);
   --pn-grip-fg: var(--accent-fg, #ffffff);
-  --pn-handle-bg: var(--bg-elevated, #ffffff);
   --pn-handle-fg: var(--accent, #2c7a43);
   /* The default cursor color follows the score theme (U85, U176), and so does the lift that
      brings what is under it to full contrast. */
   --pn-cursor: var(--score-cursor, color-mix(in srgb, var(--pn-ink) 10%, transparent));
   --pn-cursor-lift: var(--score-cursor-lift, contrast(1.4));
   --pn-cursor-w: 24px;
-  --pn-action-border: var(--border, color-mix(in srgb, var(--pn-ink) 18%, transparent));
   --pn-fast: var(--motion-fast, 120ms);
   --pn-medium: var(--motion-medium, 200ms);
   --pn-ease: var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
@@ -135,6 +133,17 @@
   transition: transform var(--pn-scroll-ms) var(--pn-scroll-ease, var(--pn-ease));
 }
 
+/* The loop's handles move exactly with the content, outside the stage: its mask fades the music under the
+   pinned clef, and glass inside a masked layer has nothing to blur (U193). They fade there themselves. */
+.pn-controls {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  transition: transform var(--pn-scroll-ms) var(--pn-scroll-ease, var(--pn-ease));
+}
+
 /* The review after a completed pass (StripView.setReview, U97): the zoom itself is driven frame by
    frame (under pn-instant); once it has landed the music holds still and the cursor glides over it
    to a new place (the wrap back to the loop start). */
@@ -143,6 +152,7 @@
 }
 
 .pn-instant .pn-content,
+.pn-instant .pn-controls,
 .pn-instant .pn-cursor {
   transition: none;
 }
@@ -347,13 +357,14 @@
 }
 
 /* The live timing cue's tint (U119): TimingCue marks the bar itself, so a cue change restyles the
-   bar and the pill only, never the mounted score. */
+   bar and the pill only, never the mounted score. A thin wash of a strong hue, so the notes under it stay
+   as dark as without one (U196). */
 .pn-cursor-bar[data-timing='rushing'] {
-  background: color-mix(in srgb, var(--score-timing-rushing, #53749b) 32%, transparent);
+  background: var(--score-timing-rushing, rgb(0 96 255 / 0.12));
 }
 
 .pn-cursor-bar[data-timing='dragging'] {
-  background: color-mix(in srgb, var(--score-timing-dragging, #a36643) 32%, transparent);
+  background: var(--score-timing-dragging, rgb(255 96 0 / 0.12));
 }
 
 /* Page cues use the top row. A strip cue can sit lower when there is room above its music. */
@@ -387,57 +398,47 @@
 }
 
 /* The pill's colors live on the pill (TimingCue writes data-direction there), so a cue change
-   restyles the pill alone. Only transform and opacity animate, so the compositor runs them. */
+   restyles the pill alone. Glass in the direction's hue, words and arrows in its deep tone (U196). Only
+   transform, translate and opacity animate, so the compositor runs them. */
 .pn-timing-cue {
-  --pn-timing-chevron-step: 16px;
-  --pn-timing-gradient-period: 160px;
+  --pn-timing-chevron-step: 13px;
   position: absolute;
   top: 0;
   left: 0;
-  translate: -50% 0;
+  translate: -50% 5px;
   box-sizing: border-box;
-  display: none;
+  display: flex;
   align-items: stretch;
-  border-radius: 8px;
-  overflow: hidden;
-  isolation: isolate;
-  color: #fff;
-  font: 700 max(15px, var(--text-s, 14px)) / 1 var(--font-ui, system-ui);
+  padding: 0 14px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--cue-ground, #b9d0ec) var(--glass-cue, 100%), transparent);
+  color: var(--cue-ink, #0f3260);
+  font: 650 max(15px, var(--text-s, 14px)) / 1 var(--font-ui, system-ui);
   white-space: nowrap;
   pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 160ms var(--pn-ease, ease),
+    translate 160ms var(--pn-ease, ease),
+    visibility 0s 160ms;
 }
 
 .pn-timing-cue[data-direction] {
-  display: flex;
+  translate: -50% 0;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
 }
 
-.pn-timing-cue[data-direction='rushing'] {
-  --pn-timing-base: #293f56;
-  --pn-timing-highlight: #53749b;
+.pn-timing-cue[data-hue='rushing'] {
+  --cue-ground: var(--cue-rushing, #b9d0ec);
+  --cue-ink: var(--cue-rushing-ink, #0f3260);
 }
 
-.pn-timing-cue[data-direction='dragging'] {
-  --pn-timing-base: #693b24;
-  --pn-timing-highlight: #a3603e;
-}
-
-/* The gradient, two periods wide behind the text, slides by one period (half its width). */
-.pn-timing-sweep {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: -1;
-  width: calc(2 * var(--pn-timing-gradient-period));
-  background: repeating-linear-gradient(
-    90deg,
-    var(--pn-timing-base) 0 25px,
-    var(--pn-timing-highlight) 72px 88px,
-    var(--pn-timing-base) 135px var(--pn-timing-gradient-period)
-  );
-  animation: pn-timing-gradient 1.6s linear infinite;
-}
-
-.pn-timing-cue[data-direction='rushing'] .pn-timing-sweep {
-  animation-direction: reverse;
+.pn-timing-cue[data-hue='dragging'] {
+  --cue-ground: var(--cue-dragging, #f3cdb2);
+  --cue-ink: var(--cue-dragging-ink, #692a06);
 }
 
 .pn-timing-label {
@@ -453,7 +454,7 @@
   scale: -1 1;
 }
 
-.pn-timing-cue[data-direction='dragging'] .pn-timing-signal {
+.pn-timing-cue[data-hue='dragging'] .pn-timing-signal {
   order: 1;
   scale: 1;
 }
@@ -464,7 +465,10 @@
   position: absolute;
   inset: 0 auto 0 0;
   display: flex;
-  animation: pn-timing-flow 400ms linear infinite;
+}
+
+.pn-timing-cue[data-direction] .pn-timing-chevrons {
+  animation: pn-timing-flow 520ms linear infinite;
 }
 
 .pn-timing-chevron {
@@ -475,35 +479,31 @@
 }
 
 /* The chevrons fade in as they enter and out as they leave, in step with the track. */
-.pn-timing-chevron:first-child {
-  animation: pn-timing-chevron-in 400ms linear infinite;
+.pn-timing-cue[data-direction] .pn-timing-chevron:first-child {
+  animation: pn-timing-chevron-in 520ms linear infinite;
 }
 
-.pn-timing-chevron:nth-child(3) {
-  animation: pn-timing-chevron-fade 400ms linear infinite;
+.pn-timing-cue[data-direction] .pn-timing-chevron:nth-child(3) {
+  animation: pn-timing-chevron-fade 520ms linear infinite;
 }
 
-.pn-timing-chevron:last-child {
-  animation: pn-timing-chevron-out 400ms linear infinite;
+.pn-timing-cue[data-direction] .pn-timing-chevron:last-child {
+  animation: pn-timing-chevron-out 520ms linear infinite;
 }
 
 .pn-timing-chevron::before {
   content: '';
   box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  border-top: 3px solid currentColor;
-  border-right: 3px solid currentColor;
+  width: 9px;
+  height: 9px;
+  border-top: 2.25px solid currentColor;
+  border-right: 2.25px solid currentColor;
+  border-start-end-radius: 1.5px;
   rotate: 45deg;
 }
 
 @keyframes pn-timing-flow {
   from { transform: translateX(-25%); }
-  to { transform: translateX(0); }
-}
-
-@keyframes pn-timing-gradient {
-  from { transform: translateX(-50%); }
   to { transform: translateX(0); }
 }
 
@@ -522,9 +522,18 @@
   50%, 100% { opacity: 0; }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .pn-cursor-bar {
+    transition: background-color 160ms var(--pn-ease, ease);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pn-timing-sweep,
-  .pn-timing-cue .pn-timing-chevron {
+  .pn-timing-cue {
+    translate: -50% 0;
+  }
+
+  .pn-timing-cue[data-direction] :is(.pn-timing-chevrons, .pn-timing-chevron:nth-child(n)) {
     animation: none;
   }
 
@@ -532,7 +541,6 @@
     position: static;
     height: 100%;
     justify-content: center;
-    animation: none;
   }
 
   .pn-timing-chevron:nth-child(n + 3) {
@@ -661,10 +669,9 @@
   height: 48px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--pn-action-border);
+  border: 0;
   border-radius: 50%;
-  background: var(--pn-handle-bg);
-  color: var(--pn-handle-fg);
+  color: var(--fg);
   display: grid;
   place-items: center;
   font: inherit;
@@ -691,7 +698,7 @@
 }
 
 .pn-cursor-action:active {
-  background: color-mix(in srgb, var(--pn-handle-fg) 12%, var(--pn-handle-bg));
+  background-color: color-mix(in srgb, var(--fg) 12%, var(--glass));
 }
 
 .pn-cursor-action:focus-visible {
@@ -735,10 +742,8 @@
   transform: translateX(-50%);
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--pn-handle-bg);
-  /* App colors (not the score's ink): the pill sits on the app surface even on Always-light paper. */
+  /* App colors (not the score's ink): the pill is the app's glass even on Always-light paper. */
   color: var(--fg, #1c1b1a);
-  box-shadow: 0 0 0 1px var(--pn-action-border);
   font: 600 13px/1.3 var(--font-ui, system-ui, sans-serif);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1076,9 +1081,12 @@
   width: 28px;
   height: 72px;
   border-radius: 14px;
-  background: var(--pn-grip-bg);
-  color: var(--pn-grip-fg);
-  box-shadow: 0 0 0 3px var(--pn-paper);
+  /* Dense glass with a wide blur in every theme: notes that show through something this small only
+     compete with its arrow (U193). */
+  --glass-filter: blur(10px) saturate(1.2);
+  background-color: var(--glass-handle, var(--pn-grip-bg));
+  opacity: var(--pn-pinned, 1);
+  color: var(--glass-accent-ink, var(--pn-grip-fg));
   display: grid;
   place-items: center;
   cursor: ew-resize;
@@ -1315,14 +1323,41 @@
   right: 16px;
   bottom: 14px;
   border: 0;
-  background: var(--accent-fill, var(--accent, #2c7a43));
-  color: var(--accent-fg, #ffffff);
+  color: var(--fg);
   opacity: 0;
   transform: translateY(8px);
   pointer-events: none;
   transition:
     opacity var(--pn-medium) var(--pn-ease),
     transform var(--pn-medium) var(--pn-ease);
+}
+
+.pn-return-short {
+  display: none;
+}
+
+/* A phone: one word, so that Restart loop fits beside it on the same line. */
+@media (max-width: 640px) {
+  .pn-return > span:not(.pn-return-short) {
+    display: none;
+  }
+
+  .pn-return-short {
+    display: inline;
+  }
+}
+
+/* The narrowest phones: the longest languages leave it the arrow alone. */
+@media (max-width: 379px) {
+  .pn-return {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .pn-return-short {
+    display: none;
+  }
 }
 
 .pn-browsing .pn-return {

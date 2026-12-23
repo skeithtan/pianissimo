@@ -7,7 +7,20 @@
 /* Nothing in the header until a take fills the slot (the recorder's setup sheet leaves it empty). */
 .control:has(> .slot:empty) { display: none; }
 
-.slot { display: inline-flex; }
+.slot { display: inline-flex; min-width: 0; }
+
+/* A take's pill fades in, and out again where it was (`leaving`; TAKE_FADE_MS). */
+:is(.slot, .phoneFooter) > span {
+  animation: take-in var(--dur-base) var(--ease-standard) backwards;
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+.control[data-leaving] > .slot > span,
+.phoneFooter[data-leaving] > span,
+.slot > span[data-leaving] { opacity: 0; }
+
+@keyframes take-in {
+  from { opacity: 0; }
+}
 
 /* On the score screen a take's pill is a fill without an outline (U156). */
 :is(.slot, .phoneFooter) :is(.transport, .opening, .saved) {
@@ -72,6 +85,12 @@
 .opening { --tone: var(--accent); }
 .saved { --tone: var(--success); }
 .saved[data-interrupted] { --tone: var(--warning); }
+/* Three buttons beside a header full of modes, on an upright tablet (U192). */
+@media (max-width: 900px) {
+  :global([data-header-tools]) .saved .icon { width: 44px; }
+}
+/* No room for all three: Recordings is in the menu too. */
+:global([data-pill-short]) .saved [data-pill-list] { display: none; }
 
 .text {
   display: inline-grid;
@@ -144,6 +163,11 @@
   justify-content: center;
   min-height: var(--touch);
   padding: 7px var(--space-3);
-  background: var(--practice-surface);
+}
+/* There the pill floats over the page's music: glass in the take's own tone (U193). */
+.phoneFooter :is(.transport, .opening, .saved) {
+  background: color-mix(in srgb, var(--tone) 16%, var(--glass-clear));
+  box-shadow: var(--glass-rim);
+  backdrop-filter: var(--glass-filter);
 }
 .phoneFooter:empty { display: none; }

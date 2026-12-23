@@ -1,6 +1,7 @@
 .shell {
   display: flex;
   flex-direction: column;
+  position: relative;
   height: 100%;
   background: var(--bg);
 }
@@ -22,6 +23,9 @@
 }
 .main[data-chrome='bar'] {
   overflow-y: auto;
+  /* Under the app bar's glass (U193): the page starts, and stops for a focused control, below it. */
+  padding-top: var(--header-h);
+  scroll-padding-top: var(--header-h);
   padding-left: var(--safe-l);
   padding-right: var(--safe-r);
   padding-bottom: var(--safe-b);

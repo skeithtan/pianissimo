@@ -288,7 +288,7 @@ export function FooterMenu({
       <button
         ref={button}
         type="button"
-        class={`${styles.tool} ${menuStyles.menuButton}`}
+        class={`glass ${styles.tool} ${menuStyles.menuButton}`}
         aria-label={msg('Menu')}
         title={msg('Menu')}
         data-keeps-ahead
@@ -301,7 +301,7 @@ export function FooterMenu({
       {popover.mounted ? (
         <div
           ref={panel}
-          class={`${menuStyles.popover} ${side === 'up' ? menuStyles.up : ''}`}
+          class={`glass glass-panel ${menuStyles.popover} ${side === 'up' ? menuStyles.up : ''}`}
           role="dialog"
           aria-label={msg('Practice menu')}
           tabIndex={-1}

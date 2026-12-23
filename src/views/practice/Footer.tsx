@@ -85,7 +85,12 @@ export function StartReason({
     )
   if (!presence.mounted) return null
   return (
-    <div class={styles.stageNote} role="note" data-phase={presence.phase} inert={!show || undefined}>
+    <div
+      class={`glass glass-neutral ${styles.stageNote}`}
+      role="note"
+      data-phase={presence.phase}
+      inert={!show || undefined}
+    >
       {kept.current}
     </div>
   )
@@ -206,7 +211,7 @@ export function Footer({
               />
             </div>
             <div class={`${styles.footerSide} ${styles.footerEnd}`} data-peek={memorize || undefined}>
-              <PeekButton ui={ui} session={session} class={`${styles.tool} ${styles.peek}`} />
+              <PeekButton ui={ui} session={session} class={`glass ${styles.tool} ${styles.peek}`} />
               <div class={styles.menuSlot} inert={receded && memorize}>
                 <FooterMenu
                   onProgress={onProgress}

@@ -150,7 +150,7 @@ function Banner(p: {
   if (!presence.mounted) return null
   return (
     <div
-      class={`${notice.capsule} ${styles.banner}`}
+      class={`glass glass-neutral ${notice.capsule} ${styles.banner}`}
       data-tone={p.tone}
       data-no-icon={p.icon ? undefined : true}
       data-phase={presence.phase}
@@ -486,8 +486,12 @@ function ResultChoices({
 function availableHeight(card: HTMLElement | null): number {
   if (!card || typeof window === 'undefined') return DETAILS_MAX_HEIGHT
   const top = card.getBoundingClientRect().top
-  const stage = card.closest('[data-activity]')?.querySelector('[data-repeat-bounds]')
-  const stageTop = stage?.getBoundingClientRect().top ?? 0
+  const screen = card.closest('[data-activity]')
+  // The upright page's stage reaches on under the header (U193).
+  const stageTop = Math.max(
+    screen?.querySelector('[data-repeat-bounds]')?.getBoundingClientRect().top ?? 0,
+    screen?.querySelector('[data-testid="practice-lid"]')?.getBoundingClientRect().bottom ?? 0,
+  )
   const room = top - stageTop - DETAILS_MARGIN
   return Math.max(120, Math.min(DETAILS_MAX_HEIGHT, Math.round(room)))
 }
@@ -904,7 +908,7 @@ function ResultCard({
           data-phase={unfold}
         >
           {phone ? (
-            <header class={styles.screenHeader} data-testid="result-screen-header" {...swipe}>
+            <header class={`glass-bar ${styles.screenHeader}`} data-testid="result-screen-header" {...swipe}>
               <button
                 ref={hide}
                 type="button"
@@ -954,7 +958,7 @@ function ResultCard({
       ) : null}
       <div
         ref={row}
-        class={styles.result}
+        class={open || hasPreview ? styles.result : `glass glass-neutral ${styles.result}`}
         role="status"
         inert={full || phase === 'leaving' || undefined}
         data-expandable={hasDetails || undefined}
@@ -1034,7 +1038,7 @@ function ResultCard({
         </div>
         {hasPreview && (!open || ghost) ? (
           <div class={styles.resultWindow} data-ghost={ghost || undefined} aria-hidden="true">
-            <div class={styles.resultSheet} />
+            <div class={`glass glass-neutral ${styles.resultSheet}`} />
             <div class={styles.resultFade}>
               <div class={styles.resultPeek} data-testid={open ? undefined : 'result-details-preview'}>
                 {peek}

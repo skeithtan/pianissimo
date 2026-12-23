@@ -42,14 +42,21 @@ export function bindScoreLanguage(
   const repeat = root.querySelector('.pn-cursor-action')
   const start = root.querySelector('.pn-handle-start')
   const end = root.querySelector('.pn-handle-end')
-  const back = root.querySelector('.pn-return span')
+  const back = root.querySelector('.pn-return')
   return effect(() => {
     root.setAttribute('aria-label', msg('Score'))
     grip?.setAttribute('aria-label', options.cursorLabel ?? msg('Playhead: drag or use arrow keys'))
     repeat?.setAttribute('aria-label', options.cursorActionLabel ?? msg('Repeat from here'))
     start?.setAttribute('aria-label', msg('Passage start: drag or use arrow keys'))
     end?.setAttribute('aria-label', msg('Passage end: drag or use arrow keys'))
-    if (back) back.textContent = options.returnLabel ?? msg('Return to current position')
+    if (back) {
+      // A phone's row has room for one word (strip.css); its name stays whole.
+      const [whole, short] = back.querySelectorAll('span')
+      const label = options.returnLabel ?? msg('Return to current position')
+      back.setAttribute('aria-label', label)
+      whole!.textContent = label
+      short!.textContent = options.returnLabel ?? msg('Return')
+    }
     relabelBars(root)
   })
 }

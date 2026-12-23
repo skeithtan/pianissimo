@@ -55,10 +55,10 @@ test('adding a score opens Practice ready to listen without a piano, and keeps i
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
   await expect(page.locator('.pn-strip')).toBeVisible()
   await page.getByRole('button', { name: 'Back to Library' }).click()
-  await expect(page.getByRole('heading', { level: 2, name: 'Two Hands' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Two Hands' })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('heading', { level: 2, name: 'Two Hands' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Two Hands' })).toBeVisible()
   expect(await idbAll(page, 'pieces')).toHaveLength(INITIAL_PIECES.length + 1)
 })
 

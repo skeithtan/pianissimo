@@ -117,7 +117,13 @@ test.describe('Filipino score workflows', () => {
     await dialog.locator('button[aria-label="Isara"]').click()
     await page.getByRole('button', { name: 'Magsanay sa Ode to Joy' }).click()
     const modes = page.getByRole('radiogroup', { name: 'Paraan', exact: true })
-    await expect(modes.getByRole('radio')).toHaveText(['Makinig', 'Maghintay', 'Sabayan ang kumpas', 'Sundan'])
+    await expect(modes.getByRole('radio')).toHaveText([
+      'Makinig',
+      'Maghintay',
+      'Sabayan ang kumpas',
+      'Sundan',
+      'Isaulo',
+    ])
     await expect(modes.getByRole('radio', { name: 'Makinig' })).toBeChecked()
     await expect(page.getByRole('button', { name: 'Patugtugin', exact: true })).toBeVisible()
   })

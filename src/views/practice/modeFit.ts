@@ -1,105 +1,121 @@
 /**
- * What a tablet's or desktop's header has room for (DECISIONS U141). The four modes sit centered,
- * so both sides get the room the fuller one needs: Back and a readable title at the start, a take's
- * controls or pill in full, the connection chip as its dot and Settings at the end. Where they do
- * not fit, the header names the mode in one button instead. The chip keeps its words where enough
- * of them would show, else it is its dot.
+ * What a tablet's or desktop's header has room for (DECISIONS U141, U192). All five modes are shown
+ * wherever they fit beside Back, a few letters of the title, the connection's dot and Settings: every
+ * iPad, either way up, in every language. Only a narrower window names the mode in one button. A take
+ * never changes that: it runs in the modes' own place, and what it leaves behind stands at the end.
  *
- * Measured when the header, the modes (the language) or a take's controls change size or come and
- * go, never on a render. Nothing measured depends on the answer, so it cannot flip back.
+ * The saved take's pill takes the room the end has. Settings steps aside where the modes would have to
+ * move for it; then its Recordings button, where even Back would have no room. The connection chip has
+ * its words where a piano's name would show, and in a little less room where something is wrong with
+ * the connection; else it is its dot.
  *
- * During a take the header goes to the one button at most once: it stays with it until the take's
- * controls are gone or the header's width changes.
+ * Measured when the header, the modes (the language) or the pill change size or come and go, never on
+ * a render. Nothing measured depends on the answer, so it cannot flip back.
  */
 import type { RefObject } from 'preact'
 import { useLayoutEffect, useState } from 'preact/hooks'
 
 /** The title's readable minimum (px). */
-export const TITLE_MIN_PX = 96
-/** The narrowest chip whose words still say something; its dot below that. */
-export const CHIP_WORDS_PX = 148
-/** The connection chip as its dot, and Settings (`--touch`). */
+export const TITLE_MIN_PX = 72
+/** The narrowest chip that says which piano, and one that says there is none; the dot below that. */
+export const CHIP_NAME_PX = 200
+export const CHIP_TROUBLE_PX = 148
+/** Back, the connection chip as its dot, and Settings (`--touch`). */
 const TOUCH_PX = 48
-/** Between the chip and Settings, and a take and the chip (`--space-2`). */
+/** Between the chip or the pill and Settings (`--space-2`). */
 const TOOL_GAP_PX = 8
 /** Between the three parts of the header (`--space-3`), and Back and the title. */
 const GAP_PX = 12
 const BACK_GAP_PX = 6
+/** A button in the saved take's pill (`.saved .icon`). */
+const PILL_BUTTON_PX = 44
+const PILL_EDGES_PX = 2
+/** The mode's one button, about. */
+const MODE_BUTTON_PX = 120
 
-/** A take (0 without one) with the gap after it. */
-const takeRoom = (take: number): number => (take > 0 ? take + TOOL_GAP_PX : 0)
-
-export interface HeaderWidths {
-  /** The header without its padding. */
-  readonly inner: number
-  readonly back: number
-  /** The four modes. */
-  readonly choice: number
-  /** A take's controls or pill with all their words; 0 without one. */
-  readonly take: number
+/** Do all five modes (`choice` wide) fit in a header this wide without its padding? */
+export function choiceFits(inner: number, choice: number): boolean {
+  const start = TOUCH_PX + BACK_GAP_PX + TITLE_MIN_PX
+  return start + GAP_PX + choice + GAP_PX + TOUCH_PX + TOOL_GAP_PX + TOUCH_PX <= inner
 }
 
-export function choiceFits({ inner, back, choice, take }: HeaderWidths): boolean {
-  const start = back + BACK_GAP_PX + TITLE_MIN_PX
-  const end = takeRoom(take) + TOUCH_PX + TOOL_GAP_PX + TOUCH_PX
-  return 2 * (Math.max(start, end) + GAP_PX) + choice <= inner
+/** What the chip has room to say in tools this wide: anything, only trouble, or nothing (its dot). */
+export type ChipRoom = 'name' | 'trouble' | 'dot'
+export function chipRoom(tools: number): ChipRoom {
+  const room = tools - TOOL_GAP_PX - TOUCH_PX
+  return room >= CHIP_NAME_PX ? 'name' : room >= CHIP_TROUBLE_PX ? 'trouble' : 'dot'
 }
 
-/** Has the chip room for its words, in tools this wide with this take? */
-export function chipFits(tools: number, take: number): boolean {
-  return tools - takeRoom(take) - TOOL_GAP_PX - TOUCH_PX >= CHIP_WORDS_PX
+export interface PillRoom {
+  /** Settings stays beside the pill. */
+  readonly settings: boolean
+  /** The pill keeps its Recordings button. */
+  readonly list: boolean
 }
 
-/** An element's width with every shortened text in it shown in full. */
-function fullWidth(el: Element): number {
-  let width = el.getBoundingClientRect().width
-  for (const child of Array.from(el.querySelectorAll('*')))
-    if (child.scrollWidth > child.clientWidth && getComputedStyle(child).overflowX === 'hidden')
-      width += child.scrollWidth - child.clientWidth
-  return width
+/** What stands beside the modes (`center` wide) with a saved take's pill this wide without its words. */
+export function pillRoom(inner: number, center: number, pill: number): PillRoom {
+  const side = (inner - center) / 2 - GAP_PX
+  return {
+    settings: pill + TOOL_GAP_PX + TOUCH_PX <= side,
+    list: TOUCH_PX + GAP_PX + center + GAP_PX + pill <= inner,
+  }
 }
 
-export interface HeaderFit {
-  /** All four modes are shown, not the one button. */
+export interface HeaderFit extends PillRoom {
+  /** All five modes are shown, not the one button. */
   readonly modes: boolean
-  /** The connection chip shows its words. */
-  readonly chip: boolean
+  readonly chip: ChipRoom
+  /** The least the end of the header needs (px). */
+  readonly end: number
+}
+
+const ROOMY: HeaderFit = { modes: true, chip: 'name', settings: true, list: true, end: 0 }
+
+/** A saved take's pill in `tools`, without its words and with its Recordings button; 0 without one. */
+function pillWidth(tools: Element): number {
+  const pill = tools.querySelector<HTMLElement>('[data-saved-take]')
+  if (!pill) return 0
+  // Its parts, not the pill: that is squeezed while the header has not made room for it.
+  const parts = Array.from(pill.children, (part) => part.getBoundingClientRect().width || PILL_BUTTON_PX)
+  const words = pill.querySelector('[data-pill-words]')?.getBoundingClientRect().width ?? 0
+  return Math.ceil(parts.reduce((sum, width) => sum + width, PILL_EDGES_PX) - words)
 }
 
 /**
- * `mounted`: the header is on screen (a phone has none). In it, `[data-mode-choice]` wraps the four
- * modes at their natural width (also while hidden), and `[data-header-tools]` holds a take's
- * `[data-recording-control]`.
+ * `mounted`: the header is on screen (a phone has none). In it, `[data-mode-choice]` wraps the five
+ * modes at their natural width (also while hidden), and `[data-header-tools]` holds the saved take.
  */
 export function useModeFit(header: RefObject<HTMLElement | null>, mounted: boolean): HeaderFit {
-  const [modes, setModes] = useState(true)
-  const [chip, setChip] = useState(true)
+  const [fit, setFit] = useState(ROOMY)
   useLayoutEffect(() => {
     const el = header.current
     const tools = el?.querySelector<HTMLElement>('[data-header-tools]')
     if (!mounted || !el || !tools) return
     if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return
-    /** The header's width at which a take in progress left the modes no room. */
-    let tight = 0
     const check = () => {
       const style = getComputedStyle(el)
       const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
       const choice = el.querySelector<HTMLElement>('[data-mode-choice] > *')?.offsetWidth ?? 0
       if (!(inner > 0) || choice <= 0) return
-      const control = tools.querySelector('[data-recording-control]')
-      const take = control ? fullWidth(control) : 0
-      const fit = choiceFits({ inner, back: el.querySelector('button')?.offsetWidth ?? 0, choice, take })
-      const held = take > 0 && tight === inner
-      tight = take > 0 && (held || !fit) ? inner : 0
-      setModes(fit && !held)
-      setChip(chipFits(tools.clientWidth, take))
+      const modes = choiceFits(inner, choice)
+      const pill = pillWidth(tools)
+      const room = pill > 0 ? pillRoom(inner, modes ? choice : MODE_BUTTON_PX, pill) : ROOMY
+      const beside = room.settings ? TOOL_GAP_PX + TOUCH_PX : 0
+      const next: HeaderFit = {
+        modes,
+        chip: chipRoom(tools.clientWidth),
+        settings: room.settings,
+        list: room.list,
+        end: pill > 0 ? pill + beside - (room.list ? 0 : PILL_BUTTON_PX) : 0,
+      }
+      setFit((now) => ((Object.keys(next) as (keyof HeaderFit)[]).every((k) => now[k] === next[k]) ? now : next))
     }
     const resize = new ResizeObserver(check)
     const follow = () => {
       resize.disconnect()
-      for (const part of [el, tools, ...Array.from(el.querySelectorAll('[data-mode-choice] > *'))]) resize.observe(part)
-      const control = tools.querySelector('[data-recording-control]')
-      if (control) resize.observe(control)
+      for (const part of [el, tools, ...Array.from(el.querySelectorAll('[data-mode-choice] > *, [data-saved-take]'))])
+        resize.observe(part)
       check()
     }
     const changes = new MutationObserver(follow)
@@ -110,5 +126,5 @@ export function useModeFit(header: RefObject<HTMLElement | null>, mounted: boole
       changes.disconnect()
     }
   }, [header, mounted])
-  return { modes, chip }
+  return fit
 }

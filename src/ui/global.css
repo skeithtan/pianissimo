@@ -1,3 +1,5 @@
+@import './glass.css';
+
 /* Design tokens and base styles. Components use these custom properties. `--paper` / `--ink`
    stay light-paper colors in every theme (piano keys); the score uses `--score-*`, which
    follow the theme unless the user pins light score paper (`data-score-paper='light'`).
@@ -75,8 +77,8 @@
      own strength. */
   --score-cursor: color-mix(in srgb, var(--score-ink) 10%, transparent);
   --score-cursor-lift: contrast(1.4);
-  --score-timing-rushing: #53749b;
-  --score-timing-dragging: #a36643;
+  --score-timing-rushing: rgb(0 96 255 / 0.12);
+  --score-timing-dragging: rgb(255 96 0 / 0.12);
   --score-reminder: #ffd6e5;
   --score-reminder-firm: #ffb0cd;
 
@@ -113,18 +115,47 @@
   --color-ottava-alert: var(--danger);
   --color-loop: var(--accent);
 
-  /* The score screen's header (U154) and the notes drawn on it: the piece's, then the played part;
-     right hand, then left. */
+  /* The green that marks a loop and the chosen mode (U192) and leads the Library's cards, and the piece
+     drawn from its notes (U154): the whole of it, then the played part; right hand, then left. */
   /* A solid block that leads a page (BrowserNotices). */
   --lead: #59643b;
   --lead-fg: #ffffff;
   --lid: #d6e0c6;
+  --lid-chosen: #d6e0c6;
   --lid-note: #9fb180;
   --lid-note-left: #b9c6a1;
   --lid-played: #59643b;
   --lid-played-left: #8c9b68;
   /* A filled control on the score's surface (U155). */
   --fill: #e4e9de;
+  /* Glass (glass.css): solid here, see-through below where the browser can blur. */
+  --glass-solid: #e0e7d4;
+  --glass-clear-solid: #e9eef0;
+  --glass-ink: #1a2013;
+  --glass: var(--glass-solid);
+  --glass-clear: var(--glass-clear-solid);
+  --glass-bar: 100%;
+  --glass-filter: blur(20px) saturate(1.2);
+  --glass-filter-broad: var(--glass-filter);
+  --glass-dense: var(--bg-elevated);
+  --glass-neutral: var(--bg-elevated);
+  --glass-strong: 100%;
+  --glass-accent-solid: #7d9650;
+  --glass-accent-ink: #12180a;
+  --glass-accent: color-mix(in srgb, var(--glass-accent-solid) var(--glass-strong), transparent);
+  --glass-handle: var(--glass-accent-solid);
+  /* The Rushing and Dragging pill (U196): its hue, its words, and how much of the hue the glass keeps. */
+  --cue-rushing: #a9c6ea;
+  --cue-rushing-ink: #0c2f5e;
+  --cue-dragging: #f2bf9b;
+  --cue-dragging-ink: #642604;
+  --glass-cue: 100%;
+  --glass-handle-part: 100%;
+  --glass-muted: #353f2c;
+  --glass-danger: #a8140f;
+  --glass-card: rgb(112 132 92 / 0.17);
+  --glass-success: #1f5c23;
+  --glass-rim: 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
   /* Library rows (U157): five quiet grounds, each with its two note colors. */
   --tile-moss: #dbe4cd;
   --tile-moss-note: #8a9b62;
@@ -171,8 +202,8 @@
     --score-staff-opacity: 0.42;
     --score-cursor: color-mix(in srgb, var(--score-ink) 13%, transparent);
     --score-cursor-lift: brightness(1.3);
-    --score-timing-rushing: #a0c0de;
-    --score-timing-dragging: #edae8b;
+    --score-timing-rushing: rgb(56 124 255 / 0.18);
+    --score-timing-dragging: rgb(255 116 48 / 0.18);
     --score-reminder: #603447;
     --score-reminder-firm: #94466a;
     --bg: #0e1110;
@@ -199,11 +230,25 @@
     --lead: #4d5a37;
     --lead-fg: #f4f7ea;
     --lid: #2b3228;
+    --lid-chosen: #414c3a;
     --lid-note: #67745a;
     --lid-note-left: #4c5743;
     --lid-played: #c9d5a1;
     --lid-played-left: #8d9b73;
     --fill: #232a24;
+    --glass-solid: #30372b;
+    --glass-clear-solid: #252b2d;
+    --glass-ink: #f6faef;
+    --glass-accent-solid: #63774a;
+    --cue-rushing: #2f5180;
+  --cue-rushing-ink: #dceafd;
+  --cue-dragging: #7a4322;
+  --cue-dragging-ink: #ffe6d6;
+    --glass-accent-ink: #f8fcf0;
+    --glass-muted: #dfe8d2;
+    --glass-danger: #ffa090;
+    --glass-card: rgb(206 218 194 / 0.09);
+    --glass-success: #8fe09a;
     --tile-moss: #2a3127;
     --tile-moss-note: #a3b37a;
     --tile-moss-left: #5d6a49;
@@ -238,8 +283,8 @@
   --score-staff-opacity: 0.42;
   --score-cursor: color-mix(in srgb, var(--score-ink) 13%, transparent);
   --score-cursor-lift: brightness(1.3);
-  --score-timing-rushing: #a0c0de;
-  --score-timing-dragging: #edae8b;
+  --score-timing-rushing: rgb(56 124 255 / 0.18);
+  --score-timing-dragging: rgb(255 116 48 / 0.18);
   --score-reminder: #603447;
   --score-reminder-firm: #94466a;
   --bg: #0e1110;
@@ -266,11 +311,25 @@
   --lead: #4d5a37;
   --lead-fg: #f4f7ea;
   --lid: #2b3228;
+  --lid-chosen: #414c3a;
   --lid-note: #67745a;
   --lid-note-left: #4c5743;
   --lid-played: #c9d5a1;
   --lid-played-left: #8d9b73;
   --fill: #232a24;
+  --glass-solid: #30372b;
+  --glass-clear-solid: #252b2d;
+  --glass-ink: #f6faef;
+  --glass-accent-solid: #63774a;
+  --cue-rushing: #2f5180;
+  --cue-rushing-ink: #dceafd;
+  --cue-dragging: #7a4322;
+  --cue-dragging-ink: #ffe6d6;
+  --glass-accent-ink: #f8fcf0;
+  --glass-muted: #dfe8d2;
+  --glass-danger: #ffa090;
+  --glass-card: rgb(206 218 194 / 0.09);
+  --glass-success: #8fe09a;
   --tile-moss: #2a3127;
   --tile-moss-note: #a3b37a;
   --tile-moss-left: #5d6a49;
@@ -286,6 +345,88 @@
   --tile-wheat: #2c2b1d;
   --tile-wheat-note: #ada85f;
   --tile-wheat-left: #5f5c36;
+}
+
+/* Glass where the browser can blur what is behind it: Safari from 18, whose older, prefixed blur takes
+   no custom property. The build adds the prefix to this test, so `content-visibility`, as new there,
+   tells them apart. In the order of the palettes above: light, the system's dark, dark by choice.
+   Solid again when the learner asks the system for less transparency or more contrast. */
+@supports (backdrop-filter: blur(1px)) and (content-visibility: auto) {
+  :root {
+    /* On white paper only what passes behind shows that it is glass: notes and staff lines stay
+       recognizable, faded so the words keep their contrast, inside a bright edge (U193). */
+    --glass-filter: blur(3.5px) contrast(0.48) brightness(1.34);
+    /* The broad pieces (a bar, a panel, the open result) hold more words over more music: thicker. */
+    --glass-filter-broad: blur(8px) contrast(0.48) brightness(1.34);
+    --glass: rgb(190 206 164 / 0.42);
+    --glass-clear: rgb(233 240 245 / 0.54);
+    --glass-bar: 62%;
+    --glass-dense: rgb(255 255 255 / 0.82);
+    --glass-neutral: rgb(255 255 255 / 0.48);
+    --glass-strong: 58%;
+    --glass-handle: rgb(146 163 114 / 0.78);
+    --glass-handle-part: 78%;
+    --glass-cue: 66%;
+    --glass-rim: inset 0 0 0 1.5px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(44 50 38 / 0.17);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --glass-filter: blur(20px) saturate(1.2);
+      --glass-filter-broad: blur(28px) saturate(1.2);
+      --glass: rgb(60 69 51 / 0.54);
+      --glass-clear: rgb(44 52 58 / 0.58);
+      --glass-dense: rgb(30 36 31 / 0.84);
+      --glass-neutral: rgb(34 40 36 / 0.5);
+      --glass-accent: rgb(148 166 112 / 0.48);
+      --glass-handle: rgb(104 124 78 / 0.8);
+      --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.35);
+    }
+    /* Dark controls over a score kept on light paper: denser, or their words would not stand out. */
+    :root[data-score-paper='light']:not([data-theme='light']) {
+      --glass: rgb(58 66 49 / 0.86);
+      --glass-clear: rgb(44 52 58 / 0.86);
+      --glass-bar: 93%;
+      --glass-dense: rgb(30 36 31 / 0.92);
+      --glass-neutral: rgb(34 40 36 / 0.86);
+      --glass-accent: rgb(82 98 58 / 0.86);
+      --glass-cue: 90%;
+    }
+  }
+  :root[data-theme='dark'] {
+    --glass-filter: blur(20px) saturate(1.2);
+    --glass-filter-broad: blur(28px) saturate(1.2);
+    --glass: rgb(60 69 51 / 0.54);
+    --glass-clear: rgb(44 52 58 / 0.58);
+    --glass-dense: rgb(30 36 31 / 0.84);
+    --glass-neutral: rgb(34 40 36 / 0.5);
+    --glass-accent: rgb(148 166 112 / 0.48);
+    --glass-handle: rgb(104 124 78 / 0.8);
+    --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.35);
+  }
+  :root[data-theme='dark'][data-score-paper='light'] {
+    --glass: rgb(58 66 49 / 0.86);
+    --glass-clear: rgb(44 52 58 / 0.86);
+    --glass-bar: 93%;
+    --glass-dense: rgb(30 36 31 / 0.92);
+    --glass-neutral: rgb(34 40 36 / 0.86);
+    --glass-accent: rgb(82 98 58 / 0.86);
+    --glass-cue: 90%;
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    :root:root:root {
+      --glass: var(--glass-solid);
+      --glass-clear: var(--glass-clear-solid);
+      --glass-bar: 100%;
+      --glass-dense: var(--bg-elevated);
+      --glass-neutral: var(--bg-elevated);
+      --glass-strong: 100%;
+      --glass-accent: var(--glass-accent-solid);
+      --glass-handle: var(--glass-accent-solid);
+      --glass-handle-part: 100%;
+      --glass-cue: 100%;
+      --glass-rim: 0 0 0 1px var(--border);
+    }
+  }
 }
 
 *,
@@ -397,8 +538,8 @@ a {
   --score-staff-opacity: 1;
   --score-cursor: color-mix(in srgb, var(--score-ink) 10%, transparent);
   --score-cursor-lift: contrast(1.4);
-  --score-timing-rushing: #53749b;
-  --score-timing-dragging: #a36643;
+  --score-timing-rushing: rgb(0 96 255 / 0.12);
+  --score-timing-dragging: rgb(255 96 0 / 0.12);
   --score-reminder: #ffd6e5;
   --score-reminder-firm: #ffb0cd;
 }
@@ -413,4 +554,8 @@ a {
   --color-loop: #59643b;
   --accent-fill: #59643b;
   --accent-fg: #ffffff;
+  --glass-accent: color-mix(in srgb, #7d9650 var(--glass-strong), transparent);
+  --glass-handle: color-mix(in srgb, #92a372 var(--glass-handle-part), transparent);
+  --glass-accent-ink: #12180a;
+  --lid: #d6e0c6;
 }

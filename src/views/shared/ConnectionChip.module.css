@@ -47,6 +47,13 @@
 .chip[data-plain]:hover {
   background: var(--hover);
 }
+@media (max-width: 900px) {
+  .chip[data-plain]:not([data-dot]) {
+    gap: 6px;
+    padding-inline: 2px;
+    font-size: 0.8125rem;
+  }
+}
 
 /* Its dot alone, as wide as a touch target; assistive technology still reads the words. */
 .chip[data-dot] {

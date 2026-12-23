@@ -1,6 +1,6 @@
 /* The mode of the score screen (U141): tokens only, touch targets of 44 px or more. */
 
-/* All four modes in the header, at their natural width. Where they do not fit they stay, unseen and
+/* All five modes in the header, at their natural width. Where they do not fit they stay, unseen and
    out of the flow, to be measured (`useModeFit`). */
 .choice {
   display: flex;
@@ -55,9 +55,15 @@
   transition: background var(--dur-fast) var(--ease-standard);
 }
 .button > svg,
-.titleMode > svg {
+.chevron {
   flex: none;
   color: var(--fg-muted);
+}
+.chevron {
+  display: inline-flex;
+}
+.chevron[data-away] {
+  visibility: hidden;
 }
 .name {
   min-width: 0;
@@ -71,6 +77,9 @@
   min-height: 44px;
   padding: 0 var(--space-1);
   border-radius: var(--radius-m);
+}
+.titleButton[data-fixed] {
+  cursor: default;
 }
 .title {
   overflow: hidden;
@@ -91,10 +100,10 @@
   font-size: 0.75rem;
   line-height: var(--leading-tight);
   font-weight: 600;
-  color: color-mix(in srgb, var(--fg) 74%, var(--lid));
+  color: color-mix(in srgb, var(--fg) 74%, var(--practice-surface));
 }
 @media (hover: hover) {
-  .titleButton:hover {
+  .titleButton:not([data-fixed]):hover {
     background: var(--hover);
   }
   .button:hover::before {

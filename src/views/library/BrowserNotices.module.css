@@ -65,7 +65,8 @@
   color: var(--lead);
 }
 
-.actions a:hover {
+/* As specific as the shared button's hover, or that one's ground would win under these words. */
+.actions a:hover:not(:disabled) {
   background: color-mix(in srgb, var(--lead-fg) 88%, var(--lead));
 }
 

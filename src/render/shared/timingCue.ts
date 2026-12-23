@@ -13,7 +13,8 @@ const RESERVED_ROW_Y = -HEIGHT - 2
 /**
  * A badge above the music that tracks the playhead horizontally. The direction is written on the
  * badge and on the cursor bar only (`data-direction`, `data-timing`), never on an ancestor of the
- * score: a change restyles those two elements, not every mounted note.
+ * score: a change restyles those two elements, not every mounted note. The pill is glass in the
+ * direction's own hue (U196) and keeps its word and hue (`data-hue`) while it fades out.
  */
 export class TimingCue {
   private readonly frame: HTMLDivElement
@@ -43,14 +44,10 @@ export class TimingCue {
     this.layer = layer
     layer.setAttribute('role', 'status')
     this.bubble = doc.createElement('div')
-    this.bubble.className = 'pn-timing-cue'
+    this.bubble.className = 'glass pn-timing-cue'
     this.bubble.dataset.testid = 'timing-cue'
     this.bubble.style.width = `${WIDTH}px`
     this.bubble.style.height = `${HEIGHT}px`
-    // The gradient slides on its own layer (transform only), clipped by the badge.
-    const sweep = doc.createElement('span')
-    sweep.className = 'pn-timing-sweep'
-    sweep.setAttribute('aria-hidden', 'true')
     const signal = doc.createElement('span')
     signal.className = 'pn-timing-signal'
     signal.setAttribute('aria-hidden', 'true')
@@ -65,7 +62,11 @@ export class TimingCue {
     signal.append(arrows)
     this.label = doc.createElement('span')
     this.label.className = 'pn-timing-label'
-    this.bubble.append(sweep, signal, this.label)
+    this.bubble.append(signal, this.label)
+    // Faded out: empty again, so the next cue is announced even when it is the same one.
+    this.bubble.addEventListener('transitionend', () => {
+      if (this.direction === null) this.label.textContent = ''
+    })
     layer.append(this.bubble)
     this.frame.append(score, layer)
     host.append(this.frame)
@@ -90,7 +91,7 @@ export class TimingCue {
     } else {
       // In place before it is painted: at the view's last reported place, or hidden until the first.
       if (appearing) this.apply()
-      this.bubble.dataset.direction = direction
+      this.bubble.dataset.direction = this.bubble.dataset.hue = direction
       this.cursor.dataset.timing = direction
     }
     this.updateText()
@@ -98,8 +99,8 @@ export class TimingCue {
   }
 
   private updateText(): void {
-    this.label.textContent =
-      this.direction === null ? '' : this.direction === 'rushing' ? msg('Rushing') : msg('Dragging')
+    const [rushing, dragging] = [msg('Rushing'), msg('Dragging')]
+    if (this.direction !== null) this.label.textContent = this.direction === 'rushing' ? rushing : dragging
   }
 
   get visible(): boolean {
@@ -118,14 +119,15 @@ export class TimingCue {
   /**
    * The playhead's screen x, the viewport width and the top of the music the cue sits above (px),
    * which is the score or the current system. `room` is the free height above that music: the cue
-   * is centered in a gap too small for its usual distance. `maxY` is the viewport's bottom edge.
+   * is centered in a gap too small for its usual distance. `maxY` is the viewport's bottom edge,
+   * `minY` the highest row (the strip's own, above the score; the page has none and keeps room in it).
    * Views report it on every frame, hidden or not; only a visible cue is moved.
    */
-  place(cursorX: number, width: number, scoreTop = 0, room = Infinity, maxY = Infinity): void {
+  place(cursorX: number, width: number, scoreTop = 0, room = Infinity, maxY = Infinity, minY = RESERVED_ROW_Y): void {
     this.cursorX = cursorX
     this.width = width
     const gap = Math.max(0, Math.min(GAP, (room - HEIGHT) / 2))
-    this.cueY = Math.max(RESERVED_ROW_Y, Math.min(Math.floor(scoreTop - gap) - HEIGHT, maxY - HEIGHT))
+    this.cueY = Math.max(minY, Math.min(Math.floor(scoreTop - gap) - HEIGHT, maxY - HEIGHT))
     if (this.direction !== null) this.apply()
   }
 

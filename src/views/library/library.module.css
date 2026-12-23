@@ -454,7 +454,7 @@
   bottom: calc(-1 * var(--space-5));
   margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
   padding: var(--space-3) var(--space-5) var(--space-4);
-  background: var(--bg-elevated);
+  --bar-ground: var(--bg-elevated);
   z-index: 1;
   display: grid;
   gap: var(--space-2);

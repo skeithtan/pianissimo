@@ -119,7 +119,7 @@ test('after one online visit the app relaunches and works offline', async ({ pag
     ),
   ).toBe('offline')
   await page.reload()
-  await expect(page.getByRole('heading', { level: 2, name: 'Two Hands' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Two Hands' })).toBeVisible()
 
   // Every file of the deploy answers: each chunk (lazy views, the notation engine, backup), the
   // workers, the microphone worklet, the fonts, the piano samples, the manifest and icons.
@@ -194,5 +194,5 @@ test('an open app moves to a new deploy only where nothing is interrupted', asyn
   await context.setOffline(false)
   await expect.poll(() => buildOf(page), { timeout: 30_000 }).toBe(third)
   expect(await marker()).toBe(false)
-  await expect(page.getByRole('heading', { level: 2, name: 'Two Hands' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Two Hands' })).toBeVisible()
 })

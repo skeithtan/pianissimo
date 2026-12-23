@@ -12,6 +12,16 @@
   cursor: default;
 }
 
+/* The page runs up to the header (U193): it keeps the timing cue's room itself, over the music. */
+.pn-score-viewport[data-timing-enabled]:has(> .pn-page) {
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+
+/* Above the controls that float over the page's bottom (`--floor`, the Practice screen). */
+.pn-page .pn-return {
+  bottom: calc(14px + var(--floor, 0px));
+}
+
 /* `contain` keeps a scroll from chaining to the app while keeping the page's own rubber band
    (only `none` turns that off, in WebKit too). The page cancels no one-finger touch, so the
    learner's scroll is native: momentum and bounce included. */
