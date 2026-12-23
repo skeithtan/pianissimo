@@ -135,22 +135,30 @@
   --glass: var(--glass-solid);
   --glass-clear: var(--glass-clear-solid);
   --glass-bar: 100%;
+  --glass-repeat: var(--glass-solid);
+  --glass-dense: var(--bg-elevated);
+  --glass-result: var(--bg-elevated);
+  --glass-neutral: var(--bg-elevated);
+  /* What a piece does to what is behind it: the small ones, menus, bars, the open result, the Repeat panel, the loop's handles. */
   --glass-filter: blur(20px) saturate(1.2);
   --glass-filter-broad: var(--glass-filter);
-  --glass-dense: var(--bg-elevated);
-  --glass-neutral: var(--bg-elevated);
-  --glass-strong: 100%;
+  --glass-filter-bar: var(--glass-filter);
+  --glass-filter-result: var(--glass-filter);
+  --glass-filter-repeat: var(--glass-filter);
+  --glass-filter-handle: var(--glass-filter);
   --glass-accent-solid: #7d9650;
   --glass-accent-ink: #12180a;
-  --glass-accent: color-mix(in srgb, var(--glass-accent-solid) var(--glass-strong), transparent);
+  --glass-accent: var(--glass-accent-solid);
   --glass-handle: var(--glass-accent-solid);
+  /* The same two on a score kept on light paper. */
+  --glass-paper-accent: #7d9650;
+  --glass-paper-handle: #92a372;
   /* The Rushing and Dragging pill (U196): its hue, its words, and how much of the hue the glass keeps. */
   --cue-rushing: #a9c6ea;
   --cue-rushing-ink: #0c2f5e;
   --cue-dragging: #f2bf9b;
   --cue-dragging-ink: #642604;
   --glass-cue: 100%;
-  --glass-handle-part: 100%;
   --glass-muted: #353f2c;
   --glass-danger: #a8140f;
   --glass-card: rgb(112 132 92 / 0.17);
@@ -352,77 +360,123 @@
    tells them apart. In the order of the palettes above: light, the system's dark, dark by choice.
    Solid again when the learner asks the system for less transparency or more contrast. */
 @supports (backdrop-filter: blur(1px)) and (content-visibility: auto) {
+  /* Every number here, light and dark, is the user's own, set with sliders over the running app (U193). */
   :root {
-    /* On white paper only what passes behind shows that it is glass: notes and staff lines stay
-       recognizable, faded so the words keep their contrast, inside a bright edge (U193). */
-    --glass-filter: blur(3.5px) contrast(0.48) brightness(1.34);
-    /* The broad pieces (a bar, a panel, the open result) hold more words over more music: thicker. */
-    --glass-filter-broad: blur(8px) contrast(0.48) brightness(1.34);
-    --glass: rgb(190 206 164 / 0.42);
+    /* On white paper what passes behind is grayed and faded, so the words keep their contrast. */
+    --glass-filter: blur(3.5px) contrast(0.22) brightness(1.64) saturate(0);
+    --glass-filter-broad: blur(8px) contrast(0.22) brightness(1.64) saturate(0);
+    --glass-filter-bar: blur(12px) contrast(0.22) brightness(1.64) saturate(0);
+    --glass-filter-result: blur(8px) contrast(0.22) brightness(1.64) saturate(0);
+    --glass-filter-repeat: blur(5px) contrast(0.22) brightness(1.64) saturate(0);
+    --glass-filter-handle: blur(5px) saturate(1.2);
+    --glass: rgb(188 207 157 / 0.51);
+    --glass-repeat: rgb(184 210 142 / 0.45);
     --glass-clear: rgb(233 240 245 / 0.54);
-    --glass-bar: 62%;
-    --glass-dense: rgb(255 255 255 / 0.82);
+    --glass-bar: 60%;
+    --glass-dense: rgb(255 255 255 / 0.5);
+    --glass-result: rgb(255 255 255 / 0.7);
     --glass-neutral: rgb(255 255 255 / 0.48);
-    --glass-strong: 58%;
-    --glass-handle: rgb(146 163 114 / 0.78);
-    --glass-handle-part: 78%;
+    --glass-accent: rgb(122 152 68 / 0.63);
+    --glass-handle: rgb(144 164 106 / 0.45);
+    --glass-paper-accent: var(--glass-accent);
+    --glass-paper-handle: var(--glass-handle);
     --glass-cue: 66%;
-    --glass-rim: inset 0 0 0 1.5px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(44 50 38 / 0.17);
+    --glass-rim: inset 0 0 0 1.5px rgb(255 255 255 / 0.2), 0 0 0 1px rgb(44 50 38 / 0.1);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
-      --glass-filter: blur(20px) saturate(1.2);
-      --glass-filter-broad: blur(28px) saturate(1.2);
-      --glass: rgb(60 69 51 / 0.54);
-      --glass-clear: rgb(44 52 58 / 0.58);
-      --glass-dense: rgb(30 36 31 / 0.84);
+      --glass-filter: blur(6px) saturate(1.2);
+      --glass-filter-broad: blur(25px) saturate(1.2);
+      --glass-filter-bar: blur(29px) saturate(1.2);
+      --glass-filter-result: blur(40px) saturate(1.2);
+      --glass-filter-repeat: blur(10px) saturate(1.2);
+      --glass-filter-handle: blur(6.5px) saturate(1.2);
+      --glass: rgb(54 72 36 / 0.54);
+      --glass-repeat: rgb(54 72 36 / 0.54);
+      --glass-clear: rgb(44 52 58 / 0.45);
+      --glass-bar: 30%;
+      --glass-dense: rgb(30 36 31 / 0.39);
+      --glass-result: rgb(30 36 31 / 0.5);
       --glass-neutral: rgb(34 40 36 / 0.5);
-      --glass-accent: rgb(148 166 112 / 0.48);
-      --glass-handle: rgb(104 124 78 / 0.8);
+      --glass-accent: rgb(138 174 66 / 0.48);
+      --glass-handle: rgb(92 132 40 / 0.49);
+      --glass-cue: 64%;
       --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.35);
     }
     /* Dark controls over a score kept on light paper: denser, or their words would not stand out. */
     :root[data-score-paper='light']:not([data-theme='light']) {
+      --glass-filter: blur(20px) saturate(1.2);
+      --glass-filter-broad: blur(28px) saturate(1.2);
+      --glass-filter-bar: blur(28px) saturate(1.2);
+      --glass-filter-result: blur(28px) saturate(1.2);
+      --glass-filter-repeat: blur(20px) saturate(1.2);
+      --glass-filter-handle: blur(10px) saturate(1.2);
       --glass: rgb(58 66 49 / 0.86);
+      --glass-repeat: rgb(58 66 49 / 0.86);
       --glass-clear: rgb(44 52 58 / 0.86);
       --glass-bar: 93%;
       --glass-dense: rgb(30 36 31 / 0.92);
+      --glass-result: rgb(30 36 31 / 0.92);
       --glass-neutral: rgb(34 40 36 / 0.86);
       --glass-accent: rgb(82 98 58 / 0.86);
+      --glass-handle: rgb(104 124 78 / 0.8);
+      --glass-paper-accent: rgb(125 150 80 / 0.58);
+      --glass-paper-handle: rgb(146 163 114 / 0.78);
       --glass-cue: 90%;
     }
   }
   :root[data-theme='dark'] {
-    --glass-filter: blur(20px) saturate(1.2);
-    --glass-filter-broad: blur(28px) saturate(1.2);
-    --glass: rgb(60 69 51 / 0.54);
-    --glass-clear: rgb(44 52 58 / 0.58);
-    --glass-dense: rgb(30 36 31 / 0.84);
+    --glass-filter: blur(6px) saturate(1.2);
+    --glass-filter-broad: blur(25px) saturate(1.2);
+    --glass-filter-bar: blur(29px) saturate(1.2);
+    --glass-filter-result: blur(40px) saturate(1.2);
+    --glass-filter-repeat: blur(10px) saturate(1.2);
+    --glass-filter-handle: blur(6.5px) saturate(1.2);
+    --glass: rgb(54 72 36 / 0.54);
+    --glass-repeat: rgb(54 72 36 / 0.54);
+    --glass-clear: rgb(44 52 58 / 0.45);
+    --glass-bar: 30%;
+    --glass-dense: rgb(30 36 31 / 0.39);
+    --glass-result: rgb(30 36 31 / 0.5);
     --glass-neutral: rgb(34 40 36 / 0.5);
-    --glass-accent: rgb(148 166 112 / 0.48);
-    --glass-handle: rgb(104 124 78 / 0.8);
+    --glass-accent: rgb(138 174 66 / 0.48);
+    --glass-handle: rgb(92 132 40 / 0.49);
+    --glass-cue: 64%;
     --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.35);
   }
   :root[data-theme='dark'][data-score-paper='light'] {
+    --glass-filter: blur(20px) saturate(1.2);
+    --glass-filter-broad: blur(28px) saturate(1.2);
+    --glass-filter-bar: blur(28px) saturate(1.2);
+    --glass-filter-result: blur(28px) saturate(1.2);
+    --glass-filter-repeat: blur(20px) saturate(1.2);
+    --glass-filter-handle: blur(10px) saturate(1.2);
     --glass: rgb(58 66 49 / 0.86);
+    --glass-repeat: rgb(58 66 49 / 0.86);
     --glass-clear: rgb(44 52 58 / 0.86);
     --glass-bar: 93%;
     --glass-dense: rgb(30 36 31 / 0.92);
+    --glass-result: rgb(30 36 31 / 0.92);
     --glass-neutral: rgb(34 40 36 / 0.86);
     --glass-accent: rgb(82 98 58 / 0.86);
+    --glass-handle: rgb(104 124 78 / 0.8);
+    --glass-paper-accent: rgb(125 150 80 / 0.58);
+    --glass-paper-handle: rgb(146 163 114 / 0.78);
     --glass-cue: 90%;
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
     :root:root:root {
       --glass: var(--glass-solid);
+      --glass-repeat: var(--glass-solid);
       --glass-clear: var(--glass-clear-solid);
       --glass-bar: 100%;
       --glass-dense: var(--bg-elevated);
+      --glass-result: var(--bg-elevated);
       --glass-neutral: var(--bg-elevated);
-      --glass-strong: 100%;
       --glass-accent: var(--glass-accent-solid);
       --glass-handle: var(--glass-accent-solid);
-      --glass-handle-part: 100%;
+      --glass-paper-accent: #7d9650;
+      --glass-paper-handle: #92a372;
       --glass-cue: 100%;
       --glass-rim: 0 0 0 1px var(--border);
     }
@@ -554,8 +608,8 @@ a {
   --color-loop: #59643b;
   --accent-fill: #59643b;
   --accent-fg: #ffffff;
-  --glass-accent: color-mix(in srgb, #7d9650 var(--glass-strong), transparent);
-  --glass-handle: color-mix(in srgb, #92a372 var(--glass-handle-part), transparent);
+  --glass-accent: var(--glass-paper-accent);
+  --glass-handle: var(--glass-paper-handle);
   --glass-accent-ink: #12180a;
   --lid: #d6e0c6;
 }

@@ -892,8 +892,8 @@
   --success: var(--glass-success);
 }
 .resultCard[data-expanded][data-layout='panel'] :is(.result, .resultDetails) {
-  background: var(--glass-dense);
-  backdrop-filter: var(--glass-filter-broad);
+  background: var(--glass-result);
+  backdrop-filter: var(--glass-filter-result);
 }
 /* The paper: a layer that fades, so nothing but opacity animates. */
 .resultCard[data-opening][data-layout='panel'] .result {
@@ -1325,6 +1325,9 @@
   margin-bottom: -60px;
 }
 .repeatPanel {
+  /* Its own green and blur (U193). */
+  --glass: var(--glass-repeat);
+  --glass-filter: var(--glass-filter-repeat);
   border-radius: 30px;
 }
 .repeatRow {

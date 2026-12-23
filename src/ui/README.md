@@ -19,7 +19,8 @@ semantic inks to `.pn-strip` (including portrait), leaving the surrounding UI th
 holds controls and small print, or `glass-neutral` when it tells something (the result, a notice); `glass-under` when it holds a
 popover (the file says why); `glass-bar` for a bar a page scrolls under (`--bar-ground` is that page's color). `--glass*` are
 its flat tints and rim, `--glass-clear` the one for a piece with a hue of its own, `--glass-accent` the strong one, `--glass-filter` what the
-blur does to what is behind (little in the light, so notes show through; wide in the dark), `--glass-filter-broad` the stronger one for bars, panels and the open result,
+blur does to what is behind (on light it also grays and fades it), `--glass-filter-broad` the one for menus; bars, the open result, the Repeat panel and the loop's handles each have
+their own (`-bar`, `-result`, `-repeat`, `-handle`), all tuned by the user (U193),
 `--glass-ink` / `--glass-muted` its words: solid by default, see-through where the browser can blur. A piece with its own tint
 sets `background-color` only. Fade a glass piece by its own opacity, never its parent's: there it would have nothing to blur.
 

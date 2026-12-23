@@ -1099,9 +1099,8 @@
   width: 28px;
   height: 72px;
   border-radius: 14px;
-  /* Dense glass with a wide blur in every theme: notes that show through something this small only
-     compete with its arrow (U193). */
-  --glass-filter: blur(10px) saturate(1.2);
+  /* Its own blur, wide for its size: sharp notes behind something this small compete with its arrow (U193). */
+  --glass-filter: var(--glass-filter-handle, blur(10px) saturate(1.2));
   background-color: var(--glass-handle, var(--pn-grip-bg));
   opacity: var(--pn-pinned, 1);
   color: var(--glass-accent-ink, var(--pn-grip-fg));

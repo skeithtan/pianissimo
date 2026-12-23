@@ -39,7 +39,7 @@
   isolation: isolate;
 }
 :where(.glass-bar)::before {
-  --glass-filter: var(--glass-filter-broad);
+  --glass-filter: var(--glass-filter-bar);
   content: '';
   position: absolute;
   z-index: -1;
