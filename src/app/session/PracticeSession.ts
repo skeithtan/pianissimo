@@ -48,6 +48,7 @@ import {
   CHORD_SLIP_MS,
   DEFAULT_RHYTHM_TOLERANCE_MS,
   DEFAULT_WRONG_FEEDBACK_MS,
+  type HeardStrike,
   PlayFollower,
   PracticeEngine,
   buildTimeline,
@@ -62,7 +63,6 @@ import {
   type Timeline,
   type TransportKind,
 } from '../../core/engine'
-import { groupReached } from '../../core/audio/groups'
 import { SpotMemory, timingAccuracy, type SpotVisit } from '../../core/history'
 import { HintPedalTrigger } from '../../core/midi/hintPedal'
 import { NATURAL, labelFor, labelForMidi } from '../../core/naming'
@@ -148,7 +148,6 @@ import {
   type SnippetKind,
 } from './snippets'
 import { countInPlan } from './countIn'
-import { CursorCatchUp } from './cursorCatchUp'
 import { metronomeOn, metronomeScope } from './metronome'
 import { isPractice } from './openingMode'
 import { MemoryAnchor, memoryWindow, sameWindow, type MemoryWindow } from './memoryCover'
@@ -172,8 +171,7 @@ import type {
   Interruption,
   LadderUi,
   PiecePatch,
-  MicEstimate,
-  MicFollowerLike,
+  MicListenerLike,
   MidiBackendLike,
   ResultDetails,
   SnippetState,
@@ -287,20 +285,20 @@ interface LeadIn {
 }
 
 /**
- * Follow (DECISIONS P12) once started: its gated transport over the whole piece, the follower
- * that releases the gates, and the output it was built for ('' when it plays nothing: both hands,
- * or the microphone follows).
+ * Follow (DECISIONS P12, P43) once started: the follower that keeps the player's place, the gated
+ * transport that plays the other hand and the metronome up to it, and the output it was built for
+ * ('' when it plays nothing: both hands, or the microphone listens).
  */
 interface Following {
   readonly transport: Transport
   readonly follower: PlayFollower
   readonly timing: PerformanceTiming | null
   playing: boolean
+  /** The piece was played to its end, and is back at the start. */
+  ended: boolean
   readonly outputKey: string
-  /** Built to follow the microphone (DECISIONS P22): silent, and the piano's keys do not move it. */
+  /** Built to listen to the microphone (DECISIONS P22): silent, and the piano's keys do not move it. */
   readonly mic: boolean
-  /** Glides the drawn cursor across the transport's jumps (U162). */
-  readonly catchUp: CursorCatchUp
 }
 
 /** What the keyboard guide reads from the engine or from Follow's follower. */
@@ -330,8 +328,9 @@ interface DrillReturn {
   readonly ladderSettings: LadderSettings | null
   ui: { readonly returnText: string }
 }
-/** Estimates below this confidence never move the cursor (about 0.5 on synthetic audio; tune on recordings). */
-const MIC_CONFIDENCE = 0.5
+/** Follow: moves by more groups than this, ahead or back, take the other hand's transport there at once. */
+const PLAY_ON_GROUPS = 8
+const PLAY_BACK_GROUPS = 2
 const MIC_STARTING = 'Starting the microphone…'
 const MIC_LISTENING = 'Following through the microphone.'
 const MIC_FAILED_TEXT = 'The microphone could not be started.'
@@ -428,12 +427,10 @@ export class PracticeSession {
   #playResumable = false
   /** Follower state version drawn last (`#framePlay`). */
   #playVersion = -1
-  #playProcessing = false
-  #playAgain = false
   /** The hint pedal while the follower has the input (the engine's own detector never sees it). */
   #playPedal: HintPedalTrigger | null = null
   /** The microphone follower while Follow uses it (DECISIONS P15). */
-  #mic: MicFollowerLike | null = null
+  #mic: MicListenerLike | null = null
   /** Its status for the view: starting, following, or why it could not start. */
   #micStatus: string | null = null
   /** A piano input is connected (`setInputAvailable`). */
@@ -899,9 +896,10 @@ export class PracticeSession {
   #followBrowsedCursor(): void {
     const strip = this.#strip
     if (!strip?.isBrowsing()) return
+    const bar = strip.browsedBar?.() ?? null
     const position = strip.browsedPosition?.()
-    if (position) this.seekPosition(position)
-    this.#play?.catchUp.reset()
+    if (bar !== null) this.seek(bar)
+    else if (position) this.seekPosition(position)
     // A seek schedules the session frame. Update the view's cached position before returning
     // so it cannot briefly pan to the previous transport position.
     strip.setCursor(this.#cursorPosition(), { smooth: false })
@@ -1102,7 +1100,6 @@ export class PracticeSession {
   #followCursorAgain(): void {
     const strip = this.#strip
     if (!strip?.isBrowsing()) return
-    this.#play?.catchUp.reset()
     strip.setCursor(this.#cursorPosition(), { smooth: false })
     strip.returnToCurrent?.()
   }
@@ -1610,7 +1607,7 @@ export class PracticeSession {
         await this.#ensureMetronome()
         if (this.#startCanceled(gen) || this.#play !== p || p.playing) return
       }
-      if (mic && !(await this.#startMic(p.follower.state.position ?? ZERO))) return
+      if (mic && !(await this.#startMic())) return
       // Canceled once the microphone opened: paused as by an ordinary pause (`#pausePlay`), kept open.
       if (this.#startCanceled(gen)) return this.#mic?.pause()
       if (this.#play !== p || p.playing) return
@@ -1629,14 +1626,13 @@ export class PracticeSession {
     if (!this.#playSilent() && !this.#ensureOutputSync()) return
     if (this.#play?.playing) return
     this.#followBrowsedCursor()
-    const now = this.#deps.clock()
     const current = this.#play
     // Rebuilt for a new output at the follower's group; fresh at the engine's position.
     const position = current ? current.follower.state.position : this.#engine.state.position
-    this.#buildPlay(position, now)
+    this.#buildPlay(position)
     const built = this.#play
     if (built?.mic) {
-      if (!(await this.#startMic(built.follower.state.position ?? ZERO))) {
+      if (!(await this.#startMic())) {
         this.#process(this.#deps.clock())
         return
       }
@@ -1654,25 +1650,22 @@ export class PracticeSession {
   }
 
   /**
-   * The microphone follower (DECISIONS P15): built and opened on the first Start (the browser may
+   * The microphone's listener (DECISIONS P15): built and opened on the first Start (the browser may
    * ask for the microphone); later Starts reuse it. False, with the reason in `ui.micStatus`, when
    * it could not start: nothing plays.
    */
-  async #startMic(position: Rational): Promise<boolean> {
-    const create = this.#deps.createMicFollower
+  async #startMic(): Promise<boolean> {
+    const create = this.#deps.createMicListener
     if (!create) return false
     if (this.#mic) return true
-    // One hand: the follower listens for that hand's onset groups, the play timeline's (P22).
     const mic = create(
-      this.#model,
-      (e) => this.#onMicEstimate(mic, e),
+      (strike) => this.#onMicStrike(mic, strike),
       (reason) => this.#onMicLost(mic, reason),
-      this.#sel.hands,
     )
     this.#mic = mic
     this.#setMicStatus(MIC_STARTING)
     try {
-      await mic.start(position)
+      await mic.start()
     } catch (e) {
       if (this.#mic === mic) {
         this.#mic = null
@@ -1689,19 +1682,11 @@ export class PracticeSession {
     return true
   }
 
-  /**
-   * A position estimate from the microphone: with enough confidence, the last group at or before
-   * it is reached, so the follower releases every gate up to it (an estimate behind the current
-   * group is noise and ignored). Nothing is judged.
-   */
-  #onMicEstimate(mic: MicFollowerLike, e: MicEstimate): void {
+  /** The microphone heard keys struck: the follower decides where the player is. Nothing is judged. */
+  #onMicStrike(mic: MicListenerLike, strike: HeardStrike): void {
     const p = this.#play
-    if (this.#disposed || mic !== this.#mic || !p?.playing || e.confidence < MIC_CONFIDENCE) return
-    const i = p.follower.state.groupIndex
-    if (i === null) return
-    const g = groupReached(p.follower.timeline, e.position)
-    if (g < i) return
-    p.follower.audioReached(g, this.#deps.clock())
+    if (this.#disposed || mic !== this.#mic || !p?.playing) return
+    p.follower.heard(strike)
     this.#processPlay()
   }
 
@@ -1709,7 +1694,7 @@ export class PracticeSession {
    * The microphone stopped by itself (unplugged, taken by the system): Follow pauses with
    * the reason in the status line, and the next Start opens the microphone again.
    */
-  #onMicLost(mic: MicFollowerLike, reason: string): void {
+  #onMicLost(mic: MicListenerLike, reason: string): void {
     if (this.#disposed || mic !== this.#mic) return
     const now = this.#deps.clock()
     this.#pausePlay(now)
@@ -1734,8 +1719,8 @@ export class PracticeSession {
   }
 
   /** A new Follow transport and follower at the first group at or after `position` (null: the start). */
-  #buildPlay(position: Rational | null, now: number): void {
-    this.#disposePlay(false)
+  #buildPlay(position: Rational | null): void {
+    this.#disposePlay(false, this.#micActive())
     // Nothing plays with both hands, nor while the microphone follows (P22: no accompaniment).
     const silent = this.#playSilent()
     const mic = this.#micActive()
@@ -1752,7 +1737,7 @@ export class PracticeSession {
           sendPedals: route.automaticPedalsInHandPractice,
         })
     const startGroup = position ? groupAtOrAfter(timeline, position) : 0
-    const follower = new PlayFollower(timeline, { startGroup }, now)
+    const follower = new PlayFollower(timeline, { startGroup })
     const transport = createTransport({
       clock: this.#deps.clock,
       timers: this.#deps.timers,
@@ -1767,13 +1752,6 @@ export class PracticeSession {
         clicks: buildClickTrack(this.#model, range),
         enabled: this.#playMetronome(),
       },
-      // Re-entrant inside `releaseGate` when an early release fast-forwards (tolerated).
-      onGateReached: (gate) => {
-        const t = this.#deps.clock()
-        follower.transportArrived(gate, t)
-        this.#processPlay()
-      },
-      onRangeEnd: () => this.#onPlayEnd(),
       onInterrupted: () => this.#onOutputLost(),
       onEmit: (ev, time) => this.#onEmit(ev, time),
     })
@@ -1784,9 +1762,9 @@ export class PracticeSession {
       follower,
       timing: mic ? null : new PerformanceTiming(),
       playing: false,
+      ended: false,
       outputKey: silent ? '' : this.#outputKey,
       mic,
-      catchUp: new CursorCatchUp(),
     }
     this.#playResumable = false
     this.#playVersion = -1
@@ -1798,21 +1776,17 @@ export class PracticeSession {
     if (!p) return
     p.timing?.reset()
     if (p.follower.state.finished) {
-      p.catchUp.reset()
-      p.follower.seek(0, now)
+      p.follower.seek(0)
       p.transport.stop()
     }
     if (p.follower.state.paused) p.follower.resume(now)
     p.playing = true
+    p.ended = false
     p.transport.play(now)
-    if (this.#mic) {
-      // The estimate restarts at the current group: what was heard while paused is forgotten.
-      this.#mic.reset(p.follower.state.position ?? ZERO)
-      this.#mic.resume()
-    }
+    this.#mic?.resume()
   }
 
-  /** Pause keeps the position; the patience clock stops with the music. */
+  /** Pause keeps the place, whatever is played meanwhile. */
   #pausePlay(now: number): void {
     const p = this.#play
     if (!p?.playing) return
@@ -1832,11 +1806,9 @@ export class PracticeSession {
     const g = timeline.groups[group]
     if (!g) return false
     p.timing?.reset()
-    p.catchUp.reset()
-    // The follower first: a playing transport reports the gate at the new position at once.
-    p.follower.seek(group, now)
-    p.transport.seek(g.position)
-    this.#mic?.reset(g.position)
+    p.ended = false
+    p.follower.seek(group)
+    this.#moveTransport(p, g.position)
     this.#lastSeek = { position: g.position }
     this.#clearSounding()
     this.#processPlay()
@@ -1845,9 +1817,9 @@ export class PracticeSession {
   }
 
   /**
-   * Speed and hands once Follow was started. Speed applies live (the follower's patience follows
-   * the new timeline); new hands rebuild the transport at the same group, playing on if it
-   * played. Returns false for any other change (the ordinary path handles it).
+   * Speed and hands once Follow was started. Speed applies live; new hands rebuild the transport at
+   * the same group, playing on if it played. Returns false for any other change (the ordinary path
+   * handles it).
    */
   #selectPlay(next: Selection, reason: InterruptReason, now: number): boolean {
     const p = this.#play
@@ -1858,9 +1830,8 @@ export class PracticeSession {
       this.#bothTimeline = null
       this.#engine.reconfigure({ reason, timeline: this.#timeline, transport: 'accompaniment' }, now)
       p.transport.setMultiplier(next.multiplier)
-      p.follower.reconfigure(this.#timeline, now)
+      p.follower.reconfigure(this.#timeline)
       p.timing?.reset()
-      // The microphone follower knows no speed: it follows the order of the notes (P16).
       this.#processPlay()
       this.#process(now)
       return true
@@ -1871,7 +1842,9 @@ export class PracticeSession {
     this.#sel = next
     this.#timeline = selectionTimeline(this.#model, this.#tempo, next)
     this.#bothTimeline = null
-    this.#disposePlay(false)
+    // The microphone goes on listening: it hears keys, whichever hand is to play them.
+    this.#mic?.pause()
+    this.#disposePlay(false, true)
     this.#disposeAccompaniment()
     const startGroup = position ? groupAtOrAfter(this.#timeline, position) : 0
     this.#engine.reconfigure({ reason, timeline: this.#timeline, transport: 'accompaniment', startGroup }, now)
@@ -1885,55 +1858,51 @@ export class PracticeSession {
   }
 
   /**
-   * Drain the follower: gate releases go to the transport synchronously (a release before the
-   * transport arrives fast-forwards and re-enters through `onGateReached`), wrong presses get the
-   * gentle feedback in the next frame. How far the releases moved musical time at once is kept for
-   * the drawn cursor to glide across (U162). O(events).
+   * Drain the follower. Playing on releases the gates up to the place, so the other hand and the
+   * metronome go with the player; going back or far ahead takes the transport there. Wrong presses
+   * get the gentle feedback in the next frame. O(events).
    */
   #processPlay(): void {
     const p = this.#play
     if (!p) return
-    if (this.#playProcessing) {
-      this.#playAgain = true
-      return
-    }
-    this.#playProcessing = true
-    const from = p.playing ? p.transport.positionNow() : null
-    try {
-      for (let guard = 0; guard < 50; guard++) {
-        this.#playAgain = false
-        const events = p.follower.drainEvents()
-        for (const ev of events) {
-          if (ev.type === 'release') p.transport.releaseGate(ev.group)
-          else if (ev.type === 'accepted' && p.playing)
-            p.timing?.observe(p.follower.timeline.groups[ev.group]!, ev.time)
-          else if (ev.type === 'wrong') {
-            this.#wrongPending++
-            this.#wrongReason = 'early'
-          }
+    const groups = p.follower.timeline.groups
+    for (const ev of p.follower.drainEvents()) {
+      if (ev.type === 'moved') {
+        const on = ev.to - ev.from
+        // A step back within a chord or two is a note struck again: the other hand waits where it is.
+        if (on > PLAY_ON_GROUPS || on < -PLAY_BACK_GROUPS) {
+          p.timing?.reset()
+          this.#moveTransport(p, groups[ev.to]!.position)
+          p.transport.releaseGate(ev.to)
+        } else {
+          for (let g = ev.from + 1; g <= ev.to; g++) p.transport.releaseGate(g)
+          if (on > 0) p.timing?.observe(groups[ev.to]!, ev.time)
         }
-        if (events.length === 0 && !this.#playAgain) break
-      }
-    } finally {
-      this.#playProcessing = false
-    }
-    if (this.#disposed) return
-    if (from !== null && p.playing) {
-      const jump = p.transport.positionNow() - from
-      if (jump > 0 && !this.#deps.reducedMotion?.()) p.catchUp.jump(jump, this.#deps.clock())
+      } else if (ev.type === 'wrong') {
+        this.#wrongPending++
+        this.#wrongReason = 'early'
+      } else if (ev.type === 'ended') return this.#onPlayEnd()
     }
     this.#scheduleFrame()
     this.#scheduleTick()
   }
 
-  /** The transport played the piece's tail. Rewind and wait for Start. */
+  /** The other hand and the metronome go on from `position`, also after they had come to the end. */
+  #moveTransport(p: Following, position: Rational): void {
+    p.transport.seek(position)
+    if (p.playing && p.transport.state !== 'playing') p.transport.play(this.#deps.clock())
+  }
+
+  /** The player finished the piece and has been silent since. Rewind and wait for Start. */
   #onPlayEnd(): void {
     const p = this.#play
     if (!p) return
     const now = this.#deps.clock()
-    p.catchUp.reset()
     p.transport.stop()
+    p.follower.pause(now)
+    p.follower.seek(0)
     p.playing = false
+    p.ended = true
     this.#mic?.pause()
     this.#clearSounding()
     this.#rewindPiece()
@@ -1941,16 +1910,16 @@ export class PracticeSession {
   }
 
   /**
-   * Drop Follow's transport and follower, and close the microphone. `keepPosition`: the engine
+   * Drop Follow's transport and follower, and close the microphone unless `keepMic`. `keepPosition`: the engine
    * (paused) moves to the follower's group so a later Start continues there.
    */
-  #disposePlay(keepPosition: boolean): void {
+  #disposePlay(keepPosition: boolean, keepMic = false): void {
+    if (!keepMic) this.#disposeMic()
     const p = this.#play
     if (!p) return
     this.#play = null
     p.transport.stop()
     p.transport.dispose()
-    this.#disposeMic()
     this.#clearSounding()
     this.#lastVersion = -1
     if (!keepPosition) return
@@ -2088,6 +2057,8 @@ export class PracticeSession {
    * one. Music that has played past the loop's last note goes on at the loop's start: null too.
    */
   #cursorOnset(): Rational | null {
+    // Follow shows the bar of the note played last: what comes next is the one after it.
+    if (this.#play) return this.#play.follower.state.position
     const at = this.#cursorPosition()
     const onset = this.#onsetAtOrAfter(at)
     if (!onset || !this.#sel.range) return onset
@@ -2638,9 +2609,25 @@ export class PracticeSession {
   browseReleased(): Promise<void> {
     if (this.#disposed) return Promise.resolve()
     if (this.#browseHold) return this.start()
+    if (this.#mode === 'follow') {
+      this.#followBrowsedBar()
+      return Promise.resolve()
+    }
     // Looking elsewhere while something plays (U151): the view springs back to the cursor.
     if (this.#isPlaying() || this.#pendingRepeat) this.#followCursorAgain()
     return Promise.resolve()
+  }
+
+  /**
+   * Follow, playing or paused (U197): the bar a swipe brought to the middle is the bar the learner goes on
+   * from; playing somewhere else still moves the score there. A page scrolled only a little, with the bar
+   * being played in sight, stays as it was put until another bar is played (`PageView`).
+   */
+  #followBrowsedBar(): void {
+    const bar = this.#strip?.browsedBar?.() ?? null
+    if (bar === null) return
+    if (bar !== occAt(this.#model, this.#cursorPosition())) this.seek(bar)
+    this.#followCursorAgain()
   }
 
   /**
@@ -3403,7 +3390,7 @@ export class PracticeSession {
     }
     const now = this.#deps.clock()
     this.#engine.resetPhysical(now)
-    this.#play?.follower.resetPhysical(now)
+    this.#play?.follower.resetPhysical()
     this.#processPlay()
     this.#process(now)
   }
@@ -3622,13 +3609,13 @@ export class PracticeSession {
         }
         // Follow pauses (not while the microphone follows); Listen needs no input.
         if (!this.#play?.mic) this.#pausePlay(now)
-        this.#play?.follower.resetPhysical(now)
+        this.#play?.follower.resetPhysical()
         this.#engine.resetPhysical(now)
         break
       case 'input-reconnected':
         this.#inputDisconnected = false
         this.#engine.resetPhysical(now)
-        this.#play?.follower.resetPhysical(now)
+        this.#play?.follower.resetPhysical()
         this.#midiBackend?.resetHuman()
         break
       case 'output-disconnected':
@@ -4800,8 +4787,8 @@ export class PracticeSession {
     const previewChanged = this.#previewDirty
     this.#previewDirty = false
     const versionChanged = s.version !== this.#lastVersion || force
-    // Listen shows no targets, even before Play.
-    const quiet = this.#mode === 'listen'
+    // Listen and Follow show no targets, even before Play.
+    const quiet = this.#mode === 'listen' || this.#mode === 'follow'
     const timingEnabled = this.#timingRowEnabled()
     const timing = this.#engine.transport === 'strict' ? this.#timingDrift : this.#practiceTiming
     strip?.setTimingCue?.(timingEnabled && s.phase === 'running' ? timing.directionAt(now) : null, timingEnabled)
@@ -5042,8 +5029,8 @@ export class PracticeSession {
   }
 
   /**
-   * Follow's frame (DECISIONS P12): the follower's targets, accepted marks and keys, the timing cue
-   * and the cursor at the transport position, gliding across its jumps (U162).
+   * Follow's frame (DECISIONS P12, U197): the score view shows the bar the player is in, with no
+   * cursor and no marked notes; then the timing cue, names, the keyboard guide and progress.
    */
   #framePlay(now: number, force: boolean, p: Following): void {
     const strip = this.#strip
@@ -5057,9 +5044,10 @@ export class PracticeSession {
     if (changed) {
       this.#playVersion = f.version
       if (strip) {
-        strip.setTargets(f.targetNotes)
-        strip.setAccepted(f.acceptedNotes)
+        strip.setTargets([])
+        strip.setAccepted([])
         strip.setOttavaEmphasis([])
+        strip.setCursor(this.#cursorPosition())
       }
     }
     if (this.#wrongPending > 0) {
@@ -5068,8 +5056,6 @@ export class PracticeSession {
     }
     this.feedback.set({ visible: false, reason: 'early', pulse: this.#pulse, cue: null })
     const labelsChanging = this.#frameLabels(now, strip, s)
-    const behind = p.catchUp.behind(now)
-    strip?.setCursor(p.transport.positionNow() - behind, { smooth: false })
     this.#applyDueNotes(now)
     if (s.keyboardVisible && (changed || this.#soundingDirty)) this.#updateGuide(false, f)
     this.#soundingDirty = false
@@ -5077,13 +5063,7 @@ export class PracticeSession {
     this.#syncLock()
     this.#publishUi()
     strip?.flushFrame?.()
-    const more =
-      labelsChanging ||
-      this.#labels.fading ||
-      this.#emitQueue.length > 0 ||
-      behind > 0 ||
-      (p.playing && p.transport.holdingGate === null)
-    if (more) this.#scheduleFrame()
+    if (labelsChanging || this.#labels.fading || this.#emitQueue.length > 0) this.#scheduleFrame()
   }
 
   /**
@@ -5114,8 +5094,8 @@ export class PracticeSession {
         (activity.opening?.end ?? Infinity) + delay,
       )
     }
-    const patience = this.#play?.follower.nextDeadline() ?? null
-    if (patience !== null) at = Math.min(at, patience)
+    const end = this.#play?.follower.nextDeadline() ?? null
+    if (end !== null) at = Math.min(at, end)
     const playCueUntil = this.#play?.timing?.cueUntil
     if (this.#play?.playing && playCueUntil !== undefined && playCueUntil > now) at = Math.min(at, playCueUntil)
     if (this.#practiceTiming.cueUntil > now) at = Math.min(at, this.#practiceTiming.cueUntil)
@@ -5177,7 +5157,7 @@ export class PracticeSession {
 
   /** This app can follow the microphone here: a follower to build and a browser that can open one (P22). */
   #micPossible(): boolean {
-    return this.#deps.createMicFollower !== undefined && (this.#deps.micSupported?.() ?? true)
+    return this.#deps.createMicListener !== undefined && (this.#deps.micSupported?.() ?? true)
   }
 
   /**
@@ -5300,7 +5280,7 @@ export class PracticeSession {
     const phase: Phase | null = p
       ? p.playing
         ? 'running'
-        : p.follower.state.finished
+        : p.ended || p.follower.state.finished
           ? 'completed'
           : 'paused'
       : this.#playResumable
@@ -5434,7 +5414,7 @@ export class PracticeSession {
   }
 
   #cursorPosition(): number {
-    if (this.#play) return this.#play.transport.positionNow()
+    if (this.#play) return toNumber(this.#play.follower.state.placePosition ?? ZERO)
     if (this.#listen) return this.#listen.transport.positionNow()
     if (this.#accomp) return this.#accomp.positionNow()
     const s = this.#engine.state
@@ -5639,13 +5619,14 @@ export class PracticeSession {
     const playing = this.#isPlaying() || this.#browseHold !== null
     // Follow covers the whole piece: no repeat button (P12).
     const cursorAction = !this.#repeat && this.#mode !== 'follow' && (!playing || this.#chromeRevealed)
-    const draggable = !this.#repeat && !playing
+    const draggable = !this.#repeat && this.#mode !== 'follow' && !playing
     // A tap lands on its note whenever nothing plays, Repeat mode included (U177): there a note
     // other than the loop start is a lead-in from it, as a tapped bar is.
     const noteTaps = !playing
-    const key = `${editable}|${browse}|${cursorAction}|${draggable}|${noteTaps}`
+    const key = `${this.#mode === 'follow'}|${editable}|${browse}|${cursorAction}|${draggable}|${noteTaps}`
     if (key === this.#lockState) return
     this.#lockState = key
+    strip.setBarView?.(this.#mode === 'follow')
     strip.setLoopEditable(editable)
     strip.setBrowseEnabled(browse)
     strip.setCursorAction(cursorAction)

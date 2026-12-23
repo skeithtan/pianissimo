@@ -62,7 +62,7 @@ the page. Details: `src/app/session/README.md` and `src/render/README.md`.
   reused voice IDs in a four-staff part before hand assignment and engraving.
 - A duet has an optional `ScoreModel.duet` with the default `DuetSelection { piano, partner }`.
   Practice overlays `PieceRecord.duet` or the requested results preset. Switching reuses the
-  unfolded score, rebuilding targets, gates, guide, microphone templates and playback. Only
+  unfolded score, rebuilding targets, gates, guide, Follow's tracker and playback. Only
   the learner’s selected hands supply required pitches. An audible partner adds automatic
   events, including when both learner hands are on. Listen follows the audible parts.
 - `ComparisonContext.duet` is part of both practice and measure keys. Solo keys stay unchanged.
@@ -137,15 +137,11 @@ MIDI events and `now` (performance.now() timebase). Details and state diagram:
   labels. The session calls `markPrepared` only after persistent-label fades finish.
 - Scored: Preparing → Ready (prepared, keys and 64/66 released, hint fades done) → Running
   (first fresh press, even wrong) → Completed → restart. Reading: Running ⇄ Paused.
-- `PlayFollower` (`follow.ts`, P12): the follower of Follow over the same `Timeline`, beside
-  the unchanged engine. `input(ev)`, `tick(now)` / `nextDeadline()` (the patience release),
-  `transportArrived(i, now)`, `pause` / `resume` (paused time never counts), `seek`,
-  `reconfigure(timeline, now)` (speed or hands), `resetPhysical`, readonly `state` +
-  `drainEvents()`: `release {group, reason: complete | skipped | patience}` →
-  `transport.releaseGate(group)`, `accepted`, `wrong`, `advanced`, `key`, `finished`. A gate is
-  released when its group was played, when a press matches one of the next 2 groups (skipped
-  gates released in order), or `patienceMs(timeline, i)` (onset-to-next-onset time clamped to
-  300–2000 ms, 1000 ms for the last group) after both the arrival and a press. Records nothing.
+- `PlayFollower` (`follow.ts`, P12, P43): Follow's engine over the same `Timeline`, beside the unchanged
+  `PracticeEngine`. `input(ev)` (keys) and `heard(strike)` (the microphone) feed one `ScoreTracker`; `seek`,
+  `pause` / `resume`, `reconfigure(timeline)`, `tick(now)` / `nextDeadline()`, `resetPhysical`, readonly `state`
+  (`place`: the group struck last) + `drainEvents()`: `moved {from, to}` (either way, any distance), `wrong`,
+  `key`, `ended` (4 s after the last group).
 
 Strict transport (rhythm mode, P13): `transport: 'strict'` with `rhythm.toleranceMs` (default
 `DEFAULT_RHYTHM_TOLERANCE_MS` = 150 ms, real time). The session starts the attempt clock with
@@ -168,36 +164,27 @@ carries `onsetOffsetMs`, the first matched attack's offset, for live timing feed
 record stores the completion offset for grading and an optional differing first-attack
 offset for the review strip. The event never releases a gate in strict mode.
 
-### core/audio (worker-safe)
-The audio score follower behind Follow on an acoustic piano (DECISIONS P14 spike, P15
-wiring, P16 redesign). It follows attacks, not time: the position moves only when something is
-struck that fits an onset group near it, so a player who stops is waited for and no tempo is
-involved. `features.ts` (`SemitoneAnalyzer`) turns mono samples into the energy of each piano
-semitone every 10 ms (4096-sample frames under a skewed window; in-repo radix-2 FFT);
-`templates.ts` lists the score's onset groups (`attackGroups(model, hands?)`, the practice
-timeline's groups for both hands, or for one hand by the timeline's `n.hand` rule, P22) and the semitone energies each adds when struck (`attackTemplates`);
-`matcher.ts` (`OnsetMatcher`) opens an event when semitones rise over their baselines, scores it
-against the groups near the position (cosine of the observed rise with each group's expected
-rise over the sound already there) and keeps a Viterbi score per position, so skipped notes,
-chords arriving in parts, a jump of a few bars and getting lost are one mechanism; `index.ts`
-exposes `createAudioFollower(model, { hands? })` (`push(samples, sampleRate, time)` → the group heard last,
-its position in whole notes and a confidence; `reset(position)`; `listen()`).
-`groups.ts` (`groupReached(timeline, position)`) is the only part the session bundles.
-`protocol.ts` + `workerHandler.ts` are the worker side (`workers/follower.worker.ts` binds
-them): configure / reset / pause / resume / samples in, an estimate out each time the group
-heard last changes. `evaluate.ts` and `testkit.ts` are test support. Pure: no DOM, no Web Audio.
+### core/tracking and core/hearing (pure, worker-safe)
+Follow's two halves (DECISIONS P43, P44); each has a README.
+`core/tracking` (`ScoreTracker`): what was struck in, where the player is out. A probability for every onset
+group of the piece, all updated at each strike (`strike(time, odds[88], more?)`), so no place is out of reach
+and time alone moves nothing. `group` / `sure` / `seek(group)`; a move to a far place waits for `complete()`.
+`core/hearing`: the microphone's listener, which knows nothing of the score. `Resampler` (16 kHz) → `Ear` (a
+22,225-number network in plain TypeScript, 88 log-odds every 20 ms) → `Strikes` (attacks and their chords).
+`protocol.ts` + `workerHandler.ts` are the worker side (`workers/listener.worker.ts` binds them): samples /
+pause / resume in, strikes out. `weights.ts` is written by `scripts/follow-lab`. `testkit.ts` renders notes for
+tests.
 
 ### app/audio
-`micFollower.ts` is the browser side of the microphone follower (P15): `getUserMedia` (no echo
+`micListener.ts` is the browser side of the listener (P15): `getUserMedia` (no echo
 cancellation, noise suppression or gain control; one channel) → an `AudioContext` with the
 AudioWorklet `public/mic-processor.js` (512-sample blocks posted to the main thread) → the
-follower worker; estimates reach the session's `#onMicEstimate`, a capture that ends by itself
-or a failing worker reaches `#onMicLost`. `SessionDeps.createMicFollower` injects it (tests use
-a fake), with the selected hand (P22: one hand follows that hand's groups);
-`microphoneSupported()` (`SessionDeps.micSupported`) says whether the browser can open one at
+listener worker; strikes reach the session's `#onMicStrike`, a capture that ends by itself
+or a failing worker reaches `#onMicLost`. `SessionDeps.createMicListener` injects it (tests use
+a fake); `microphoneSupported()` (`SessionDeps.micSupported`) says whether the browser can open one at
 all. The session owns its lifetime: opened on Start in a Follow that uses the
 microphone (only without a piano input, P37), closed when
-Follow is left (also while it still opens), the hands change or the source changes.
+Follow is left (also while it still opens) or the source changes.
 
 ### core/naming
 `labelFor(note, naming)` → `{name, accidental, octave, text}` from the resolved sounding pitch
@@ -370,7 +357,7 @@ measure-number boxes are measured once with canvas `measureText` in the strip fo
 for tests). Measure numbers are placed first (`labels/numbers.ts`: raised in 3 px steps past
 engraved marks and earlier numbers) and are label obstacles.
 `StripView(host, layout, opts)` mounts the viewport ± one viewport plus an LRU of 4 detached
-segments; cursor fixed at 1/3 with transform-only score scrolling, including beyond the score
+segments; cursor fixed at 1/3 (none in Follow, which centers the bar: `setBarView`, U197) with transform-only score scrolling, including beyond the score
 ends. CSS zoom is capped so the grand staff fits vertically and the fixed signatures plus their
 fade stay left of the cursor. Overlays are class/attribute writes batched in one rAF, O(changed notes).
 Label text nodes exist only while opacity > 0; visible ones are reported via
@@ -528,12 +515,12 @@ or right) in every mode: the ones the learner plays or, in Listen, hears (`liste
 Follow record nothing and never save the resume position. `openingMode(piece, env)` derives the mode
 of older records (`rhythm`, `lastHands: 'none'`), which nothing writes any more. A piano that goes
 away only blocks Start in Wait and Keep time (`startPlan`).
-Follow (P12): Start builds a
+Follow (P12, P43, U197): Start builds a
 `#play` slot beside the engine, like Listen's: a gated transport over the whole piece (silent
 for both hands, the automatic part for one) and a `PlayFollower`. Human events then go to the
-follower instead of the engine (`#onMidi`), follower `release` events release transport gates,
-`onGateReached` → `follower.transportArrived`, and the frame draws the follower's group, the
-transport position, the timing cue and the guide. `ui.activity` is
+follower instead of the engine (`#onMidi`). Its `moved` events release the transport's gates up to the new
+group, or take the transport there when it is far or back (`#processPlay`). The view shows the bar of the
+place in the middle and nothing else (`ScoreView.setBarView`, U197). `ui.activity` is
 `'playing'`, `startAction` `'play'`; the engine waits paused. Repeat is put away meanwhile and comes
 back as it was when Follow is left.
 For MIDI input, `PerformanceTiming` compares the first attacks of consecutive recognized
@@ -545,8 +532,7 @@ each group (U129). A correct pitch rejected as early shows Rushing immediately. 
 clears the cue on a phase change or new traversal and schedules its expiry even while the
 transport waits at a gate.
 What it follows (P22, P37): without a piano input the microphone; with one, always the keys
-(`ui.follow`). Releases that move musical time at once (an early or skipping press, several groups
-heard) keep their distance in `CursorCatchUp`, and only the drawn cursor glides across it (U162). While the microphone
+(`ui.follow`). While the microphone
 follows, the transport is silent for any hand (no accompaniment, no click) and MIDI notes never
 reach the follower; a change of source pauses a started Follow (`#syncFollowSource`) and
 the next Start rebuilds it.

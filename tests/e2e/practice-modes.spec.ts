@@ -219,44 +219,47 @@ test('Follow moves with the MIDI piano, and neither it nor Listen records practi
   await chooseMode(page, 'Follow')
   const cue = page.getByTestId('timing-cue')
   const playhead = page.locator('.pn-cursor-bar')
-  const defaultColor = await playhead.evaluate((b: HTMLElement) => {
-    b.style.transition = 'none'
-    return getComputedStyle(b).backgroundColor
-  })
+  const targets = page.locator('.pn-music .pn-target')
+  // Follow shows where the player is by the bar in the middle alone (U197).
+  await expect(playhead).toHaveCSS('opacity', '0')
   await page.clock.install()
   await main(page, 'Start').click()
   await expect(main(page, 'Pause')).toBeVisible()
-  const targets = page.locator('.pn-music .pn-target:not(.pn-acc)')
-  const targetIds = () => targets.evaluateAll((els) => els.map((el) => el.getAttribute('data-n')))
-  await expect.poll(targetIds).not.toEqual([])
-  const first = await targetIds()
+  const last = page.locator('.pn-music [data-n]').last()
+  const lastX = async () => (await last.boundingBox())!.x
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 150)))
+  await page.clock.runFor(1500) // the glide to the middle
+  const first = await lastX()
   await play(page, 85)
   await page.clock.runFor(50)
-  await expect(playhead).toHaveCSS('background-color', defaultColor)
   await expect(cue).toBeHidden()
   await play(page, 60, 48)
-  await page.clock.runFor(50)
-  await expect
-    .poll(async () => {
-      const next = await targetIds()
-      return next.length > 0 && next.join(' ') !== first.join(' ')
-    })
-    .toBe(true)
+  await page.clock.runFor(400)
   await expect(cue).toBeHidden()
-  await page.clock.runFor(350)
   await play(page, 62)
   await page.clock.runFor(50)
   await expect(cue).toHaveAttribute('data-direction', 'rushing')
   await expect(cue).toBeVisible()
-  await expect(playhead).not.toHaveCSS('background-color', defaultColor)
+  expect(await lastX()).toBeCloseTo(first, 0) // still in the first bar
+  for (const keys of [[64], [65], [67, 71, 74, 43]]) {
+    await page.clock.runFor(400)
+    await play(page, ...keys)
+  }
+  await page.clock.runFor(1500)
+  await expect.poll(lastX).toBeLessThan(first - 100)
+  await expect(targets).toHaveCount(0)
+  // A swipe says where the player is: the bar it brings to the middle stays there.
+  await page.locator('.pn-strip').hover()
+  await page.mouse.wheel((await lastX()) - first + 40, 0)
+  await page.clock.runFor(1500)
+  await expect.poll(lastX).toBeCloseTo(first, 0)
   await page.clock.resume()
+  await main(page, 'Pause').click() // the header had receded
   await chooseMode(page, 'Listen')
+  await expect(playhead).toHaveCSS('opacity', '1')
   await main(page, 'Play').click()
   await expect(main(page, 'Pause')).toBeVisible()
-  await expect(targets).toHaveCount(0)
   await expect(cue).toBeHidden()
-  await expect(playhead).toHaveCSS('background-color', defaultColor)
   await page.getByRole('button', { name: 'Back to Library' }).click()
   await expect(page.locator('main')).toHaveAttribute('data-view', 'library')
   await page.waitForTimeout(500)

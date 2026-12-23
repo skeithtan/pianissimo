@@ -157,6 +157,10 @@ export class FakeStrip implements StripSink {
   setBrowseEnabled(enabled: boolean): void {
     this.browse = enabled
   }
+  barView = false
+  setBarView(on: boolean): void {
+    this.barView = on
+  }
   cursorAction = false
   setCursorAction(visible: boolean): void {
     this.cursorAction = visible

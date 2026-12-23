@@ -16,7 +16,7 @@ import { resetSharedAudioContext, sharedAudioContext } from '../../core/playback
 import type { SessionOptions } from './PracticeSession'
 import type { Selection } from './selection'
 import { FakeStrip, harness as baseHarness, testSettings, type Harness } from './testkit'
-import type { MicFollowerLike, SessionDeps, SessionSettings } from './types'
+import type { MicListenerLike, SessionDeps, SessionSettings } from './types'
 
 // Quarter = 60: one quarter (1/4) a second. Three bars: the melody in quarters, half notes under it.
 const RIGHT = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79]
@@ -50,7 +50,7 @@ class BrowsableStrip extends FakeStrip {
   }
 }
 
-interface Mic extends MicFollowerLike {
+interface Mic extends MicListenerLike {
   open: boolean
 }
 
@@ -81,13 +81,12 @@ function harness(
     options: { mode, ...opts.options },
     deps: {
       loadMetronome: async () => ({ WebAudioMetronome }) as unknown as MetronomeModule,
-      createMicFollower: () => {
+      createMicListener: () => {
         const mic: Mic = {
           open: false,
           async start() {
             mic.open = true
           },
-          reset() {},
           pause() {},
           resume() {},
           dispose() {
@@ -146,7 +145,8 @@ async function playSome(h: ModesHarness): Promise<void> {
   }
   h.frames.flush()
   expect(ui(h).playing).toBe(true)
-  expect(cursor(h)).toBeCloseTo(0.625)
+  // Follow shows the note played last, the others the music's place between two notes.
+  expect(cursor(h)).toBeCloseTo(mode === 'follow' ? 0.5 : 0.625)
 }
 
 /** Nothing of the old mode is left: nothing plays, sounds, clicks, waits, listens or animates. */
@@ -188,6 +188,7 @@ async function expectStartsFrom(h: ModesHarness, position: number): Promise<void
   expect(cursor(h)).toBeCloseTo(position)
   if (ui(h).mode === 'listen') expect(notes(h, heard)).toContain(RIGHT[position * 4])
   else if (ui(h).mode === 'time') expect(h.session.engine.timeline.start).toEqual(rat(position * 4, 4))
+  else if (ui(h).mode === 'follow') expect(h.strip.targets).toEqual([])
   else expect(h.strip.targets.map((n) => score.notes[n]!.midi)).toContain(RIGHT[position * 4])
 }
 
@@ -253,7 +254,7 @@ describe('changing mode', () => {
     // Keep time's Pause goes back to where its pass began (its attempt has no middle to go on from).
     const at = cursor(h)
     h.session.setMode(to)
-    const next = Math.ceil(at * 4 - 1e-9) / 4
+    const next = from === 'follow' ? at + 0.25 : Math.ceil(at * 4 - 1e-9) / 4
     expectStill(h, to, next)
     await expectStartsFrom(h, next)
   })

@@ -1,13 +1,7 @@
-/**
- * Test helpers for the audio follower: a deterministic additive piano-like synthesizer. Pure (no
- * Node APIs). The synthesizer deliberately differs from the follower's templates (partial
- * amplitudes, inharmonicity, per-partial decay, velocity), so tests do not match a copy.
- */
-import { PIANO_LOW } from './features'
-
+/** Test helper: a small additive piano, unlike those the listener was trained on. Pure (no Node APIs). */
 /** Decay time constant of a sounding piano string by pitch (rough: long in the bass, short in the treble). */
-export function decaySec(midi: number): number {
-  return 3 * 2 ** (-(midi - PIANO_LOW) / 24)
+function decaySec(midi: number): number {
+  return 3 * 2 ** (-(midi - 21) / 24)
 }
 
 export interface PlayedNote {
@@ -20,7 +14,7 @@ export interface PlayedNote {
 }
 
 /** Mulberry32: deterministic uniform [0, 1). */
-export function rng(seed: number): () => number {
+function rng(seed: number): () => number {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -31,7 +25,7 @@ export function rng(seed: number): () => number {
   }
 }
 
-export interface SynthOptions {
+interface SynthOptions {
   readonly sampleRate?: number
   /** Extra seconds after the last release. */
   readonly tail?: number

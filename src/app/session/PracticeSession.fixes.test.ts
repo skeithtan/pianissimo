@@ -230,7 +230,6 @@ describe('Start canceled while sounds load', () => {
     let open!: () => void
     const mic = {
       start: vi.fn(() => new Promise<void>((r) => (open = r))),
-      reset: vi.fn(),
       pause: vi.fn(),
       resume: vi.fn(),
       dispose: vi.fn(),
@@ -240,7 +239,7 @@ describe('Start canceled while sounds load', () => {
       {},
       {
         options: { mode: 'follow' },
-        deps: { createMicFollower: () => mic },
+        deps: { createMicListener: () => mic },
       },
     )
     h.session.setInputAvailable(false)
@@ -263,7 +262,6 @@ describe('Start canceled while sounds load', () => {
     h.frames.flush()
     expect(h.session.ui.get().playing).toBe(true)
     expect(mic.start).toHaveBeenCalledTimes(1)
-    expect(mic.reset).toHaveBeenCalledTimes(1)
     expect(mic.resume).toHaveBeenCalledTimes(1)
   })
 })

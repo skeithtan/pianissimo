@@ -160,7 +160,7 @@ export function MicrophoneSection() {
       </Help>
       <Help>
         {msg(
-          'Position only: wrong notes are not judged, and the microphone is closed outside Follow. The browser asks for it on the first Start. The cursor waits as long as you do and moves when it hears the next notes, at any speed. Keep the device near the piano. While the microphone follows, Pianissimo plays nothing: no other hand, no metronome.',
+          'Position only: wrong notes are not judged, and the microphone is closed outside Follow. The browser asks for it on the first Start. The score stays on the bar you are playing, at any speed, also when you stop or go back. Keep the device near the piano. While the microphone follows, Pianissimo plays nothing: no other hand, no metronome.',
         )}
       </Help>
     </Group>

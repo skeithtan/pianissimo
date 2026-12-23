@@ -1,21 +1,21 @@
 /**
- * Follow through the microphone (P15, P16, P22). The real AudioWorklet,
- * follower worker and session run without MIDI or a Settings visit. Only the microphone is
- * replaced: `getUserMedia` returns a stream that plays a synthesized performance of the seeded
- * piece, with a stop in the middle, so the cursor has both something to follow and something to
- * wait for.
+ * Follow through the microphone (P15, P43, U197). The real AudioWorklet, listener worker and session run
+ * without MIDI or a Settings visit. Only the microphone is replaced: `getUserMedia` returns a stream
+ * that plays a synthesized performance of the seeded piece, with a stop in the middle and the first bar
+ * played once more at the end, so the view has something to follow, to wait for and to go back to.
  */
 import { expect, test, type Page } from '../browser-test'
-import { perform } from '../../src/core/audio/evaluate'
-import { attackGroups } from '../../src/core/audio/templates'
-import { renderNotes } from '../../src/core/audio/testkit'
+import { buildTimeline } from '../../src/core/engine'
+import { renderNotes, type PlayedNote } from '../../src/core/hearing/testkit'
 import { DEFAULT_SETTINGS } from '../../src/core/model/settings'
+import { lt } from '../../src/core/music/rational'
 import { importFixture } from '../unit/import/fixtures'
 import { chooseMode, openFooterMenu, openSeededPractice, seedPiece } from './practice-helpers'
 
 const SAMPLE_RATE = 48000
-/** Seconds of silence before the first note, and of the stop before the fourth group. */
+/** Seconds of silence before the first note, between two notes, and of the stop before the second bar. */
 const LEAD = 3
+const STEP = 0.8
 const STOP = 4
 
 declare global {
@@ -25,23 +25,42 @@ declare global {
   }
 }
 
-/** The performance as base64 16-bit PCM, the pitches of each onset group and when each is struck. */
-async function playing(): Promise<{ pcm: string; groups: number[][]; times: number[]; pitches: number[] }> {
+interface Performance {
+  /** Base64 16-bit PCM. */
+  readonly pcm: string
+  /** Bar of each note of the score (0-based). */
+  readonly bars: number[]
+  /** When the second bar begins, and the first one once more (seconds). */
+  readonly second: number
+  readonly again: number
+}
+
+async function playing(): Promise<Performance> {
   const { model } = (await importFixture('two-hands.musicxml')).package
-  const perf = perform(model, model.tempo, {
-    factor: 1,
-    lead: LEAD,
-    jitter: 0,
-    hesitations: [{ at: 0.5, seconds: STOP, held: true }],
-  })
-  const audio = renderNotes(perf.notes, { sampleRate: SAMPLE_RATE })
-  const pcm = new Int16Array(audio.length)
-  for (let i = 0; i < audio.length; i++) pcm[i] = Math.max(-32768, Math.min(32767, Math.round(audio[i]! * 32767)))
+  const { groups } = buildTimeline(model, { hands: 'both', range: null, multiplier: 1 })
+  const line = model.occurrences[1]!.start
+  const first = groups.filter((g) => lt(g.position, line))
+  const notes: PlayedNote[] = []
+  let at = LEAD
+  const strike = (g: (typeof groups)[number]) => {
+    for (const midi of g.pitches) notes.push({ midi, start: at, end: at + STEP, velocity: 0.7 })
+    at += STEP
+  }
+  first.forEach(strike)
+  const second = (at += STOP)
+  groups.slice(first.length).forEach(strike)
+  const again = (at += 1)
+  first.forEach(strike)
+  const audio = renderNotes(notes, { sampleRate: SAMPLE_RATE, tail: 6 })
+  const pcm = Int16Array.from(audio, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32767))))
   return {
     pcm: Buffer.from(pcm.buffer).toString('base64'),
-    groups: attackGroups(model).map((g) => [...g.pitches]),
-    times: perf.onsets.map((o) => o.time),
-    pitches: model.notes.map((n) => n.midi),
+    bars: groups.reduce<number[]>((bars, g) => {
+      for (const n of g.notes) bars[n] = lt(g.position, line) ? 0 : 1
+      return bars
+    }, []),
+    second,
+    again,
   }
 }
 
@@ -86,45 +105,34 @@ async function installFakeMicrophone(page: Page, pcm: string): Promise<void> {
 
 interface Snapshot {
   /** Seconds of the performance the fake microphone has played. */
-  heard: number
-  /** Pitches of the notes at the cursor (the group expected next), ascending. */
-  targets: number[]
-  timingDirection: string | null
+  readonly heard: number
+  /** The bar whose notes are around the middle of the stage. */
+  readonly bar: number
 }
 
-/** Capture elapsed time, the cursor's targets, and the cue in the same page evaluation. */
-function snapshot(page: Page, pitches: readonly number[]): Promise<Snapshot> {
-  return page.evaluate(
-    (pitches) => ({
+function snapshot(page: Page, bars: readonly number[]): Promise<Snapshot> {
+  return page.evaluate((bars) => {
+    const stage = document.querySelector('.pn-strip')!.getBoundingClientRect()
+    const xs: number[][] = [[], []]
+    for (const el of document.querySelectorAll('.pn-music [data-n]')) {
+      const bar = bars[Number((el.getAttribute('data-n') ?? '').split(' ')[0])]
+      const box = el.getBoundingClientRect()
+      if (bar !== undefined && box.width > 0) xs[bar]!.push(box.x + box.width / 2)
+    }
+    const off = xs.map((x) => Math.abs((Math.min(...x) + Math.max(...x)) / 2 - (stage.x + stage.width / 2)))
+    return {
       heard: window.__micStartedAt === undefined ? -1 : (performance.now() - window.__micStartedAt) / 1000,
-      timingDirection: document.querySelector('[data-testid="timing-cue"]')?.getAttribute('data-direction') ?? null,
-      targets: [
-        ...new Set(
-          [...document.querySelectorAll('.pn-music .pn-target:not(.pn-acc)')].flatMap((el) =>
-            (el.getAttribute('data-n') ?? '')
-              .split(' ')
-              .filter(Boolean)
-              .map((n) => pitches[Number(n)]!),
-          ),
-        ),
-      ].sort((a, b) => a - b),
-    }),
-    pitches,
-  )
+      bar: off[0]! < off[1]! ? 0 : 1,
+    }
+  }, bars)
 }
 
-/**
- * For polls whose sample time matters: every 100 ms, not Playwright's default back-off to one
- * poll a second, which is coarser than the windows below.
- */
+/** For polls whose sample time matters: every 100 ms, not Playwright's default back-off to one a second. */
 const OFTEN = { timeout: 20_000, intervals: [100] }
 
-test('the cursor follows an acoustic piano through the microphone and waits while the player stops', async ({
-  page,
-}) => {
+test('the bar being played is in the middle, with no cursor: on, through a stop, and back', async ({ page }) => {
   test.setTimeout(120_000)
-  const { pcm, groups, times, pitches } = await playing()
-  expect(groups.length).toBe(6)
+  const { pcm, bars, second, again } = await playing()
   await installFakeMicrophone(page, pcm)
   // No MIDI anywhere and the default settings (the metronome on, to check it stays silent): the
   // microphone stands in for the piano without a visit to Settings.
@@ -138,33 +146,19 @@ test('the cursor follows an acoustic piano through the microphone and waits whil
   await expect(start).toBeEnabled()
   await start.click()
   await expect(page.getByRole('status').filter({ hasText: 'Following through the microphone.' })).toBeVisible()
+  await expect(page.locator('.pn-cursor-bar')).toHaveCSS('opacity', '0')
+  await expect(page.locator('.pn-music .pn-target')).toHaveCount(0)
 
-  // Each poll keeps the snapshot it took, so the checks after it look at the sample that ended it
-  // (time and cursor read together) rather than at a later read.
-  let now = await snapshot(page, pitches)
-  const take = async (): Promise<Snapshot> => (now = await snapshot(page, pitches))
+  let now = await snapshot(page, bars)
+  const take = async (): Promise<Snapshot> => (now = await snapshot(page, bars))
+  expect(now.bar).toBe(0)
 
-  // Before the first note the cursor stays at the first group.
-  await expect.poll(async () => (await take()).heard, OFTEN).toBeGreaterThan(0.5)
-  expect(now.heard).toBeLessThan(times[0]!)
-  expect(now.targets).toEqual(groups[0])
-
-  // The first three groups are played a second apart: after each the cursor is at the next. The
-  // poll that first sees it at the fourth group comes at most 100 ms (plus a round trip) after.
-  await expect.poll(async () => (await take()).targets, OFTEN).toEqual(groups[3])
-  expect(now.heard).toBeGreaterThan(times[2]!)
-  expect(now.heard).toBeLessThan(times[2]! + 1)
-
-  // The player stops with the keys held: the cursor waits, however long the chord rings. The
-  // sample that ends this poll falls in the last half second before the player resumes.
-  await expect.poll(async () => (await take()).heard, OFTEN).toBeGreaterThan(times[3]! - 0.5)
-  expect(now.heard).toBeLessThan(times[3]!)
-  expect(now.targets).toEqual(groups[3])
-
-  // Resuming several seconds behind the written pace still just moves the cursor.
-  await expect.poll(async () => (await take()).targets, OFTEN).toEqual(groups[4])
-  expect(now.timingDirection).toBeNull()
-  await expect.poll(async () => (await take()).targets, { timeout: 20_000 }).toEqual(groups[5])
-  await expect(start).toBeVisible({ timeout: 20_000 })
-  expect((await take()).heard).toBeGreaterThan(times[5]!)
+  // The player stops with the keys held: the view waits, and goes on with the first note of the bar.
+  await expect.poll(async () => (await take()).bar, OFTEN).toBe(1)
+  expect(now.heard).toBeGreaterThan(second)
+  expect(now.heard).toBeLessThan(second + 1.5)
+  // Back to the beginning: within a few notes.
+  await expect.poll(async () => (await take()).bar, OFTEN).toBe(0)
+  expect(now.heard).toBeGreaterThan(again)
+  expect(now.heard).toBeLessThan(again + 4 * STEP)
 })

@@ -1,20 +1,21 @@
 /**
- * The microphone in Follow (DECISIONS P15, P16, P22): the session opens it on Start, turns its
- * position estimates into gate releases, and closes it when Follow is left. Only without a piano:
- * with one, Follow follows its keys (P37).
+ * The microphone in Follow (DECISIONS P15, P16, P22, P43): the session opens it on Start, hands the
+ * keys it hears to the follower, and closes it when Follow is left. Only without a piano: with one,
+ * Follow follows its keys (P37).
  */
 import { describe, expect, it } from 'vitest'
+import { END_REST_MS, type HeardStrike } from '../../core/engine'
 import { buildScore } from '../../core/engine/testkit'
 import type { PracticeMode } from '../../core/model/practice'
 import { DEFAULT_SETTINGS } from '../../core/model/settings'
 import type { ScoreModel } from '../../core/model/score'
-import { type Rational, ZERO, rat } from '../../core/music/rational'
+import { KEYS, KEY_LOW } from '../../core/tracking/tracker'
 import { harness, testSettings, type Harness } from './testkit'
 import type { MetronomeModule } from '../../core/playback'
 import { FakeAudioContext } from '../../core/playback/fakeWebAudio'
 import { resetSharedAudioContext, sharedAudioContext } from '../../core/playback/webaudio/context'
 import type { Selection } from './selection'
-import type { MicEstimate, MicFollowerLike, SessionDeps } from './types'
+import type { MicListenerLike, SessionDeps } from './types'
 
 // Quarter = 60: one quarter (a quarter of a whole note) per second; group k at k/4.
 const melody = buildScore({
@@ -31,23 +32,18 @@ const offBeats = buildScore({
   bars: 2,
 })
 
-class FakeMic implements MicFollowerLike {
+class FakeMic implements MicListenerLike {
   calls: string[] = []
-  started: Rational | null = null
   disposed = false
   fail: Error | null = null
   constructor(
-    readonly onEstimate: (e: MicEstimate) => void,
+    readonly onStrike: (strike: HeardStrike) => void,
     readonly onLost: (reason: string) => void,
-    readonly hands?: 'both' | 'right' | 'left',
+    readonly now: () => number,
   ) {}
-  async start(position: Rational): Promise<void> {
+  async start(): Promise<void> {
     this.calls.push('start')
     if (this.fail) throw this.fail
-    this.started = position
-  }
-  reset(position: Rational): void {
-    this.calls.push(`reset ${position.n}/${position.d}`)
   }
   pause(): void {
     this.calls.push('pause')
@@ -59,8 +55,11 @@ class FakeMic implements MicFollowerLike {
     this.disposed = true
     this.calls.push('dispose')
   }
-  hear(position: number, confidence = 0.9): void {
-    this.onEstimate({ position, confidence })
+  /** The listener is fairly sure of these keys, and of no other. */
+  hear(...keys: number[]): void {
+    const odds = new Float32Array(KEYS).fill(-3)
+    for (const k of keys) odds[k - KEY_LOW] = 8 // a note heard clearly
+    this.onStrike({ time: this.now(), odds, more: false })
   }
 }
 
@@ -75,11 +74,11 @@ function micHarness(
   } = {},
 ) {
   const mics: FakeMic[] = []
-  const h = harness(model, opts.selection ?? {}, {
+  const h: Harness = harness(model, opts.selection ?? {}, {
     options: { mode: opts.mode ?? 'wait' },
     deps: {
-      createMicFollower: (_model: ScoreModel, onEstimate, onLost, hands) => {
-        const mic = new FakeMic(onEstimate, onLost, hands)
+      createMicListener: (onStrike, onLost) => {
+        const mic = new FakeMic(onStrike, onLost, h.clock.clock)
         if (opts.fail) mic.fail = opts.fail
         mics.push(mic)
         return mic
@@ -88,7 +87,15 @@ function micHarness(
     },
   })
   if (!opts.piano) h.session.setInputAvailable(false)
-  return { h, mics, mic: () => mics[mics.length - 1]! }
+  /** Strikes heard half a second apart. */
+  const hear = (...notes: number[]) => {
+    for (const n of notes) {
+      h.step(500)
+      mics[mics.length - 1]!.hear(n)
+      h.frames.flush()
+    }
+  }
+  return { h, mics, mic: () => mics[mics.length - 1]!, hear }
 }
 
 async function follow(h: Harness): Promise<void> {
@@ -98,140 +105,89 @@ async function follow(h: Harness): Promise<void> {
 }
 
 describe('Follow through the microphone', () => {
-  it('Start opens the microphone at the first group and follows its estimates', async () => {
-    const { h, mics, mic } = micHarness()
+  it('Start opens the microphone and follows what it hears', async () => {
+    const { h, mics, mic, hear } = micHarness()
     await follow(h)
     expect(mics.length).toBe(1)
-    expect(mic().started).toEqual(ZERO)
-    expect(mic().calls).toEqual(['start', 'reset 0/1', 'resume'])
-    expect(h.session.ui.get().micStatus).toBe('Following through the microphone.')
-    expect(h.session.ui.get().playing).toBe(true)
-    expect(h.strip.targets).toEqual([0])
-    h.step(2000)
-    expect(h.strip.cursor).toBe(0)
-    mic().hear(0.001)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([1])
+    expect(mic().calls).toEqual(['start', 'resume'])
+    expect(h.session.ui.get()).toMatchObject({ playing: true, micStatus: 'Following through the microphone.' })
+    expect(h.strip).toMatchObject({ cursor: 0, targets: [], barView: true })
+    hear(60, 62)
+    expect(h.strip.cursor).toBe(0.25)
+    // Nothing heard: nothing moves.
+    h.step(20000)
+    expect(h.strip.cursor).toBe(0.25)
+    mic().hear()
     h.step(500)
-    expect(h.strip.cursor).toBeCloseTo(0.125)
-    h.step(600)
-    // Holding at the next onset until the microphone hears it.
-    expect(h.strip.cursor).toBeCloseTo(0.25)
-    mic().hear(0.26)
-    h.step(500)
-    expect(h.strip.cursor).toBeCloseTo(0.375)
-  })
-
-  it('ignores low confidence and estimates behind the current group', async () => {
-    const { h, mic } = micHarness()
-    await follow(h)
-    mic().hear(0.3, 0.2)
-    h.step(500)
-    expect(h.strip.cursor).toBe(0)
-    mic().hear(-0.5)
-    h.step(500)
-    expect(h.strip.cursor).toBe(0)
-    mic().hear(0.3)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([2])
-  })
-
-  it('follows fast and slow microphone performances without timing cues', async () => {
-    const { h, mic } = micHarness()
-    await follow(h)
-    mic().hear(0)
-    h.step(100)
-    mic().hear(0.25)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([2])
+    expect(h.strip.cursor).toBe(0.25)
+    // Notes left out, then back to the beginning.
+    hear(69, 71)
+    expect(h.strip.cursor).toBe(1.5)
+    hear(60, 62)
+    h.step(200)
+    expect(h.strip.cursor).toBe(0.25)
+    // The tempo of what a microphone hears is not judged.
     expect(h.strip.timingCue).toBeNull()
-    h.step(3000)
-    mic().hear(0.5)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([3])
-    expect(h.strip.timingCue).toBeNull()
+    expect(h.strip.timingCalls.every((c) => c.direction === null)).toBe(true)
   })
 
-  it('an estimate past several groups releases them all in order', async () => {
-    const { h, mic } = micHarness()
+  it('silence after the end rewinds the piece and pauses the microphone', async () => {
+    const { h, mic, hear } = micHarness()
     await follow(h)
-    mic().hear(0.51)
-    h.frames.flush()
-    // The targets are there at once; the drawn cursor glides after them (U162).
-    expect(h.strip.targets).toEqual([3])
-    expect(h.strip.cursor).toBeLessThan(0.1)
-    h.step(400)
-    expect(h.strip.cursor).toBeGreaterThan(0.5)
-    h.step(1100)
-    expect(h.strip.cursor).toBeCloseTo(0.75)
-  })
-
-  it('an estimate at the end rewinds the piece and pauses the microphone follower', async () => {
-    const { h, mic } = micHarness()
-    await follow(h)
-    mic().hear(5)
-    h.step(6000)
-    expect(h.session.ui.get().playing).toBe(false)
-    expect(h.session.ui.get().phase).toBe('completed')
-    expect(h.strip.wrappedTo).toBe(0)
-    expect(h.strip.cursor).toBe(0)
+    hear(69, 71, 72)
+    h.step(END_REST_MS + 100)
+    expect(h.session.ui.get()).toMatchObject({ playing: false, phase: 'completed' })
+    expect(h.strip).toMatchObject({ wrappedTo: 0, cursor: 0 })
     expect(mic().calls.at(-1)).toBe('pause')
   })
 
-  it('pause and resume freeze and restart the estimate; a seek restarts it there', async () => {
-    const { h, mic } = micHarness()
+  it('what is heard while paused moves nothing; Start listens again; a seek goes there', async () => {
+    const { h, mic, hear } = micHarness()
     await follow(h)
-    mic().hear(0.26)
-    h.step(100)
+    hear(60, 62)
     h.session.pause()
     expect(mic().calls.at(-1)).toBe('pause')
-    mic().hear(0.6)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([2])
+    hear(64)
+    expect(h.strip.cursor).toBe(0.25)
     await h.session.start()
-    expect(mic().calls.slice(-2)).toEqual(['reset 1/2', 'resume'])
+    expect(mic().calls).toEqual(['start', 'resume', 'pause', 'resume'])
     h.session.seek(1)
     h.frames.flush()
-    expect(mic().calls.at(-1)).toBe('reset 1/1')
+    expect(h.strip.cursor).toBe(1)
     expect(h.session.ui.get().playing).toBe(true)
+    hear(67, 69)
+    expect(h.strip.cursor).toBe(1.25)
   })
 
-  it('a speed change leaves the follower alone; new hands reopen it for those hands', async () => {
-    const { h, mics, mic } = micHarness()
+  it('a new speed or new hands: the same microphone goes on, from the same place', async () => {
+    const { h, mics, mic, hear } = micHarness()
     await follow(h)
-    mic().hear(0.26)
-    h.frames.flush()
-    const calls = mic().calls.length
+    hear(60, 62)
     h.session.setSelection({ hands: 'both', multiplier: 0.8 })
-    // The follower follows the order of the notes, at any speed: nothing to tell it, and it
-    // goes on from where the player is.
-    expect(mic().calls.length).toBe(calls)
     expect(h.session.ui.get().playing).toBe(true)
-    mic().hear(0.51)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([3])
-    expect(mics[0]!.hands).toBe('both')
-    // One hand (P22): the microphone still follows, now that hand's notes only.
+    hear(64)
+    expect(h.strip.cursor).toBe(0.5)
     h.session.setSelection({ hands: 'right', multiplier: 0.8 })
     await h.session.start()
     h.frames.flush()
-    expect(mics[0]!.disposed).toBe(true)
-    expect(mics.length).toBe(2)
-    expect(mic().hands).toBe('right')
-    expect(mic().started).toEqual(rat(3, 4))
+    expect(mics.length).toBe(1)
+    expect(mic().disposed).toBe(false)
     expect(h.session.ui.get()).toMatchObject({ playing: true, micStatus: 'Following through the microphone.' })
+    hear(65, 67)
+    expect(h.strip.cursor).toBe(1)
+    h.session.setMode('wait')
+    expect(mic().disposed).toBe(true)
   })
 
   it.each(['listen', 'wait', 'time'] as const)('changing to %s closes the microphone', async (mode) => {
-    const { h, mic } = micHarness()
+    const { h, mic, hear } = micHarness()
     await follow(h)
-    mic().hear(0.26)
-    h.step(500)
+    hear(60, 62)
     h.session.setMode(mode)
     expect(mic().disposed).toBe(true)
     expect(h.session.ui.get()).toMatchObject({ mode, playing: false, micStatus: null })
     // A late word from it changes nothing.
-    mic().hear(0.8)
+    hear(65)
     mic().onLost('gone')
     h.step(1000)
     expect(h.strip.cursor).toBeCloseTo(0.5)
@@ -296,7 +252,7 @@ describe('Follow through the microphone', () => {
       h.frames.flush()
       expect(mics[0]!.disposed).toBe(true)
       expect(mics[0]!.calls).not.toContain('resume')
-      expect(mic().calls).toEqual(['start', 'reset 0/1', 'resume'])
+      expect(mic().calls).toEqual(['start', 'resume'])
       expect(h.session.ui.get()).toMatchObject({ mode: 'follow', playing: true })
     } finally {
       FakeMic.prototype.start = start
@@ -308,8 +264,9 @@ describe('Follow through the microphone', () => {
     expect(h.session.ui.get()).toMatchObject({ follow: 'piano', pianoConnected: true, micSupported: true })
     await h.session.start()
     h.tap(60)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([1])
+    h.step(500)
+    h.tap(62)
+    expect(h.strip.cursor).toBe(0.25)
     expect(mics).toHaveLength(0)
   })
 
@@ -324,7 +281,7 @@ describe('Follow through the microphone', () => {
   })
 
   it('without a piano Follow uses the microphone (P22)', async () => {
-    const { h, mics, mic } = micHarness(melody, { mode: 'follow' })
+    const { h, mics, hear } = micHarness(melody, { mode: 'follow' })
     expect(h.session.ui.get()).toMatchObject({
       mode: 'follow',
       hands: 'both',
@@ -339,11 +296,9 @@ describe('Follow through the microphone', () => {
     await h.session.start()
     h.frames.flush()
     expect(mics.length).toBe(1)
-    expect(mic().hands).toBe('both')
     expect(h.session.ui.get()).toMatchObject({ playing: true, micStatus: 'Following through the microphone.' })
-    mic().hear(0.26)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([2])
+    hear(60, 62)
+    expect(h.strip.cursor).toBe(0.25)
   })
 
   it.each([
@@ -392,19 +347,14 @@ describe('Follow through the microphone', () => {
   })
 
   it('one hand with the microphone follows that hand only and plays nothing (DECISIONS P22)', async () => {
-    const { h, mic } = micHarness(offBeats, { selection: { hands: 'left' }, mode: 'follow' })
+    const { h, hear } = micHarness(offBeats, { selection: { hands: 'left' }, mode: 'follow' })
     expect(h.session.ui.get()).toMatchObject({ mode: 'follow', startEnabled: true, hands: 'left' })
     await h.session.start()
     h.frames.flush()
-    expect(mic().hands).toBe('left')
-    expect(mic().started).toEqual(rat(1, 8))
     expect(h.session.ui.get().playing).toBe(true)
-    // Notes are numbered in score order: the left hand's are the odd ones.
-    expect(h.strip.targets).toEqual([1])
-    // The left hand's second group, at 3/8, is reached exactly: its third (note 5) is next.
-    mic().hear(0.375)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([5])
+    expect(h.strip.cursor).toBe(0.125)
+    hear(48, 50)
+    expect(h.strip.cursor).toBe(0.375)
     h.step(4000)
     // No accompaniment: the right hand is never sent to the piano.
     expect(h.backend.ons()).toEqual([])
@@ -421,24 +371,23 @@ describe('Follow through the microphone', () => {
   })
 
   it('a piano connecting while the microphone follows pauses it; Start follows the piano from there', async () => {
-    const { h, mics, mic } = micHarness(melody, { mode: 'follow' })
+    const { h, mics, mic, hear } = micHarness(melody, { mode: 'follow' })
     await h.session.start()
-    mic().hear(0.26)
-    h.frames.flush()
+    hear(60, 62)
     h.session.setInputAvailable(true)
     expect(mic().disposed).toBe(true)
     expect(h.session.ui.get()).toMatchObject({ mode: 'follow', playing: false, follow: 'piano', micStatus: null })
-    expect(h.strip.targets).toEqual([2])
     await h.session.start()
     h.frames.flush()
     expect(mics.length).toBe(1)
     h.tap(64)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([3])
+    h.step(500)
+    h.tap(65)
+    expect(h.strip.cursor).toBe(0.75)
   })
 
   it('a piano unplugged while Follow follows it pauses; Start opens the microphone', async () => {
-    const { h, mics, mic } = micHarness(melody, { piano: true })
+    const { h, mics, mic, hear } = micHarness(melody, { piano: true })
     await follow(h)
     h.tap(60)
     h.frames.flush()
@@ -449,7 +398,10 @@ describe('Follow through the microphone', () => {
     await h.session.start()
     h.frames.flush()
     expect(mics.length).toBe(1)
-    expect(mic().started).toEqual(rat(1, 4))
+    expect(h.strip.cursor).toBe(0.25)
+    mic().hear(62)
+    hear(64)
+    expect(h.strip.cursor).toBe(0.5)
     expect(h.session.ui.get().playing).toBe(true)
   })
 
@@ -461,10 +413,9 @@ describe('Follow through the microphone', () => {
   })
 
   it('a microphone that stops by itself pauses Follow with the reason; Start opens it again', async () => {
-    const { h, mics, mic } = micHarness()
+    const { h, mics, mic, hear } = micHarness()
     await follow(h)
-    mic().hear(0.26)
-    h.frames.flush()
+    hear(60, 62)
     mic().onLost('The microphone stopped. Press Start to listen again.')
     expect(mic().disposed).toBe(true)
     let ui = h.session.ui.get()
@@ -472,18 +423,19 @@ describe('Follow through the microphone', () => {
     expect(ui.mode).toBe('follow')
     expect(ui.micStatus).toBe('The microphone stopped. Press Start to listen again.')
     // A late word from the closed microphone changes nothing.
-    mics[0]!.hear(0.8)
+    hear(64)
     mics[0]!.onLost('again')
     h.frames.flush()
-    expect(h.strip.targets).toEqual([2])
+    expect(h.strip.cursor).toBe(0.25)
     expect(h.session.ui.get().micStatus).toBe('The microphone stopped. Press Start to listen again.')
     await h.session.start()
     h.frames.flush()
     expect(mics.length).toBe(2)
-    expect(mic().started).toEqual(rat(1, 2))
     ui = h.session.ui.get()
     expect(ui.playing).toBe(true)
     expect(ui.micStatus).toBe('Following through the microphone.')
+    hear(64)
+    expect(h.strip.cursor).toBe(0.5)
   })
 
   it('ui.metronomeMuted: only in Follow with the microphone following (DECISIONS P16, P20)', () => {
@@ -521,8 +473,8 @@ describe('Follow through the microphone', () => {
       dispose(): void {}
     }
     const deps: Partial<SessionDeps> = {
-      createMicFollower: (_model, onEstimate, onLost) => {
-        const mic = new FakeMic(onEstimate, onLost)
+      createMicListener: (onStrike, onLost) => {
+        const mic = new FakeMic(onStrike, onLost, () => h.clock.now)
         mics.push(mic)
         return mic
       },
@@ -530,13 +482,14 @@ describe('Follow through the microphone', () => {
     }
     resetSharedAudioContext()
     sharedAudioContext(() => new FakeAudioContext() as unknown as AudioContext)
+    let h!: Harness
     try {
-      const h = harness(melody, {}, { settings, deps })
+      h = harness(melody, {}, { settings, deps })
       h.session.setInputAvailable(false)
       await follow(h)
       // The clicks would come out of the device beside its own microphone.
-      for (let k = 0; k < 4; k++) {
-        mics[0]!.hear(k / 4 + 0.001)
+      for (const n of [60, 62, 64, 65]) {
+        mics[0]!.hear(n)
         h.step(1000)
       }
       expect(clicks).toEqual([])
@@ -553,15 +506,13 @@ describe('Follow through the microphone', () => {
     }
   })
 
-  it('MIDI presses do not move the cursor while the microphone follows (DECISIONS P22)', async () => {
-    const { h, mic } = micHarness()
+  it('MIDI presses move nothing while the microphone follows (DECISIONS P22)', async () => {
+    const { h, hear } = micHarness()
     await follow(h)
-    h.tap(60)
+    h.tap(60, 62, 64)
     h.step(3000)
-    expect(h.strip.targets).toEqual([0])
     expect(h.strip.cursor).toBe(0)
-    mic().hear(0.001)
-    h.frames.flush()
-    expect(h.strip.targets).toEqual([1])
+    hear(60, 62)
+    expect(h.strip.cursor).toBe(0.25)
   })
 })

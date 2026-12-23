@@ -37,7 +37,7 @@ import { toNumber } from '../../core/music/rational'
 import { loadLabelFont } from '../labels/metrics'
 import { MemoryCover } from '../shared/memoryCover'
 import { sameRange, tapSelect, type LoopRange } from '../strip/loop'
-import { occAtPosition } from '../strip/scroll'
+import { barTranslate, occAtPosition } from '../strip/scroll'
 import {
   buildLoopKnots,
   edgeLimits,
@@ -65,7 +65,7 @@ import {
   type CountInShown,
 } from '../shared/countIn'
 import { collectPieces, lineOf, startRespace, wider, type RespaceSnapshot, type ScreenFrame } from '../shared/respace'
-import type { PreparedLayout } from '../types'
+import type { OccurrenceGeometry, PreparedLayout } from '../types'
 import { PAGE_GUTTER, PageGeometry, type Band } from './geometry'
 import { PageSegmentStore } from './segments'
 import '../strip/strip.css'
@@ -198,6 +198,8 @@ export class PageView extends ScoreView<PageOptions> {
   private pressed = false
   /** The scroll moved since the contact began: a release then waits for the momentum to end. */
   private scrollMoved = false
+  /** Follow (U197): the bar being played when the learner's last scroll began or settled. */
+  private browsedFrom: OccurrenceGeometry | null = null
   /** When the hold last saw activity (performance.now()). */
   private holdAt = 0
   private settleTimer: ReturnType<typeof setTimeout> | null = null
@@ -553,6 +555,34 @@ export class PageView extends ScoreView<PageOptions> {
     this.endBrowse()
   }
 
+  /**
+   * The bar being played counts as in sight while the middle of it is. Otherwise the line nearest the middle
+   * is being read: from its first bar, or on a magnified page from the bar in the middle.
+   */
+  override browsedBar(): number | null {
+    if (!this.barView || !this.browsing) return null
+    const s = this.scale
+    const left = this.scroller.scrollLeft - this.gutter()
+    const top = this.scroller.scrollTop - this.padTop()
+    const lineAt = (k: number): number => {
+      const span = this.geo.staffSpan(k)
+      return ((span.top + span.bottom) / 2 - this.layout.top) * s - top
+    }
+    const y = lineAt(this.cursor.system)
+    const bar = this.currentBar()
+    const x = ((bar.x0 + bar.x1) / 2) * s - left
+    const wide = this.wide()
+    // What floats over the page's edges hides the music under it.
+    const [from, to] = [this.topRoom(), this.hostH - this.insetBottom]
+    if (y >= from && y <= to && (!wide || (x >= 0 && x <= this.hostW))) return null
+    const off = this.geo.systems.map((sys) => Math.abs(lineAt(sys.index) - (from + to) / 2))
+    const line = this.geo.systems[off.indexOf(Math.min(...off))]
+    if (!line) return null
+    if (!wide) return line.occStart
+    const { top: y0, bottom: y1 } = this.geo.staffSpan(line.index)
+    return this.geo.occAtPoint((left + this.hostW / 2) / s, (y0 + y1) / 2)
+  }
+
   private endBrowse(): void {
     if (!this.browsing) return
     this.browsing = false
@@ -841,11 +871,23 @@ export class PageView extends ScoreView<PageOptions> {
 
   /** Keep read-ahead room while following. A seek or a new line starts near the left third. */
   private followScrollX(reset: boolean): number {
+    // Follow: the whole bar, in the middle (U197).
+    if (this.barView) {
+      const { x0, x1 } = this.currentBar()
+      const view = { x0, x1, x: this.cursor.x, pinned: 0, viewportWidth: this.hostW, scale: this.scale }
+      return this.clampScrollX(this.gutter() - barTranslate(view))
+    }
     const x = this.gutter() + this.cursor.x * this.scale
     if (reset) return this.clampScrollX(x - this.hostW / 3)
     const left = Math.min(96, this.hostW * 0.2)
     const right = (this.hostW * 2) / 3
     return this.clampScrollX(Math.max(x - right, Math.min(this.scrollX, x - left)))
+  }
+
+  /** Where the bar the position is in begins and ends (layout px). */
+  private currentBar(): OccurrenceGeometry {
+    const occs = this.layout.occurrences
+    return occs[Math.max(0, occAtPosition(occs, this.cursorPos))]!
   }
 
   /** From the sheet's top to the music: clear of what floats over the page's top while unscrolled. */
@@ -909,6 +951,8 @@ export class PageView extends ScoreView<PageOptions> {
     // A learner's scroll keeps its momentum and bounce: no scroll position or sheet size is
     // written until it settles (`settleScroll` schedules the frame that catches up).
     const held = this.userScrolling()
+    // Follow (U197): playing into another bar brings the page back, with no hand off the keys.
+    if (this.barView && !held && this.browsing && this.currentBar() !== this.browsedFrom) this.endBrowse()
     const sheetW = this.sheetWidth()
     // Fitted: the scroller's own width (CSS 100%, clipped in page.css), never a px width that a
     // resize or a scrollbar could leave wider than the scroller.
@@ -1006,7 +1050,11 @@ export class PageView extends ScoreView<PageOptions> {
       const targetX = changed || requestX ? this.followScrollX(true) : this.scrollX
       // The cursor already belongs to the next system. Panning from the previous system's
       // right edge would carry that new cursor offscreen, so only the vertical axis glides.
-      this.scrollTo(target, animate, targetX, !changed)
+      this.scrollTo(target, animate, targetX, !changed || this.barView)
+    } else if (this.barView) {
+      if (this.cursorPos !== this.applied.position) {
+        this.scrollTo(this.scrollY, !this.reducedMotion, this.followScrollX(false))
+      }
     } else if (this.cursorPos !== this.applied.position) {
       // Per-frame playback advances the scroll directly, alongside the cursor, without a
       // delayed animation that would trail it. An existing vertical glide remains intact.
@@ -1102,7 +1150,9 @@ export class PageView extends ScoreView<PageOptions> {
       const prev = this.geo.systems[this.cursor.system - 1]
       const top = frame.dy + (sys?.y0 ?? L.top) * s
       const room = prev && sys ? (sys.y0 - prev.y1) * s : Infinity
-      this.timingCue.place(sx - gx + frame.dx, this.hostW, top, room, this.hostH, this.insetHeader + 2)
+      const bar = this.barView ? this.currentBar() : null
+      const cueX = bar ? ((bar.x0 + bar.x1) / 2) * s : sx - gx
+      this.timingCue.place(cueX + frame.dx, this.hostW, top, room, this.hostH, this.insetHeader + 2)
       if (this.countIn)
         this.countDots.place(frame.dx + this.countIn.startX * s, this.hostW, this.hostH, this.timingCue.rowY)
     }
@@ -1390,6 +1440,10 @@ export class PageView extends ScoreView<PageOptions> {
       return
     }
     this.settleScroll()
+    if (this.barView && this.browsing) {
+      this.browsedFrom = this.currentBar()
+      this.opts.onBrowseRelease?.()
+    }
   }
 
   /** A finger or button lifted: a tap settles at once, a scroll waits for its momentum to end. */
@@ -1420,6 +1474,7 @@ export class PageView extends ScoreView<PageOptions> {
   private beginBrowse(): void {
     if (!this.browseEnabled || this.browsing) return
     this.browsing = true
+    this.browsedFrom = this.currentBar()
     this.root.classList.add('pn-browsing')
     this.opts.onBrowse?.(true)
   }

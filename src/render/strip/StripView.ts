@@ -52,6 +52,7 @@ import { bandReach, cursorReach, type CursorReach } from '../shared/cursorReach'
 import { cubicBezier, parseEasing, type Easing } from './glide'
 import {
   clampTranslate,
+  barTranslate,
   occAtPosition,
   occAtX,
   scrollTranslate,
@@ -175,6 +176,9 @@ const WRAP_LEAD_VIEWPORTS = 1.5
 const WRAP_MS = 320
 /** The wrap pan's easing (strip.css `.pn-wrap`). */
 const WRAP_EASE = cubicBezier(0.22, 1, 0.36, 1)
+/** Follow's glide to another bar (strip.css `.pn-bar-view`). */
+const BAR_MS = 420
+const BAR_EASE = cubicBezier(0.3, 0, 0.2, 1)
 /** The spring that brings the music back to the cursor after browsing, per second (critically damped). */
 const RETURN_RATE = 15
 /** The cursor moved by more than this in a frame (px): a seek, taken into the return, not followed. */
@@ -221,6 +225,8 @@ export class StripView extends ScoreView {
   protected readonly store: StripSegmentStore
 
   private cursorX: number
+  /** The position last asked for (whole notes): its bar is Follow's view. */
+  private cursorPos = 0
   /** The first cursor stop: the farthest back the browsed score can go (U96). */
   private readonly firstCursorX: number
   /** Last `smooth: false` position (follow detection) and where the current follow began. */
@@ -494,6 +500,7 @@ export class StripView extends ScoreView {
     // The same smooth path serves playback and seeks. It is exact at every onset, so entering
     // continuous following needs no blend with a linear path (which would retain speed jumps).
     const x = this.path.smoothAt(position)
+    this.cursorPos = position
     if (x === this.cursorX) return
     // A seek elsewhere ends a wrap; a transport moving on from the wrap's target keeps it going.
     if (this.wrap && !follow) this.endWrap()
@@ -518,6 +525,7 @@ export class StripView extends ScoreView {
     }
     this.endWrap()
     this.back = null
+    this.cursorPos = position
     this.cursorX = this.path.smoothAt(position)
     if (this.reviewOn || this.reviewP > 0) {
       // Reviewing: the music stays put and the cursor glides back to the loop start over it.
@@ -723,6 +731,13 @@ export class StripView extends ScoreView {
     this.springBack()
     this.opts.onBrowse?.(false)
     this.schedule()
+  }
+
+  override browsedBar(): number | null {
+    if (!this.barView || !this.browsing) return null
+    const tx = this.clampTx(this.browseTx)
+    const off = this.layout.occurrences.map((o) => Math.abs(this.barRest(o, o.x0) - tx))
+    return off.length ? off.indexOf(Math.min(...off)) : null
   }
 
   /** Measure index under a client x coordinate. */
@@ -958,6 +973,11 @@ export class StripView extends ScoreView {
 
   /** Browse bounds: the first cursor stop to the content's right edge under the cursor line. */
   private clampTx(tx: number, scale = this.scale): number {
+    const first = this.layout.occurrences[0]
+    const last = this.layout.occurrences.at(-1)
+    if (this.barView && first && last) {
+      return Math.min(this.barRest(first, first.x0, scale), Math.max(this.barRest(last, last.x1, scale), tx))
+    }
     return clampTranslate(tx, this.firstCursorX, this.layout.width, this.hostW, scale, this.opts.cursorAnchor)
   }
 
@@ -1046,8 +1066,17 @@ export class StripView extends ScoreView {
     if (this.browsing && Math.abs(this.clampTx(this.browseTx) - this.cursorTranslate()) < 1) this.returnToCurrent()
   }
 
-  /** Translate placing `cursorX` under the fixed cursor (U28). */
+  /** Where the music rests in the bar view with the note at `x` of this bar played (U197). */
+  private barRest({ x0, x1 }: { readonly x0: number; readonly x1: number }, x: number, scale = this.scale): number {
+    return barTranslate({ x0, x1, x, pinned: this.contextWidth * scale, viewportWidth: this.hostW, scale })
+  }
+
+  /** Translate placing `cursorX` under the fixed cursor (U28), or its bar in the middle (U197). */
   private cursorTranslate(): number {
+    const bar = this.barView
+      ? this.layout.occurrences[occAtPosition(this.layout.occurrences, this.cursorPos)]
+      : undefined
+    if (bar) return this.barRest(bar, this.cursorX)
     return scrollTranslate({
       cursorX: this.cursorX,
       contentWidth: this.layout.width,
@@ -1317,7 +1346,7 @@ export class StripView extends ScoreView {
     // The full engraving's top stays put as individual notes scroll under the cursor. Placed while
     // hidden too, so the next cue appears in place.
     const offscreen = away && (sx < 0 || sx > this.hostW)
-    this.timingCue.place(offscreen ? NaN : sx, this.hostW, this.ty)
+    this.timingCue.place(offscreen ? NaN : this.barView ? this.hostW / 2 : sx, this.hostW, this.ty)
     this.applyCursorBar()
     if (this.countIn)
       this.countDots.place(tx + this.countIn.startX * scale, this.hostW, this.hostH, this.timingCue.rowY)
@@ -1381,8 +1410,8 @@ export class StripView extends ScoreView {
       const css = this.cssGlide
       const from =
         !g && css && now < css.t0 + css.dur ? css.from + (css.to - css.from) * css.ease((now - css.t0) / css.dur) : prev
-      const dur = wrapPan ? WRAP_MS : SCROLL_MS
-      const ease = wrapPan ? WRAP_EASE : this.scrollEase
+      const dur = wrapPan ? WRAP_MS : this.barView ? BAR_MS : SCROLL_MS
+      const ease = wrapPan ? WRAP_EASE : this.barView ? BAR_EASE : this.scrollEase
       g =
         from !== to && this.pinOffset(from) !== this.pinOffset(to) ? { from, t0: now, dur, ease, wrap: wrapPan } : null
       this.glide = g

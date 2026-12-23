@@ -585,7 +585,7 @@
   "681": "Reproduciendo…",
   "682": "Se reproducirá cuando pare la música.",
   "683": "Cambio de posición",
-  "684": "Solo sigue la posición, sin evaluar errores. El micrófono se cierra al salir de Seguir. El navegador pide permiso al empezar por primera vez. El cursor espera y avanza cuando oye las notas siguientes, a cualquier velocidad. Coloca el dispositivo cerca del piano. Durante el seguimiento no suenan ni el acompañamiento ni el metrónomo.",
+  "684": "Solo sigue la posición, sin evaluar errores. El micrófono se cierra al salir de Seguir. El navegador pide permiso al empezar por primera vez. La partitura se queda en el compás que tocas, a cualquier velocidad, también si te detienes o vuelves atrás. Coloca el dispositivo cerca del piano. Durante el seguimiento no suenan ni el acompañamiento ni el metrónomo.",
   "685": "Practicar",
   "687": "Menú de práctica",
   "688": "No se han podido guardar los resultados porque el almacenamiento del navegador está lleno. ",

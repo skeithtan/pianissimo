@@ -69,6 +69,30 @@ export function scrollTranslate(s: ScrollInput): number {
   return s.viewportWidth * (s.anchor ?? 1 / 3) - s.cursorX * s.scale
 }
 
+/** Share of the viewport kept for what comes after the bar being played. */
+const AHEAD = 0.25
+
+/**
+ * Follow's view (DECISIONS U197): the translate that rests the bar from `x0` to `x1` in the middle of
+ * the viewport. Where that would leave too little of the next bar in sight, the music moves on in the
+ * second half of the bar, holding the note at `x` in the middle until enough is. A bar wider than the
+ * viewport begins beside the pinned signatures (`pinned` screen px wide).
+ */
+export function barTranslate(s: {
+  readonly x0: number
+  readonly x1: number
+  readonly x: number
+  readonly pinned: number
+  readonly viewportWidth: number
+  readonly scale: number
+}): number {
+  const middle = s.viewportWidth / 2
+  const centered = middle - ((s.x0 + s.x1) / 2) * s.scale
+  const start = centered + s.x0 * s.scale < s.pinned ? s.pinned - s.x0 * s.scale : centered
+  const end = Math.min(start, s.viewportWidth * (1 - AHEAD) - s.x1 * s.scale)
+  return Math.min(start, Math.max(end, middle - s.x * s.scale))
+}
+
 /**
  * Free browsing keeps the fixed cursor line between the piece's first cursor stop `firstX` (where
  * the cursor rests at the start, to the right of the clefs, key and time signature: nothing can

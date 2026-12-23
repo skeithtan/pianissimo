@@ -5,6 +5,7 @@ import {
   occAtPosition,
   occAtX,
   positionToX,
+  barTranslate,
   scrollTranslate,
   verticalTranslate,
   visibleRange,
@@ -53,6 +54,32 @@ describe('positions and x', () => {
     expect(occAtX(occs, 399)).toBe(0)
     expect(occAtX(occs, 400)).toBe(1)
     expect(occAtX(occs, 10_000)).toBe(1)
+  })
+})
+
+describe('barTranslate (Follow, U197)', () => {
+  const view = { pinned: 60, viewportWidth: 1200, scale: 1 }
+  /** Where the bar's start and end are on screen while the note at `x` is played. */
+  const shown = (x0: number, x1: number, x: number) => {
+    const t = barTranslate({ ...view, x0, x1, x })
+    return [x0 + t, x1 + t]
+  }
+
+  it('the bar rests in the middle, whichever of its notes is played', () => {
+    for (const x of [1000, 1200, 1390]) expect(shown(1000, 1400, x)).toEqual([400, 800])
+  })
+
+  it('a wide bar makes room for the next one in its second half', () => {
+    expect(shown(1000, 1900, 1000)).toEqual([150, 1050])
+    expect(shown(1000, 1900, 1450)).toEqual([150, 1050])
+    expect(shown(1000, 1900, 1550)).toEqual([50, 950])
+    expect(shown(1000, 1900, 1890)).toEqual([0, 900])
+  })
+
+  it('a bar wider than the view begins beside the signatures and ends with the next one in sight', () => {
+    expect(shown(1000, 3000, 1000)).toEqual([60, 2060])
+    expect(shown(1000, 3000, 2000)).toEqual([-400, 1600])
+    expect(shown(1000, 3000, 2990)).toEqual([-1100, 900])
   })
 })
 

@@ -29,16 +29,13 @@ export {
 } from './timeline'
 export {
   PlayFollower,
-  patienceMs,
-  LOOKAHEAD_GROUPS,
-  LOOKBEHIND_GROUPS,
-  PATIENCE_MIN_MS,
-  PATIENCE_MAX_MS,
-  PATIENCE_LAST_MS,
+  END_REST_MS,
+  STRIKE_MS,
   FOLLOW_WRONG_FEEDBACK_MS,
   type FollowerConfig,
   type FollowerEvent,
   type FollowerState,
+  type HeardStrike,
 } from './follow'
 export { easeInOut, fadeOutOpacity } from './fade'
 export { buildAttemptRecord, comparisonContextOf, READING_UNTIMED } from './attempt'

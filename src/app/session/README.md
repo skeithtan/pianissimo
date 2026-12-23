@@ -111,7 +111,8 @@ time always; an attempt still at Ready too). Paused, a loop change only moves th
 
 Browsing only looks elsewhere in both views (U151; `browsedPosition()` null while browsing): nothing pauses
 or is discarded, and `browseReleased()` (`StripOptions.onBrowseRelease`, the strip only: the gesture and its
-glide are over) makes the view follow again while something plays. The hold described next serves a view that
+glide are over) makes the view follow again while something plays. In Follow it goes on from the bar brought to
+the middle (`#followBrowsedBar`, below). The hold described next serves a view that
 does report a browsed position; none does now.
 
 Browsing (U41, U95): `browseStarted()` (the view's `onBrowse(true)`) while something plays (Pause
@@ -545,51 +546,45 @@ Tests: `PracticeSession.rhythm.test.ts` (manual clock, a recording metronome mod
 stalls, the rewind, Playback at 0%, the cue row), `countIn.test.ts`, `metronome.test.ts`,
 `selection.test.ts`.
 
-## Follow (DECISIONS P12)
+## Follow (DECISIONS P12, P43, U197)
 
 Mode `'follow'`: a performance aid beside the engine, wired like Listen. `ui.activity` is `'playing'`
 and `startAction` `'play'` (`startPlan`: the reading blockers, never a scored one). Start builds
 `#play`: a gated transport over the whole piece (`transportGates(timeline)`, silent with both hands,
 the other hand automatic with one) and a `PlayFollower` (`core/engine/follow.ts`) at the first group
-at or after the cursor. `onGateReached(g)` → `follower.transportArrived(g, now)`; follower `release`
-events → `transport.releaseGate(g)` (re-entrant through a fast-forward, tolerated by `#processPlay`).
-While `#play` exists every human event goes to `follower.input` instead of the engine (the hint
-pedal → `revealAtCursor()`), the patience deadline joins `#scheduleTick`, and `#framePlay` draws
-the follower's targets, accepted marks, the transport position and the guide.
-Wrong presses trigger a soft edge flash when enabled. Pause / Resume
-freeze and re-anchor the patience clock; seeks keep playing from the first group at or after the
-position; browsing holds until the release (U95); speed applies live; new hands rebuild the transport at the same group;
-the range end leaves it idle at the end (the next Start begins at the start of the piece). Nothing is
-recorded and the saved position does not move. Tests: `PracticeSession.play.test.ts`.
+at or after the cursor. While `#play` exists every human event goes to `follower.input` instead of the
+engine (the hint pedal → `revealAtCursor()`).
 
-### Through the microphone (DECISIONS P15, P16, P22)
+`#processPlay` acts on what the follower says. `moved` on by up to `PLAY_ON_GROUPS` = 8 groups releases the
+transport's gates up to there; further on, or back by more than `PLAY_BACK_GROUPS` = 2, `#moveTransport` takes
+the transport to the new place (a smaller step back leaves it waiting). `ended` (4 s of silence after the last
+group, reached by playing up to it) pauses at the start of the piece with the phase `'completed'`. Its deadlines join `#scheduleTick`.
+
+**What is seen (U197).** No cursor, no targets, no accepted marks: `strip.setBarView(true)` rests the bar of the
+place in the middle of the view, and `#framePlay` only reports the place (the group struck last). Leaving Follow
+goes on at the next note (`#cursorOnset`). Wrong presses trigger a soft edge flash when enabled.
+A swipe says where the learner is, since no cursor is there to spring back to: `browseReleased()` seeks to the
+view's `browsedBar()`, playing or paused (`#followBrowsedBar`). A page scrolled with the bar being played still in
+sight reports none, and comes back by itself once another bar is played (`PageView`).
+Pause / Resume and seeks as elsewhere; speed applies live; new hands rebuild the transport at the
+same group. Nothing is recorded and the saved position does not move. Tests: `PracticeSession.play.test.ts`.
+
+### Through the microphone (DECISIONS P15, P22, P43)
 
 What Follow follows (`#followsMic`, `ui.follow`): the microphone only when no piano input is connected
 (P37), provided
-`deps.createMicFollower` exists and `deps.micSupported?.()` is not false (`#micPossible`).
+`deps.createMicListener` exists and `deps.micSupported?.()` is not false (`#micPossible`).
 `#micActive` (Follow, through the microphone) makes it **silent for any hand**:
 `#playSilent` builds the transport with no events and no output, so one hand needs no verified
 output, and `#playMetronome` keeps the click silent (`ui.metronomeMuted`). `#startPlay` opens the
-microphone (`#startMic`, with the selected hand: the follower then listens for that hand's
-groups, which are the play timeline's; the browser may ask; a refusal leaves it not playing, the
-reason in `ui.micStatus`, and the next Start asks again) before `#playFrom`.
-The follower reports each time it hears the player at a new onset group; `#onMicEstimate` maps a
-report with confidence ≥ 0.5 to `groupReached(timeline, position)` and calls
-`follower.audioReached(g, now)` for the current group or later, so `#processPlay` releases the
-gates up to it (a report behind the cursor, the player repeating a bar, changes nothing).
-`#playFrom` resets it to the current group and resumes it (it listens afresh), `#pausePlay`
-pauses it, `#seekPlay` resets it, `#disposePlay` closes it (`#disposeMic`), also one still opening
-when the mode changes; new hands rebuild the transport and reopen it for them. A speed change is not passed on: the follower follows
-the order of the notes, not time. While the microphone follows, MIDI notes never reach the
+microphone (`#startMic`; the browser may ask; a refusal leaves it not playing, the reason in `ui.micStatus`, and
+the next Start asks again) before `#playFrom`. The listener knows nothing of the score: `#onMicStrike` hands each
+strike it hears to `follower.heard`, and the rest is as with a piano.
+`#playFrom` resumes it, `#pausePlay` pauses it, `#disposePlay` closes it (`#disposeMic`), also one still opening
+when the mode changes; a change of hands keeps it open. While the microphone follows, MIDI notes never reach the
 follower (`Following.mic`; the hint pedal still names notes). A microphone that stops by
 itself (`onLost`: unplugged, a failing worker) pauses Follow with the reason in
 `ui.micStatus` (`#onMicLost`); the next Start opens it again.
-
-**The drawn cursor (U162).** `#processPlay` measures how far its releases moved the transport at once
-and hands it to `Following.catchUp` (`CursorCatchUp`, a critically damped spring in whole notes);
-`#framePlay` draws the cursor that far behind `positionNow()` and keeps frames coming until it has
-arrived, also paused or held at a gate. A seek, a rewind, the end and a return from browsing reset it;
-with `deps.reducedMotion` nothing is kept and the cursor jumps.
 
 **Live MIDI timing (U111).** `PerformanceTiming` compares the time between the first
 `accepted` MIDI attacks of consecutive groups with their written gap at the selected speed.

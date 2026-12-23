@@ -16,7 +16,7 @@
   "671": "Jouer les notes d’essai",
   "672": "Jouez les notes d’essai",
   "673": "Rejouez les notes d’essai sans toucher au clavier.",
-  "684": "Seule la position est suivie, sans évaluation des fausses notes. Le microphone se ferme en dehors du mode Suivre. Le navigateur demande l’autorisation au premier démarrage. Le curseur attend et avance lorsqu’il entend les notes suivantes, à votre rythme. Gardez l’appareil près du piano. Pendant le suivi au microphone, Pianissimo ne joue ni l’autre main ni le métronome.",
+  "684": "Seule la position est suivie, sans évaluation des fausses notes. Le microphone se ferme en dehors du mode Suivre. Le navigateur demande l’autorisation au premier démarrage. La partition reste sur la mesure que vous jouez, à votre rythme, même si vous vous arrêtez ou revenez en arrière. Gardez l’appareil près du piano. Pendant le suivi au microphone, Pianissimo ne joue ni l’autre main ni le métronome.",
   "699": "Travailler ce passage : {0}?",
   "756": "Restaurer cette sauvegarde? Rien ne sera supprimé sur cet appareil.",
   "786": "Impossible de lire les paramètres enregistrés. Les paramètres par défaut sont utilisés.",

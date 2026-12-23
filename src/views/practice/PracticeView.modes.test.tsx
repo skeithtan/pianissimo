@@ -376,6 +376,8 @@ describe('Listen and Follow keep no practice', () => {
       r.clock.advance(400)
       r.frames.flush()
     })
+    tap(r, 62, 50)
+    await settle(r, 2)
     expect(strip.cursor).toBeGreaterThan(0)
     click(main())
     await settle(r, 1)
@@ -387,23 +389,22 @@ describe('Listen and Follow keep no practice', () => {
     expect(queued).not.toHaveBeenCalled()
   })
 
-  it('Follow through the microphone hears the chosen hand, and leaving it closes the microphone', async () => {
+  it('Follow opens the microphone on Start, and leaving it closes the microphone', async () => {
     connectionStatus.value = { state: 'disconnected' }
     const dispose = vi.fn()
-    const createMicFollower = vi.fn<NonNullable<PracticeEnv['createMicFollower']>>(() => ({
+    const createMicListener = vi.fn<NonNullable<PracticeEnv['createMicListener']>>(() => ({
       start: async () => undefined,
-      reset: () => undefined,
       pause: () => undefined,
       resume: () => undefined,
       dispose,
     }))
-    const r = await opened({ micSupported: () => true, createMicFollower }, { mode: 'follow' })
+    const r = await opened({ micSupported: () => true, createMicListener }, { mode: 'follow' })
     click(hand('Right hand'))
     await settle(r, 1)
-    expect(createMicFollower, 'never before Start').not.toHaveBeenCalled()
+    expect(createMicListener, 'never before Start').not.toHaveBeenCalled()
     click(main())
     await settle(r)
-    expect(createMicFollower.mock.calls[0]?.[3]).toBe('left')
+    expect(createMicListener).toHaveBeenCalledTimes(1)
     expect(label(main())).toBe('Pause')
     await setMode(r, 'Listen')
     expect(dispose).toHaveBeenCalledTimes(1)

@@ -19,8 +19,8 @@ import { join } from 'node:path'
 
 const MAX_FAILURES = 3
 const MAX_LINES = 12
-const SLOW_TESTS = ['src/core/audio/follower.test.ts', 'src/core/audio/sampled.test.ts']
-const AUDIO_FILES = /^(src\/core\/audio\/|src\/workers\/follower)/
+const SLOW_TESTS = ['src/core/hearing/recording.test.ts']
+const AUDIO_FILES = /^(src\/core\/(hearing|tracking)\/|src\/workers\/listener)/
 
 const args = process.argv.slice(2)
 const takeValue = (...names) => {

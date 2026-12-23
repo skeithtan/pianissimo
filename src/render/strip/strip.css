@@ -157,6 +157,24 @@
   transition: none;
 }
 
+/* Follow (setBarView, U197): no cursor, and an unhurried glide when another bar is played. */
+.pn-bar-view {
+  --pn-scroll-ms: 420ms;
+  --pn-scroll-ease: cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.pn-cursor-bar {
+  transition: opacity 180ms ease-out;
+}
+
+.pn-bar-view .pn-cursor-bar {
+  opacity: 0;
+}
+
+.pn-bar-view .pn-cursor > * {
+  pointer-events: none;
+}
+
 /* Loop wrap (StripView.wrapTo): a fast ease-out pan back to the loop start. */
 .pn-wrap {
   --pn-scroll-ms: var(--pn-wrap-ms);

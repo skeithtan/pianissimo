@@ -1,15 +1,12 @@
 /**
- * The microphone follower (DECISIONS P15, P16): opens the microphone with `getUserMedia`,
+ * The microphone's listener (DECISIONS P15, P43): opens the microphone with `getUserMedia`,
  * captures it through an AudioWorklet (`public/mic-processor.js`) and streams the samples to a
- * worker that runs `core/audio`'s score follower; where it hears the player comes back to the
- * session, which releases play-through gates from it. With one hand selected it follows that
- * hand's onset groups only (DECISIONS P22; the session plays nothing while the microphone
- * follows). Everything browser-specific is injectable for tests.
+ * worker that hears which keys were struck (`core/hearing`). The session's follower decides from
+ * them where the player is. Everything browser-specific is injectable for tests.
  */
-import type { FollowerRequest, FollowerResponse } from '../../core/audio/protocol'
-import type { AudioHands } from '../../core/audio/templates'
-import type { ScoreModel } from '../../core/model/score'
-import type { CreateMicFollower, MicEstimate, MicFollowerLike } from '../session/types'
+import type { HeardStrike } from '../../core/engine/follow'
+import type { ListenerRequest, ListenerResponse } from '../../core/hearing/protocol'
+import type { CreateMicListener, MicListenerLike } from '../session/types'
 
 export const MIC_NOT_SUPPORTED = 'This browser cannot use the microphone here.'
 export const MIC_DENIED = 'Microphone access was not allowed. Allow it for this site, then press Start again.'
@@ -36,15 +33,15 @@ export function microphoneSupported(g: typeof globalThis = globalThis): boolean 
   )
 }
 
-/** What the follower needs from a worker. */
-export interface FollowerWorkerLike {
-  postMessage(message: FollowerRequest, transfer?: Transferable[]): void
-  onmessage: ((event: { data: FollowerResponse }) => void) | null
+/** What the listener needs from a worker. */
+export interface ListenerWorkerLike {
+  postMessage(message: ListenerRequest, transfer?: Transferable[]): void
+  onmessage: ((event: { data: ListenerResponse }) => void) | null
   onerror: ((event: { message?: string }) => void) | null
   terminate(): void
 }
 
-/** What the follower needs from the worklet node's port. */
+/** What the listener needs from the worklet node's port. */
 export interface SamplePortLike {
   onmessage: ((event: { data: { samples: Float32Array; sampleRate: number } }) => void) | null
 }
@@ -58,14 +55,15 @@ export interface MicCapture {
   readonly wake?: () => void
 }
 
-export interface MicFollowerOptions {
-  readonly createWorker?: () => FollowerWorkerLike
+export interface MicListenerOptions {
+  readonly createWorker?: () => ListenerWorkerLike
   /**
    * Opens the microphone and the worklet; rejects with a user-facing message. `onLost` is called
    * when the capture ends by itself (the device was unplugged, the permission withdrawn).
    */
   readonly capture?: (onLost: () => void) => Promise<MicCapture>
   readonly log?: (message: string, detail?: unknown) => void
+  readonly now?: () => number
 }
 
 /**
@@ -142,31 +140,29 @@ export async function captureMicrophone(onLost: () => void = () => {}): Promise<
   }
 }
 
-function defaultWorker(): FollowerWorkerLike {
-  return new Worker(new URL('../../workers/follower.worker.ts', import.meta.url), {
+function defaultWorker(): ListenerWorkerLike {
+  return new Worker(new URL('../../workers/listener.worker.ts', import.meta.url), {
     type: 'module',
-    name: 'pianissimo-follower',
-  }) as unknown as FollowerWorkerLike
+    name: 'pianissimo-listener',
+  }) as unknown as ListenerWorkerLike
 }
 
-export function createMicFollower(
-  model: ScoreModel,
-  onEstimate: (estimate: MicEstimate) => void,
+export function createMicListener(
+  onStrike: (strike: HeardStrike) => void,
   onLost: (reason: string) => void = () => {},
-  options: MicFollowerOptions = {},
-  /** The hands the player plays (absent: both); one hand follows that hand's groups only (P22). */
-  hands?: AudioHands,
-): MicFollowerLike {
+  options: MicListenerOptions = {},
+): MicListenerLike {
   const log = options.log ?? ((message: string, detail?: unknown) => console.error(message, detail))
-  let worker: FollowerWorkerLike | null = null
+  const now = options.now ?? (() => performance.now())
+  let worker: ListenerWorkerLike | null = null
   let capture: MicCapture | null = null
   let disposed = false
   let lost = false
 
-  const send = (message: FollowerRequest, transfer?: Transferable[]): void => {
+  const send = (message: ListenerRequest, transfer?: Transferable[]): void => {
     if (!disposed) worker?.postMessage(message, transfer)
   }
-  /** The follower is of no more use: tell the session once (it disposes this follower). */
+  /** The listener is of no more use: tell the session once (it disposes this listener). */
   const lose = (reason: string): void => {
     if (disposed || lost) return
     lost = true
@@ -174,24 +170,23 @@ export function createMicFollower(
   }
 
   return {
-    async start(position) {
+    async start() {
       if (disposed || worker) return
       const w = (options.createWorker ?? defaultWorker)()
       worker = w
       w.onmessage = (event) => {
         if (disposed || worker !== w || lost) return
         const data = event.data
-        if (data.type === 'estimate') onEstimate({ position: data.position, confidence: data.confidence })
+        if (data.type === 'strike') onStrike(data)
         else {
-          log(`Microphone follower: ${data.message}`)
+          log(`Microphone listener: ${data.message}`)
           lose(MIC_FAILED)
         }
       }
       w.onerror = (event) => {
-        log(`Microphone follower worker failed: ${event.message ?? 'no message'}`)
+        log(`Microphone listener worker failed: ${event.message ?? 'no message'}`)
         if (worker === w) lose(MIC_FAILED)
       }
-      w.postMessage({ type: 'configure', model, position, ...(hands && hands !== 'both' ? { hands } : {}) })
       let c: MicCapture
       try {
         c = await (options.capture ?? captureMicrophone)(() => lose(MIC_LOST))
@@ -206,11 +201,8 @@ export function createMicFollower(
       capture = c
       c.port.onmessage = (event) => {
         const { samples, sampleRate } = event.data
-        send({ type: 'samples', samples, sampleRate }, [samples.buffer])
+        send({ type: 'samples', samples, sampleRate, time: now() }, [samples.buffer])
       }
-    },
-    reset(position) {
-      send({ type: 'reset', position })
     },
     pause() {
       send({ type: 'pause' })
@@ -230,5 +222,4 @@ export function createMicFollower(
   }
 }
 
-export const createMicFollowerDep: CreateMicFollower = (model, onEstimate, onLost, hands) =>
-  createMicFollower(model, onEstimate, onLost, {}, hands)
+export const createMicListenerDep: CreateMicListener = (onStrike, onLost) => createMicListener(onStrike, onLost)

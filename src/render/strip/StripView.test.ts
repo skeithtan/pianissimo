@@ -635,6 +635,25 @@ describe('StripView passage selection', () => {
     expect(v.isBrowsing()).toBe(true)
   })
 
+  it('in the bar view knows the bar that a swipe brought to the middle (U197)', () => {
+    const { v } = view(40)
+    const root = host.querySelector('.pn-strip')!
+    v.setBrowseEnabled(true)
+    v.setBarView(true)
+    v.setCursor(10, { smooth: false })
+    v.flushNow()
+    expect(v.browsedBar()).toBeNull()
+    root.dispatchEvent(new WheelEvent('wheel', { deltaX: (3 * MEASURE + 30) * v.zoom(), bubbles: true }))
+    expect(v.browsedBar()).toBe(13)
+    v.returnToCurrent()
+    expect(v.browsedBar()).toBeNull()
+    // The very first bar and the last one can be brought there too.
+    root.dispatchEvent(new WheelEvent('wheel', { deltaX: -40 * MEASURE, bubbles: true }))
+    expect(v.browsedBar()).toBe(0)
+    root.dispatchEvent(new WheelEvent('wheel', { deltaX: 80 * MEASURE, bubbles: true }))
+    expect(v.browsedBar()).toBe(39)
+  })
+
   it('draws a native swipe where its scroller is, bounce included, and is released once it rests (U150)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const events: string[] = []

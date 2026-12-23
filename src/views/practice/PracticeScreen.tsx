@@ -26,7 +26,7 @@ import { msg, messageLanguage } from '../../i18n/messages'
 import type { RefObject } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { effect, signal, untracked } from '@preact/signals'
-import { createMicFollowerDep, microphoneSupported } from '../../app/audio/micFollower'
+import { createMicListenerDep, microphoneSupported } from '../../app/audio/micListener'
 import {
   navigate,
   openConnection,
@@ -69,7 +69,6 @@ import { Button, Sheet } from '../../ui/controls'
 import { useFadePresence } from '../../ui/fade'
 import { HandToggles } from '../../ui/HandToggles'
 import { Icon } from '../../ui/icons'
-import { prefersReducedMotion } from '../../ui/motion'
 import { TempoControl } from '../../ui/TempoControl'
 import { WrongNoteFlash } from '../../ui/WrongNoteFlash'
 import { ConnectionChip } from '../shared/ConnectionChip'
@@ -326,9 +325,8 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         },
         piece: saver,
         timeOrigin: env.timeOrigin,
-        createMicFollower: env.createMicFollower ?? createMicFollowerDep,
+        createMicListener: env.createMicListener ?? createMicListenerDep,
         micSupported: env.micSupported ?? microphoneSupported,
-        reducedMotion: prefersReducedMotion,
         ...(env.loadBrowserAudio ? { loadBrowserAudio: env.loadBrowserAudio } : {}),
         ...(env.hasWebAudio ? { hasWebAudio: env.hasWebAudio } : {}),
         ...(env.loadMetronome ? { loadMetronome: env.loadMetronome } : {}),

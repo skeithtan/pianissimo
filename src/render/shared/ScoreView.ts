@@ -112,6 +112,8 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
   protected labelsChanged = true
 
   protected cursorAction = false
+  /** Follow's view (`setBarView`). */
+  protected barView = false
   protected readonly reducedMotion =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   /** The zoom shown. */
@@ -222,6 +224,17 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
     this.cursorEl.classList.toggle('pn-action-on', visible)
     this.cursorBtn.toggleAttribute('inert', !visible)
     if (visible) this.schedule()
+  }
+
+  /**
+   * Follow (DECISIONS U197): the cursor fades away, and the bar the position is in rests in the middle
+   * of the stage. The music stands still within a bar and glides when another one is played.
+   */
+  setBarView(on: boolean): void {
+    if (on === this.barView) return
+    this.barView = on
+    this.root.classList.toggle('pn-bar-view', on)
+    this.schedule()
   }
 
   /** Currently required notes: colored noteheads with a soft halo. */
@@ -388,6 +401,14 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
 
   /** Browsing only looks elsewhere: the cursor stays on its note (U151), so no other position is under it. */
   browsedPosition(): Rational | null {
+    return null
+  }
+
+  /**
+   * Follow (DECISIONS U197): there is no cursor to come back to, so the bar that browsing brought to the
+   * middle is where the learner goes on. Null: nothing is browsed, or the bar being played is still in sight.
+   */
+  browsedBar(): number | null {
     return null
   }
 

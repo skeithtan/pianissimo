@@ -1,40 +1,27 @@
 /**
- * Play-through follower (DECISIONS P12): a pure, synchronous follower for performing a piece
- * without being blocked by mistakes. It follows the learner's onset groups over a `Timeline`
- * and tells the session when to release each transport gate: when the group was played, when
- * the learner moved on to one of the next groups, or when the patience after the transport's
- * arrival ran out. Nothing is graded or recorded.
- *
- * Like `PracticeEngine`, it never reads clocks, timers or MIDI: the session passes human MIDI
- * events and `now`, and reads a lazily rebuilt snapshot (`state`) and drained events.
+ * Follow (DECISIONS P12, P43): keeps the place of a player who is not graded and never held up.
+ * What they strike, on a MIDI piano or heard by the microphone's listener, goes to one
+ * `ScoreTracker`; this wraps it with the piece's `Timeline`, the held keys and the events the
+ * session acts on. Like `PracticeEngine`, it never reads clocks, timers or MIDI itself.
  */
 import { CC_ALL_NOTES_OFF, type MidiInputEvent } from '../midi/types'
-import type { Rational } from '../music/rational'
+import { type Rational, toNumber } from '../music/rational'
+import { KEYS, KEY_LOW, ScoreTracker, type TrackedGroup } from '../tracking/tracker'
 import { PhysicalState } from './physical'
-import { type OnsetGroup, type Timeline, groupAtOrAfter } from './timeline'
+import { type Timeline, groupAtOrAfter } from './timeline'
 
-/** A press matching one of the next this-many groups (and not the current one) moves on. */
-export const LOOKAHEAD_GROUPS = 2
-/** A press matching the previous this-many groups (and not the current one) is silent; checked before the lookahead. */
-export const LOOKBEHIND_GROUPS = 1
-export const PATIENCE_MIN_MS = 300
-export const PATIENCE_MAX_MS = 2000
-/** Patience of the last group (no next onset to measure against). */
-export const PATIENCE_LAST_MS = 1000
+/** Presses this close together are one strike: the tracker is told more about it, not of another. */
+export const STRIKE_MS = 50
+/** The listener says all it has to say about a strike within this long after it was struck. */
+export const HEARD_MS = 150
 export const FOLLOW_WRONG_FEEDBACK_MS = 300
-
-/**
- * Patience of group `group` of `timeline` in real ms: the time at the timeline's speed from its
- * onset to the next group's onset, clamped to [PATIENCE_MIN_MS, PATIENCE_MAX_MS];
- * PATIENCE_LAST_MS for the last group (and without tempo).
- */
-export function patienceMs(timeline: Timeline, group: number): number {
-  const g = timeline.groups[group]
-  const next = timeline.groups[group + 1]
-  if (!g || !next || g.onsetSec === null || next.onsetSec === null) return PATIENCE_LAST_MS
-  const ms = (next.onsetSec - g.onsetSec) * 1000
-  return Math.min(PATIENCE_MAX_MS, Math.max(PATIENCE_MIN_MS, ms))
-}
+/** After the last note: a player silent this long is done; until then they may go back and play on. */
+export const END_REST_MS = 4000
+/** Groups at most that playing on moves at once: whoever gets to the last one from further away is not done. */
+const END_GROUPS = 6
+/** What a pressed key, and a key left alone, say about themselves (log-likelihood ratios). */
+const PRESSED = 16
+const ALONE = -6
 
 export interface FollowerConfig {
   /** Feedback duration per wrong press (default FOLLOW_WRONG_FEEDBACK_MS). */
@@ -43,81 +30,90 @@ export interface FollowerConfig {
   readonly startGroup?: number
 }
 
+/** A strike as the microphone's listener reports it. */
+export interface HeardStrike {
+  /** Real time (ms) it was struck. */
+  readonly time: number
+  /** Per key (0 = A0) the log-likelihood ratio that it was struck; 0 says nothing. */
+  readonly odds: ArrayLike<number>
+  /** It says more about the latest strike, rather than being another. */
+  readonly more: boolean
+}
+
 export interface FollowerState {
   readonly version: number
-  /** Current group; null once the last group was released (finished) or the timeline is empty. */
+  /** The group being read: struck in part, or next to be struck; null after the last one. */
   readonly groupIndex: number | null
   readonly position: Rational | null
-  /** Required performed notes of the current group (cursor targets). */
+  /** Where the player is: the group struck last, or the one to start at while none was. */
+  readonly place: number
+  readonly placePosition: Rational | null
+  /** Performed notes of the group being read. */
   readonly targetNotes: readonly number[]
   readonly acceptedPitches: readonly number[]
-  /** Performed notes of the accepted pitches (strip accepted marks). */
-  readonly acceptedNotes: readonly number[]
-  readonly missingPitches: readonly number[]
-  readonly inputComplete: boolean
-  /** The transport has arrived at the current group's gate (holding or passed). */
-  readonly arrived: boolean
   readonly heldKeys: readonly number[]
-  /** Held keys whose press was judged wrong (keyboard guide marks them while held). */
+  /** Held keys that belong nowhere near the player's place (the keyboard guide marks them while held). */
   readonly heldWrongKeys: readonly number[]
   /** End of the gentle feedback window after a wrong press. */
   readonly wrongFeedbackUntil: number
-  /** A wrong press happened at the current group and it is still incomplete. */
-  readonly groupHasError: boolean
   readonly paused: boolean
+  /** The last group was struck; playing anything of the piece takes it back. */
   readonly finished: boolean
 }
 
 export type FollowerEvent =
-  | {
-      readonly type: 'accepted'
-      readonly group: number
-      readonly pitch: number
-      readonly notes: readonly number[]
-      readonly time: number
-    }
-  | {
-      readonly type: 'wrong'
-      readonly group: number
-      readonly pitch: number
-      readonly time: number
-      readonly feedbackUntil: number
-    }
-  /** Release transport gate `group` (in order; several per drain when the learner skipped ahead). */
-  | {
-      readonly type: 'release'
-      readonly group: number
-      /** `'audio'`: the microphone follower heard the learner there (DECISIONS P15). */
-      readonly reason: 'complete' | 'skipped' | 'patience' | 'audio'
-    }
-  | { readonly type: 'advanced'; readonly from: number; readonly to: number | null }
+  /** The player struck group `to`, having struck `from` before (−1: nothing yet). Either way, any distance. */
+  | { readonly type: 'moved'; readonly from: number; readonly to: number; readonly time: number }
+  | { readonly type: 'wrong'; readonly pitch: number; readonly time: number; readonly feedbackUntil: number }
   | { readonly type: 'key'; readonly note: number; readonly down: boolean; readonly wrong: boolean }
-  | { readonly type: 'finished' }
+  /** Silent for a while after the last note. */
+  | { readonly type: 'ended' }
+
+function trackedGroups(timeline: Timeline): TrackedGroup[] {
+  let occ = -1
+  return timeline.groups.map((g) => {
+    const bar = g.occ !== occ
+    occ = g.occ
+    return {
+      pitches: g.pitches,
+      hands: g.notesByPitch.map((notes) => (timeline.model.notes[notes[0] ?? -1]?.hand === 'R' ? 1 : 0)),
+      position: toNumber(g.position),
+      bar,
+      ornament: g.ornamentPitches,
+      running: g.ornamentTail,
+    }
+  })
+}
 
 export class PlayFollower {
   #timeline: Timeline
+  #tracker: ScoreTracker
   readonly #wrongMs: number
   readonly #physical = new PhysicalState(64)
   readonly #heldWrong = new Set<number>()
+  readonly #odds = new Float32Array(KEYS)
+  /** Pitches of the group struck last that were pressed for it. */
   readonly #accepted = new Set<number>()
-  #group: number | null = null
-  /** Real time the transport arrived at the current gate (shifted past pauses). */
-  #arrivedAt: number | null = null
-  /** Real time of the first fresh press since the group became current (shifted past pauses). */
-  #firstPressAt: number | null = null
+  #start = 0
+  #strikeAt = -Infinity
+  /** When the latest strike is complete, while the tracker waits for that. */
+  #completeAt: number | null = null
+  #lastAt: number | null = null
+  /** The place was reached by playing there, not by going there from elsewhere. */
+  #playedOn = false
   #pausedAt: number | null = null
+  #ended = false
   #wrongUntil = 0
-  #groupHasError = false
   #lastSeq = -Infinity
   #events: FollowerEvent[] = []
   #version = 0
   #snapshot: FollowerState | null = null
 
-  constructor(timeline: Timeline, config: FollowerConfig, now: number) {
-    void now
+  constructor(timeline: Timeline, config: FollowerConfig = {}) {
     this.#timeline = timeline
+    this.#tracker = new ScoreTracker(trackedGroups(timeline))
     this.#wrongMs = config.wrongFeedbackMs ?? FOLLOW_WRONG_FEEDBACK_MS
-    this.#setGroup(config.startGroup ?? 0)
+    this.#place(config.startGroup ?? 0)
   }
 
   get timeline(): Timeline {
@@ -129,7 +125,7 @@ export class PlayFollower {
   /**
    * One human MIDI event, consumed once by `seq`. Positive Note On is the only attack; Note Off
    * and zero-velocity Note On release keys; CC 123 releases the channel's keys; everything else
-   * is ignored. While paused or finished only held keys change.
+   * is ignored. While paused only held keys change.
    */
   input(ev: MidiInputEvent): void {
     if (ev.seq <= this.#lastSeq) return
@@ -154,166 +150,125 @@ export class PlayFollower {
   #press(note: number, channel: number, time: number): void {
     this.#physical.keyDown(note, channel)
     this.#heldWrong.delete(note)
-    const wrong = this.#pausedAt === null && this.#group !== null && this.#attack(note, time)
+    let wrong = false
+    if (this.#pausedAt === null) {
+      const more = time - this.#strikeAt <= STRIKE_MS
+      if (!more) {
+        this.#strikeAt = time
+        this.#odds.fill(ALONE)
+      }
+      const k = note - KEY_LOW
+      if (k >= 0 && k < KEYS) this.#odds[k] = PRESSED
+      this.#strike(time, this.#odds, more, this.#strikeAt + STRIKE_MS)
+      wrong = !this.#belongs(note)
+      if (wrong) {
+        this.#heldWrong.add(note)
+        this.#wrongUntil = Math.max(this.#wrongUntil, time + this.#wrongMs)
+        this.#emit({ type: 'wrong', pitch: note, time, feedbackUntil: this.#wrongUntil })
+      } else if (this.#timeline.groups[this.#tracker.group]?.pitches.includes(note)) this.#accepted.add(note)
+    }
     this.#emit({ type: 'key', note, down: true, wrong })
   }
 
-  /** Judges a fresh attack at the current group. Returns true when it was wrong. */
-  #attack(pitch: number, time: number): boolean {
-    const i = this.#group!
-    const groups = this.#timeline.groups
-    const g = groups[i]!
-    if (this.#firstPressAt === null) this.#firstPressAt = time
-    if (g.pitches.includes(pitch)) {
-      if (!this.#accepted.has(pitch)) this.#accept(g, pitch, time)
-      return false
+  /** The microphone's listener heard a strike (ignored while paused). */
+  heard(strike: HeardStrike): void {
+    if (this.#pausedAt !== null) return
+    this.#strike(strike.time, strike.odds, strike.more, strike.time + HEARD_MS)
+    this.#touch()
+  }
+
+  #strike(time: number, odds: ArrayLike<number>, more: boolean, completeAt: number): void {
+    const from = this.#tracker.group
+    this.#lastAt = time
+    this.#ended = false
+    if (this.#tracker.strike(time / 1000, odds, more)) this.#moved(from, time)
+    this.#completeAt = this.#tracker.waiting ? completeAt : null
+  }
+
+  #moved(from: number, time: number): void {
+    const to = this.#tracker.group
+    this.#playedOn = to > from && to - from <= END_GROUPS
+    this.#accepted.clear()
+    this.#emit({ type: 'moved', from, to, time })
+  }
+
+  /** The key is a note or ornament of the place, of a neighbor, or sounds through: nobody calls it wrong. */
+  #belongs(note: number): boolean {
+    const at = Math.max(this.#tracker.group, this.#start - 1)
+    for (let g = at - 1; g <= at + 2; g++) {
+      const group = this.#timeline.groups[g]
+      if (!group) continue
+      const { pitches, tiedPitches, ornamentPitches, ornamentTail } = group
+      if ([pitches, tiedPitches, ornamentPitches, ornamentTail].some((x) => x.includes(note))) return true
     }
-    if (g.tiedPitches.includes(pitch)) return false
-    for (let j = Math.max(0, i - LOOKBEHIND_GROUPS); j < i; j++) if (groups[j]!.pitches.includes(pitch)) return false
-    for (let j = i + 1; j <= i + LOOKAHEAD_GROUPS && j < groups.length; j++) {
-      if (!groups[j]!.pitches.includes(pitch)) continue
-      for (let k = i; k < j; k++) this.#emit({ type: 'release', group: k, reason: 'skipped' })
-      this.#emit({ type: 'advanced', from: i, to: j })
-      this.#setGroup(j)
-      this.#firstPressAt = time
-      this.#accept(groups[j]!, pitch, time)
-      return false
-    }
-    this.#wrongUntil = Math.max(this.#wrongUntil, time + this.#wrongMs)
-    this.#groupHasError = true
-    this.#heldWrong.add(pitch)
-    this.#emit({ type: 'wrong', group: i, pitch, time, feedbackUntil: this.#wrongUntil })
-    return true
+    return false
   }
 
-  #accept(g: OnsetGroup, pitch: number, time: number): void {
-    this.#accepted.add(pitch)
-    const notes = g.notesByPitch[g.pitches.indexOf(pitch)] ?? []
-    this.#emit({ type: 'accepted', group: g.index, pitch, notes, time })
-    if (this.#accepted.size >= g.pitches.length) this.#release('complete')
-  }
+  // ── Time ─────────────────────────────────────────────────────────────────────────────
 
-  /** Releases the current group and makes the next one current (or finishes). */
-  #release(reason: 'complete' | 'patience'): void {
-    const i = this.#group!
-    this.#emit({ type: 'release', group: i, reason })
-    const to = i + 1 < this.#timeline.groups.length ? i + 1 : null
-    this.#emit({ type: 'advanced', from: i, to })
-    this.#setGroup(i + 1)
-    if (to === null) this.#emit({ type: 'finished' })
-  }
-
-  // ── Time and transport ───────────────────────────────────────────────────────────────
-
-  /** Releases the current group when its patience deadline has passed. */
+  /**
+   * Goes to a far place once the strike that asks for it is complete, and reports the end once a
+   * player who played up to the last group has been silent long enough.
+   */
   tick(now: number): void {
     const deadline = this.nextDeadline()
     if (deadline === null || now < deadline) return
-    this.#release('patience')
-    this.#touch()
-  }
-
-  /**
-   * Real time of the patience release: `max(arrival, first press since current) + patienceMs`,
-   * only when both happened; null when paused, finished or either is missing.
-   */
-  nextDeadline(): number | null {
-    if (this.#group === null || this.#pausedAt !== null) return null
-    if (this.#arrivedAt === null || this.#firstPressAt === null) return null
-    return Math.max(this.#arrivedAt, this.#firstPressAt) + patienceMs(this.#timeline, this.#group)
-  }
-
-  /**
-   * The transport reached gate `group`. The current group: marks arrival (first arrival kept).
-   * An earlier group: ignored. A later group: it becomes current (accepted cleared, `advanced`
-   * emitted, nothing released) and is marked arrived.
-   */
-  transportArrived(group: number, now: number): void {
-    const i = this.#group
-    if (i === null || group < i || group >= this.#timeline.groups.length) return
-    if (group > i) {
-      this.#emit({ type: 'advanced', from: i, to: group })
-      this.#setGroup(group)
+    if (this.#completeAt !== null) {
+      this.#completeAt = null
+      const from = this.#tracker.group
+      if (this.#tracker.complete()) this.#moved(from, now)
+    } else {
+      this.#ended = true
+      this.#emit({ type: 'ended' })
     }
-    if (this.#arrivedAt === null) this.#arrivedAt = now
     this.#touch()
   }
 
-  /**
-   * The audio follower (core/audio, DECISIONS P15) heard the learner at `group`: the current
-   * group and every one up to it are released in order (`'audio'`) and the next becomes current
-   * (or the piece is finished). An earlier group, a paused follower or a finished one: ignored.
-   */
-  audioReached(group: number, now: number): void {
-    void now
-    const i = this.#group
-    if (i === null || group < i || this.#pausedAt !== null) return
-    const n = this.#timeline.groups.length
-    const last = Math.min(group, n - 1)
-    for (let k = i; k <= last; k++) this.#emit({ type: 'release', group: k, reason: 'audio' })
-    const to = last + 1 < n ? last + 1 : null
-    this.#emit({ type: 'advanced', from: i, to })
-    this.#setGroup(last + 1)
-    if (to === null) this.#emit({ type: 'finished' })
-    this.#touch()
+  nextDeadline(): number | null {
+    if (this.#pausedAt !== null) return null
+    if (this.#completeAt !== null) return this.#completeAt
+    if (this.#ended || this.#lastAt === null || !this.#playedOn || !this.#finished()) return null
+    return this.#lastAt + END_REST_MS
   }
 
-  /** Freezes the patience clock (and judging: presses only update held keys). */
+  /** Presses only change held keys until `resume`. */
   pause(now: number): void {
     if (this.#pausedAt !== null) return
     this.#pausedAt = now
     this.#touch()
   }
 
-  /**
-   * Unfreezes: anchors set before the pause shift by the paused duration, anchors set during
-   * the pause start at `now`, so paused time never counts toward patience.
-   */
   resume(now: number): void {
-    const at = this.#pausedAt
-    if (at === null) return
-    const shift = (t: number | null): number | null => (t === null ? null : t <= at ? t + (now - at) : now)
-    this.#arrivedAt = shift(this.#arrivedAt)
-    this.#firstPressAt = shift(this.#firstPressAt)
+    if (this.#pausedAt === null) return
+    // Paused time is no rest after the last note.
+    if (this.#lastAt !== null) this.#lastAt = now
     this.#pausedAt = null
     this.#touch()
   }
 
-  /** New current group (accepted set, arrival and first press cleared; held keys and pause kept). */
-  seek(group: number, now: number): void {
-    void now
-    this.#setGroup(group)
+  /** The player will play `group` next (held keys and pause kept). */
+  seek(group: number): void {
+    this.#place(group)
     this.#touch()
   }
 
-  /**
-   * New timeline (speed or hands change). Default group: the first at or after the old
-   * position. When the position is unchanged, the arrival, first press and still-required
-   * accepted pitches are kept (a speed change keeps the group as it was).
-   */
-  reconfigure(timeline: Timeline, now: number, startGroup?: number): void {
-    void now
-    const old = this.#group === null ? null : this.#timeline.groups[this.#group]!
+  /** New timeline: a new speed keeps everything; other hands go on at the first group at or after the place. */
+  reconfigure(timeline: Timeline): void {
+    const old = this.#timeline
     this.#timeline = timeline
-    const target = startGroup ?? (old ? groupAtOrAfter(timeline, old.position) : timeline.groups.length)
-    const next = timeline.groups[target]
-    if (old && next && next.position.n === old.position.n && next.position.d === old.position.d) {
-      const keep = { arrivedAt: this.#arrivedAt, firstPressAt: this.#firstPressAt, error: this.#groupHasError }
-      const accepted = [...this.#accepted].filter((p) => next.pitches.includes(p))
-      this.#setGroup(target)
-      this.#arrivedAt = keep.arrivedAt
-      this.#firstPressAt = keep.firstPressAt
-      this.#groupHasError = keep.error
-      for (const p of accepted) this.#accepted.add(p)
-    } else {
-      this.#setGroup(target)
+    const same =
+      old.groups.length === timeline.groups.length &&
+      old.groups.every((g, i) => toNumber(g.position) === toNumber(timeline.groups[i]!.position))
+    if (!same) {
+      const at = old.groups[this.state.groupIndex ?? -1]
+      this.#tracker = new ScoreTracker(trackedGroups(timeline))
+      this.#place(at ? groupAtOrAfter(timeline, at.position) : timeline.groups.length)
     }
     this.#touch()
   }
 
   /** Forget held keys (disconnect: releases sent while absent are lost). */
-  resetPhysical(now: number): void {
-    void now
+  resetPhysical(): void {
     this.#physical.reset()
     this.#heldWrong.clear()
     this.#touch()
@@ -327,48 +282,45 @@ export class PlayFollower {
 
   get state(): FollowerState {
     if (this.#snapshot && this.#snapshot.version === this.#version) return this.#snapshot
-    const g = this.#group === null ? null : this.#timeline.groups[this.#group]!
-    const accepted: number[] = []
-    const acceptedNotes: number[] = []
-    const missing: number[] = []
-    g?.pitches.forEach((p, k) => {
-      if (this.#accepted.has(p)) {
-        accepted.push(p)
-        acceptedNotes.push(...(g.notesByPitch[k] ?? []))
-      } else {
-        missing.push(p)
-      }
-    })
+    const groups = this.#timeline.groups
+    const struck = this.#tracker.group
+    // A chord pressed in part is still being read.
+    const part = this.#accepted.size > 0 && struck >= 0 && !groups[struck]!.pitches.every((p) => this.#accepted.has(p))
+    const next = part ? struck : struck + 1
+    const g = groups[next] ?? null
+    const place =
+      groups.length === 0 ? -1 : Math.min(groups.length - 1, this.#lastAt === null ? this.#start : Math.max(0, struck))
     this.#snapshot = {
       version: this.#version,
-      groupIndex: this.#group,
+      groupIndex: g ? next : null,
       position: g?.position ?? null,
+      place,
+      placePosition: groups[place]?.position ?? null,
       targetNotes: g?.notes ?? [],
-      acceptedPitches: accepted,
-      acceptedNotes,
-      missingPitches: missing,
-      inputComplete: g !== null && missing.length === 0,
-      arrived: this.#arrivedAt !== null,
+      acceptedPitches: part ? [...this.#accepted] : [],
       heldKeys: this.#physical.heldKeys(),
       heldWrongKeys: [...this.#heldWrong].sort((a, b) => a - b),
       wrongFeedbackUntil: this.#wrongUntil,
-      groupHasError: this.#groupHasError && missing.length > 0,
       paused: this.#pausedAt !== null,
-      finished: this.#group === null,
+      finished: this.#finished(),
     }
     return this.#snapshot
   }
 
   // ── Internals ────────────────────────────────────────────────────────────────────────
 
-  /** Makes `group` current with a fresh accepted set (null past the end: finished). */
-  #setGroup(group: number): void {
-    const n = this.#timeline.groups.length
-    this.#group = group >= 0 && group < n ? group : group >= n ? null : n > 0 ? 0 : null
+  #finished(): boolean {
+    return this.#tracker.group >= this.#timeline.groups.length - 1
+  }
+
+  #place(group: number): void {
+    this.#start = Math.min(Math.max(0, group), this.#timeline.groups.length)
+    this.#tracker.seek(this.#start)
     this.#accepted.clear()
-    this.#arrivedAt = null
-    this.#firstPressAt = null
-    this.#groupHasError = false
+    this.#strikeAt = -Infinity
+    this.#completeAt = null
+    this.#lastAt = null
+    this.#ended = false
   }
 
   #touch(): void {

@@ -585,7 +585,7 @@
   "681": "Lecture…",
   "682": "La lecture commencera quand la musique s’arrêtera.",
   "683": "Position modifiée",
-  "684": "Seule la position est suivie, sans évaluation des fausses notes. Le micro se ferme en dehors du mode Suivre. Le navigateur demande l’autorisation au premier démarrage. Le curseur attend et avance lorsqu’il entend les notes suivantes, à votre rythme. Gardez l’appareil près du piano. Pendant le suivi au micro, Pianissimo ne joue ni l’autre main ni le métronome.",
+  "684": "Seule la position est suivie, sans évaluation des fausses notes. Le micro se ferme en dehors du mode Suivre. Le navigateur demande l’autorisation au premier démarrage. La partition reste sur la mesure que vous jouez, à votre rythme, même si vous vous arrêtez ou revenez en arrière. Gardez l’appareil près du piano. Pendant le suivi au micro, Pianissimo ne joue ni l’autre main ni le métronome.",
   "685": "Travailler",
   "687": "Menu de travail",
   "688": "Impossible d’enregistrer les résultats, car l’espace de stockage du navigateur est plein. ",

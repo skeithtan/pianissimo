@@ -13,10 +13,10 @@ import type {
   PracticeMode,
   TimingDirection,
 } from '../../core/model/practice'
-import type { DuetSelection, LearnerHands, ScoreModel } from '../../core/model/score'
+import type { DuetSelection, LearnerHands } from '../../core/model/score'
 import type { Rational } from '../../core/music/rational'
 import type { AppSettings } from '../../core/model/settings'
-import type { Phase, Timeline } from '../../core/engine'
+import type { HeardStrike, Phase, Timeline } from '../../core/engine'
 import type { SpotVisit } from '../../core/history'
 import type { RepeatedMistake } from './mistakes'
 import type { GroupMark } from './ranking'
@@ -90,10 +90,17 @@ export interface StripSink {
    * score is covered by empty staves. Float whole-note performance positions. null removes the cover.
    */
   setMemoryCover?(cover: { readonly shownFrom: number; readonly shownTo: number } | null): void
+  /**
+   * Follow (DECISIONS U197): no cursor is drawn; the bar `setCursor` is in rests in the middle of the
+   * stage, and the music stands still until another bar is played.
+   */
+  setBarView?(on: boolean): void
   visibleLabels(): number[]
   isBrowsing(): boolean
   /** Onset under a browsed fixed cursor, or null when browsing does not move the cursor. */
   browsedPosition?(): Rational | null
+  /** Follow (U197): the bar browsing brought to the middle, or null to stay at the bar being played. */
+  browsedBar?(): number | null
   /** End browsing and follow the current cursor again. */
   returnToCurrent?(): void
   /**
@@ -185,32 +192,22 @@ export interface SessionDeps {
   /** Builds the MIDI output backend (tests inject a recording backend). */
   readonly createMidiBackend?: (output: MidiOutputLike, channel: number, humanGuard: boolean) => MidiBackendLike
   /**
-   * Builds the microphone follower for Follow (DECISIONS P15, P22; `app/audio/micFollower.ts`,
+   * Builds the microphone's listener for Follow (DECISIONS P15, P43; `app/audio/micListener.ts`,
    * tests inject a fake). Absent: Follow never uses the microphone.
    */
-  readonly createMicFollower?: CreateMicFollower
+  readonly createMicListener?: CreateMicListener
   /**
    * Can this browser open a microphone at all (`microphoneSupported`; default true when
-   * `createMicFollower` is supplied)? Without it, Follow needs a piano.
+   * `createMicListener` is supplied)? Without it, Follow needs a piano.
    */
   readonly micSupported?: () => boolean
-  /** The device asks for less motion: Follow's drawn cursor then jumps as before (U162). Default: no. */
-  readonly reducedMotion?: () => boolean
 }
 
-/** A position estimate from the microphone follower (float whole notes, confidence 0..1). */
-export interface MicEstimate {
-  readonly position: number
-  readonly confidence: number
-}
-
-/** The microphone follower as the session drives it (`app/audio/micFollower.ts`). */
-export interface MicFollowerLike {
-  /** Opens the microphone (the browser may ask) and follows from `position`; rejects with a reason. */
-  start(position: Rational): Promise<void>
-  /** Expect the first group at or after `position` next (a seek, a resume). */
-  reset(position: Rational): void
-  /** Estimates stop until `resume` (the microphone stays open). */
+/** The microphone's listener as the session drives it (`app/audio/micListener.ts`). */
+export interface MicListenerLike {
+  /** Opens the microphone (the browser may ask) and listens; rejects with a reason. */
+  start(): Promise<void>
+  /** Strikes stop until `resume` (the microphone stays open). */
   pause(): void
   /** Listen again: what sounded during the pause is forgotten. */
   resume(): void
@@ -219,18 +216,14 @@ export interface MicFollowerLike {
 }
 
 /**
- * `onEstimate`: the player was heard at a new place. `onLost`: the microphone stopped by itself
- * (unplugged, taken by the system) with a reason for the learner; the follower is of no more use.
- * `hands`: the hands the learner plays (absent: both); with one hand the follower listens for that
- * hand's onset groups only, the practice timeline's for the same hands (DECISIONS P22).
- * The follower needs no tempo and no speed: it follows the order of the notes only (DECISIONS P16).
+ * `onStrike`: keys were struck. `onLost`: the microphone stopped by itself (unplugged, taken by the
+ * system) with a reason for the learner; the listener is of no more use. It knows nothing of the
+ * score, the hands or the speed (DECISIONS P43).
  */
-export type CreateMicFollower = (
-  model: ScoreModel,
-  onEstimate: (estimate: MicEstimate) => void,
+export type CreateMicListener = (
+  onStrike: (strike: HeardStrike) => void,
   onLost: (reason: string) => void,
-  hands?: LearnerHands,
-) => MicFollowerLike
+) => MicListenerLike
 
 /** What the session needs from `MidiOutputBackend` beyond `OutputBackend`. */
 export interface MidiBackendLike extends OutputBackend {

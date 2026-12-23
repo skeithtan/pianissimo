@@ -6,7 +6,7 @@
 import { getFeatures } from '../../app/features'
 import { getMidiService, getStorage } from '../../app/services'
 import type { FrameApi, MidiSource, StripSink } from '../../app/session'
-import type { CreateMicFollower } from '../../app/session/types'
+import type { CreateMicListener } from '../../app/session/types'
 import {
   browserTimers,
   loadBrowserAudio,
@@ -118,9 +118,9 @@ export interface PracticeEnv {
   readonly testNotes?: () => Promise<EchoTestResult | null>
   /**
    * The microphone follower and whether this browser can open a microphone (DECISIONS P22), for
-   * Follow. Absent: the real ones (`app/audio/micFollower.ts`); view tests inject fakes.
+   * Follow. Absent: the real ones (`app/audio/micListener.ts`); view tests inject fakes.
    */
-  readonly createMicFollower?: CreateMicFollower
+  readonly createMicListener?: CreateMicListener
   readonly micSupported?: () => boolean
 }
 

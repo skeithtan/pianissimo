@@ -646,6 +646,38 @@ describe('PageView', () => {
     expect(sc.scrollTop).toBe(restAt(300))
   })
 
+  it('Follow: a look at the lines around lasts until another bar is played, a line further off is read (U197)', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const released = vi.fn()
+    const { v, root } = view(24, { onBrowseRelease: released })
+    v.setBrowseEnabled(true)
+    v.setBarView(true)
+    v.setCursor(4)
+    v.flushNow()
+    const sc = scroller(root)
+    const scroll = (y: number) => {
+      sc.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, bubbles: true }))
+      sc.scrollTop = y
+      sc.dispatchEvent(new Event('scroll'))
+      v.flushNow()
+      vi.runOnlyPendingTimers()
+      v.flushNow()
+    }
+    scroll(restAt(300) + 60)
+    expect(released).toHaveBeenCalledOnce()
+    expect(v.browsedBar()).toBeNull()
+    v.setCursor(4.5)
+    v.flushNow()
+    expect(sc.scrollTop).toBe(restAt(300) + 60)
+    v.setCursor(5)
+    v.flushNow()
+    v.flushNow()
+    expect(v.isBrowsing()).toBe(false)
+    expect(sc.scrollTop).toBe(restAt(300))
+    scroll(restAt(1200) + 20)
+    expect(v.browsedBar()).toBe(16)
+  })
+
   it('a keyboard seek after browsing restores following to the chosen system', () => {
     const seeks: unknown[] = []
     const { v, root } = view(24, { onCursorSeek: (p) => void seeks.push(p) })
