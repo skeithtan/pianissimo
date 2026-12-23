@@ -94,9 +94,8 @@ export function PlaybackStep({
       status={status}
       lead={msg('The piano plays the hand you are not playing, and the score in Listen.')}
     >
-      {!granted ? (
-        <Help>{msg('Allow MIDI access first.')}</Help>
-      ) : (
+      {/* Without MIDI access there is nothing to set, and the status says so (U206). */}
+      {granted ? (
         <PortList
           label={msg('MIDI outputs')}
           name="midi-output"
@@ -106,7 +105,7 @@ export function PlaybackStep({
           onSelect={(id) => service.selectOutput(id)}
           none={msg('No output (both-hands practice only)')}
         />
-      )}
+      ) : null}
       {granted && snap.outputs.length === 0 ? (
         <Help>
           {msg('No MIDI output found. For 5-pin sockets, connect the interface’s MIDI Out to the piano’s MIDI In.')}
@@ -150,40 +149,26 @@ export function PlaybackStep({
       <TestFeedback state={test} route={route} connected={connected} onAnswer={answer} />
       <EchoFeedback result={echo} route={route} connected={connected} inputConnected={inputConnected} />
 
-      <Help>
-        {msg(
-          'One-hand practice and Listen need the piano itself to play. If it cannot, they stay off. Browser sound, under Sound below, is a separate choice and never replaces the piano without you choosing it.',
-        )}
-        {sound.destination === 'browser'
-          ? msg(' It is selected now, so Listen and accompaniment play through this device instead.')
-          : ''}
-      </Help>
+      {granted && sound.destination === 'browser' ? (
+        <Help>{msg('Browser sound is selected, so Listen and accompaniment play through this device.')}</Help>
+      ) : null}
 
-      <div class={styles.options}>
-        <Toggle
-          label={msg('Send score pedals in one-hand practice')}
-          description={msg(
-            'Off by default. Turn on only if you checked that the app’s pedal presses affect just the part the piano plays.',
-          )}
-          checked={route.automaticPedalsInHandPractice}
-          onChange={(automaticPedalsInHandPractice) => updateSettings({ route: { automaticPedalsInHandPractice } })}
-        />
-        <Help>
-          {msg(
-            'While you play one hand, your own feet control the shared pedals, so two pedal sources never fight over the same sound. Listen always plays the score’s pedals.',
-          )}
-        </Help>
-      </div>
-
-      <div class={styles.stopRow}>
-        <Button variant="danger" icon="stop" onClick={stop} disabled={!connected}>
-          {msg('Stop sound')}
-        </Button>
-        <Help>
-          {msg('Silences notes the app left sounding, on')} {channelLabel(route.outputChannel)}{' '}
-          {msg('of the app’s output only.')}
-        </Help>
-      </div>
+      {snap.output ? (
+        <>
+          <Toggle
+            label={msg('Send score pedals in one-hand practice')}
+            description={msg('Turn on only if they then affect just the part the piano plays.')}
+            checked={route.automaticPedalsInHandPractice}
+            onChange={(automaticPedalsInHandPractice) => updateSettings({ route: { automaticPedalsInHandPractice } })}
+          />
+          <div class={styles.inline}>
+            <Button variant="danger" icon="stop" onClick={stop} disabled={!connected}>
+              {msg('Stop sound')}
+            </Button>
+            <Help>{msg('For a note that keeps sounding.')}</Help>
+          </div>
+        </>
+      ) : null}
       {stopped ? (
         <Callout tone={stopped.sent ? 'success' : 'warning'} live>
           <p>

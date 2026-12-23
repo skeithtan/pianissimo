@@ -45,14 +45,15 @@
   --tile-left: var(--tile-wheat-left);
 }
 
-/* The opening bars, behind the row's end and fading at both sides, like music that goes on (U188). */
+/* The opening bars, in what the words leave of the row and fading at both sides, like music that goes on
+   (U188). Taller than the words without making the row taller. */
 .drawing {
-  position: absolute;
-  z-index: -1;
-  right: 84px;
-  bottom: 18px;
-  width: min(560px, 54%);
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: min(560px, 54%);
   height: 74px;
+  margin-block: -14px;
+  margin-inline-start: auto;
   pointer-events: none;
   --fade: linear-gradient(90deg, transparent, #000 30%, #000 72%, transparent);
   -webkit-mask-image: var(--fade);
@@ -66,9 +67,9 @@
 }
 /* The Continue card's runs across the whole card, on a line of its own. */
 .card[data-featured] .drawing {
-  position: static;
   flex: none;
   width: calc(100% + 2 * var(--card-pad));
+  max-width: none;
   height: 84px;
   margin: 0 calc(-1 * var(--card-pad));
   --fade: linear-gradient(90deg, #000 80%, rgb(0 0 0 / 0.3));
@@ -147,6 +148,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A long title wraps before it takes the drawing's last bit of room: the two never meet. */
+.card:not([data-featured]):has(.drawing) .text {
+  --drawing-least: 160px;
+  flex: 0 1 auto;
+  max-width: calc(100% - var(--touch) - var(--drawing-least));
+}
+
 /* The words over the drawing: what is saved for the piece at the end of the title's line. */
 .card[data-featured] {
   --card-pad: 28px;
@@ -183,7 +191,6 @@
 }
 
 .card:not([data-featured]):has(.drawing) :is(.composer, .status) {
-  max-width: 46%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -291,10 +298,9 @@
     padding: 18px;
   }
   .drawing {
-    right: 62px;
-    bottom: 14px;
-    width: 136px;
+    max-width: 136px;
     height: 48px;
+    margin-block: -4px;
     opacity: 0.85;
     --fade: linear-gradient(90deg, transparent 14%, #000 48%, #000 72%, transparent);
   }
@@ -302,8 +308,8 @@
     font-size: 1.0625rem;
     letter-spacing: -0.025em;
   }
-  .card:not([data-featured]):has(.drawing) :is(.composer, .status) {
-    max-width: 68%;
+  .card:not([data-featured]):has(.drawing) .text {
+    --drawing-least: 84px;
   }
   .actions {
     gap: 0;

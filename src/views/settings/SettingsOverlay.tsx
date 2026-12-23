@@ -14,18 +14,17 @@ import { useEffect, useRef } from 'preact/hooks'
 import { closeSettings, noteRulesRequested, settingsOpen, settingsTab, type SettingsTab } from '../../app/navigation'
 import { getFeatures, type FeatureReport } from '../../app/features'
 import { LazyView } from '../../app/LazyView'
-import { flushSettings, pushNotice } from '../../app/state'
+import { flushSettings } from '../../app/state'
 import { Sheet } from '../../ui/controls'
 import { AppSection } from './AppSection'
 import { DataPanel } from './DataPanel'
 import { HintsSection } from './HintsSection'
-import { discardLabelDraft, isLabelDraftDirty, labelDraft } from './labelDraft'
 import { LabelsSection, NOTE_RULES_ID } from './LabelsSection'
 import { NamingSection } from './NamingSection'
-import { NameSpecimen } from './NameSpecimen'
 import { Section } from './parts'
 import { MetronomeSection, MicrophoneSection, RecordingSection, SoundSection } from './SoundSection'
 import styles from './settings.module.css'
+import { useSlidingChoice } from '../../ui/glide'
 
 const TABS: readonly { id: SettingsTab; label: string }[] = [
   { id: 'reading', label: 'Reading help' },
@@ -41,7 +40,6 @@ function ReadingPanel() {
   return (
     <>
       <Section title={msg('Note names')} intro={msg('Names written beside the notes throughout the score.')}>
-        <NameSpecimen />
         <LabelsSection />
       </Section>
       <Section
@@ -82,8 +80,8 @@ function PianoPanel({ shown, features }: { shown: boolean; features: FeatureRepo
 function Panel({ features }: { features: FeatureReport }) {
   const active = settingsTab.value
   const content = useRef<HTMLDivElement>(null)
-  // Reading the draft here subscribes the panel, so the Reading help tab marks a rule that is not in use.
-  const labelsDirty = labelDraft.value !== null && isLabelDraftDirty()
+  const tabs = useRef<HTMLDivElement>(null)
+  useSlidingChoice(tabs, active)
 
   // The panels share one scroll area: each tab starts at its top.
   useEffect(() => content.current?.scrollTo({ top: 0, behavior: 'instant' }), [active])
@@ -99,8 +97,10 @@ function Panel({ features }: { features: FeatureReport }) {
       if (!area || !group) return
       group.focus({ preventScroll: true })
       // Only the scroll area: scrollIntoView would also move the sheet itself.
-      const top = group.getBoundingClientRect().top - area.getBoundingClientRect().top - RULES_MARGIN_PX
-      area.scrollTo({ top: area.scrollTop + top, behavior: 'instant' })
+      // No further than it takes to see all of them, so that the choice above them stays in view.
+      const [view, box] = [area.getBoundingClientRect(), group.getBoundingClientRect()]
+      const top = Math.min(box.top - view.top, box.bottom - view.bottom + 2 * RULES_MARGIN_PX) - RULES_MARGIN_PX
+      area.scrollTo({ top: area.scrollTop + Math.max(0, top), behavior: 'instant' })
     })
     return () => cancelAnimationFrame(frame)
   }, [rules])
@@ -135,7 +135,7 @@ function Panel({ features }: { features: FeatureReport }) {
 
   return (
     <div class={styles.panel}>
-      <div class={styles.tabs} role="tablist" aria-label={msg('Settings sections')}>
+      <div ref={tabs} class={styles.tabs} role="tablist" aria-label={msg('Settings sections')}>
         {TABS.map((tab, i) => (
           <button
             key={tab.id}
@@ -151,12 +151,6 @@ function Panel({ features }: { features: FeatureReport }) {
             onKeyDown={(e) => move(e, i)}
           >
             <span>{msg(tab.label)}</span>
-            {tab.id === 'reading' && labelsDirty ? (
-              <>
-                <span class={styles.pending} aria-hidden="true" />
-                <span class="visually-hidden"> {msg('(changes not applied)')}</span>
-              </>
-            ) : null}
           </button>
         ))}
       </div>
@@ -178,18 +172,9 @@ function Panel({ features }: { features: FeatureReport }) {
   )
 }
 
-/** Drop a label edit that never applied, telling the learner when there was one. */
-function dropHeldLabelEdits(): void {
-  if (isLabelDraftDirty()) {
-    pushNotice({ kind: 'info', text: msg('Note name changes were not applied, so they were discarded.') })
-  }
-  discardLabelDraft()
-}
-
-/** Close the overlay, telling the learner when a held label edit was dropped. Safe to call twice. */
+/** Close the overlay. Safe to call twice. */
 export function requestCloseSettings(): void {
   if (!settingsOpen.peek()) return
-  dropHeldLabelEdits()
   void flushSettings()
   closeSettings()
 }
@@ -197,11 +182,9 @@ export function requestCloseSettings(): void {
 export function SettingsOverlay({ features = getFeatures() }: { features?: FeatureReport }) {
   const open = settingsOpen.value
   // Settings can also close without the close button: the browser's Back button, or another
-  // screen taking over. A held label edit never outlives the overlay, and
-  // debounced preferences are written however it closes.
+  // screen taking over. Debounced preferences are written however it closes.
   useEffect(() => {
     if (open) return
-    dropHeldLabelEdits()
     void flushSettings()
   }, [open])
   return (

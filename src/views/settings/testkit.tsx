@@ -4,7 +4,6 @@ import { currentView, openSettings, settingsOpen, settingsTab } from '../../app/
 import { resetAppStateForTests } from '../../app/state'
 import { detectFeatures, type FeatureReport } from '../../app/features'
 import { $, $$, byLabel, click, mount, type Mounted } from '../shared/testing'
-import { discardLabelDraft } from './labelDraft'
 import { SettingsOverlay } from './SettingsOverlay'
 
 export const ALL_FEATURES: FeatureReport = detectFeatures({
@@ -21,7 +20,6 @@ export const ALL_FEATURES: FeatureReport = detectFeatures({
 
 export function resetSettingsTestState(): void {
   resetAppStateForTests()
-  discardLabelDraft()
   settingsOpen.value = false
   settingsTab.value = 'reading'
   currentView.value = 'library'

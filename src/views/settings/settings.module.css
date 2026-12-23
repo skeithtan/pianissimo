@@ -5,7 +5,8 @@
 }
 @media (orientation: landscape) {
   .dialog {
-    --sheet-width: min(70%, 1100px);
+    /* In a smaller window, most of it (U127). */
+    --sheet-width: max(min(88%, 840px), min(70%, 1100px));
     /* Let the width rule set the gutter instead of the browser's dialog cap. */
     max-width: none;
   }
@@ -23,6 +24,12 @@
   gap: var(--space-1);
   padding: 4px 8px 16px 16px;
   overflow-y: auto;
+  isolation: isolate;
+  /* Its own bar would flash across it where the tabs just fill a phone. */
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tab {
   position: relative;
@@ -45,29 +52,43 @@
   border-radius: 999px;
   padding: 0 18px;
 }
+/* The open tab's mark slides to the next one (U207). */
+.tab::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lid);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+.tab:focus-visible {
+  /* The strip would clip a ring around it. */
+  outline-offset: -2px;
+}
 .tab:hover {
   background: var(--hover);
   color: var(--fg);
 }
 .tab[aria-selected='true'] {
   color: var(--fg);
-  background: var(--lid);
-  box-shadow: none;
+  background: none;
 }
-.pending {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--warning);
+.tab[aria-selected='true']::before {
+  opacity: 1;
 }
-
 .content {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 4px 24px 32px 16px;
+  padding: 12px 24px 32px 16px;
   scroll-behavior: smooth;
+  /* Holds the visually hidden text, which would otherwise make the sheet itself taller. */
+  position: relative;
+  /* Cards fade out under the title or the tabs instead of ending in a cut. As tall as the padding:
+     at the top nothing is faded. */
+  mask-image: linear-gradient(transparent, #000 12px);
 }
 .section {
   max-width: 680px;
@@ -84,6 +105,25 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+/* They fold with the gap between them and what they stand beside. */
+.foldAbove.foldAbove {
+  margin-bottom: calc(-1 * var(--space-4));
+}
+.foldAbove.foldAbove > div {
+  /* The button reaches past the text. */
+  margin-inline: -20px;
+  padding-inline: 20px;
+}
+.foldAbove .bandHead {
+  padding-bottom: var(--space-4);
+}
+.foldBelow.foldBelow {
+  margin-top: calc(-1 * var(--space-4));
+}
+.foldBelow label {
+  /* A setting of its own: further from the staves than they are from each other. */
+  padding-top: calc(var(--space-4) + var(--space-5));
 }
 .rules:focus {
   outline: none;
@@ -116,16 +156,69 @@
   .tab {
     flex: none;
     white-space: nowrap;
-    padding: 0 11px;
+    padding: 0 10px;
     font-size: var(--text-s);
   }
   .content {
-    padding: 8px 16px 32px;
+    padding: 12px 16px 32px;
   }
 }
 
-.group,
-.rule {
+/* On its side there is no bar across the top (U200): the title leads the tabs, the close button sits in
+   the corner, and the settings have the sheet's whole height. The wrappers step aside, so all four share
+   one grid. */
+@media (min-width: 721px) and (orientation: landscape) {
+  .dialog.dialog[open] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .dialog > header,
+  .dialog > header + div,
+  .panel {
+    display: contents;
+  }
+  .dialog > header > h2 {
+    padding: 36px var(--space-4) 18px calc(var(--space-5) + 10px + var(--safe-l));
+  }
+  .dialog > header > button {
+    position: absolute;
+    z-index: 2;
+    top: 26px;
+    right: calc(16px + var(--safe-r));
+  }
+  .tabs {
+    width: calc(212px + var(--safe-l));
+    padding: 0 8px 16px calc(16px + var(--safe-l));
+  }
+  .content {
+    grid-area: 1 / 2 / -1 / 3;
+    mask-image: linear-gradient(transparent, #000 28px);
+    /* The end gutter is the close button's. */
+    padding: 36px calc(72px + var(--safe-r)) calc(32px + var(--safe-b)) 16px;
+  }
+}
+/* Upright: the title and the close button, then the tabs, then the settings, all from one edge. */
+@media (min-width: 721px) and (orientation: portrait) {
+  .dialog > header {
+    padding: 24px 20px 12px 28px;
+  }
+  .tabs {
+    gap: var(--space-1);
+    padding: 0 28px 12px;
+  }
+  .tab {
+    padding: 0 18px;
+    font-size: inherit;
+  }
+  .content {
+    padding: 24px 28px 32px;
+  }
+  .section {
+    max-width: none;
+  }
+}
+
+.group {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -207,19 +300,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Label rules */
-.condition {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.conditionPitch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-.pitch,
+/* Hints: custom numbers */
 .number {
   width: 8em;
   min-height: var(--touch);
@@ -229,193 +310,9 @@
   background: var(--bg);
   font-variant-numeric: tabular-nums;
 }
-.pitch[aria-invalid='true'],
 .number[aria-invalid='true'] {
   border-color: var(--danger);
 }
-.pitch:disabled {
-  opacity: 0.5;
-}
-/* Threshold pitch: text field + a button picker that needs no keyboard (iPad: ♯ and digits sit
-   on other keyboard layers). */
-.pitchField {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.pickButton {
-  min-width: var(--touch);
-  min-height: var(--touch);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--bg-raised);
-  color: var(--fg);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background var(--dur-fast) var(--ease-standard);
-}
-.pickButton:hover:not(:disabled) {
-  background: var(--hover);
-}
-.pickButton[aria-expanded='true'] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
-}
-.pickButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.picker {
-  flex-basis: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-m);
-  background: var(--bg-sunken);
-}
-.pickerRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-.pickerLabel {
-  min-width: 6.5em;
-  color: var(--fg-muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-/* Keep every syllable, letter and glyph a full touch target wide. */
-.picker [role='radio'] {
-  min-width: var(--touch);
-  font-size: var(--text-m);
-}
-.picker [role='radiogroup'] {
-  background: var(--bg);
-}
-/* Split the seven notes across two balanced rows when they cannot fit on one. */
-@media (max-width: 448px) {
-  .pickerRow:first-child [role='radio'] {
-    flex: 1 1 22%;
-  }
-}
-/* ♭ ♮ ♯ are small in system fonts: draw them larger than the letters. */
-.glyphs [role='radio'] {
-  font-size: var(--text-xl);
-  font-weight: 500;
-}
-.octave {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.octaveStep {
-  display: grid;
-  place-items: center;
-  width: var(--touch);
-  height: var(--touch);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--bg-raised);
-  color: var(--fg);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.octaveStep:hover:not(:disabled) {
-  background: var(--hover);
-}
-.octaveStep:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.octaveValue {
-  min-width: 1.5em;
-  text-align: center;
-  font-size: var(--text-l);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.pickerHint {
-  color: var(--fg-muted);
-  font-size: var(--text-s);
-}
-.strict {
-  color: var(--fg-muted);
-  font-size: var(--text-s);
-}
-.summary {
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius-s);
-  background: var(--bg-sunken);
-  font-weight: 600;
-}
-.sample {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 var(--space-1);
-  display: flex;
-  gap: var(--space-1);
-  overflow-x: auto;
-}
-.samplePitch {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 46px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-s);
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  transition:
-    background var(--dur-base) var(--ease-standard),
-    color var(--dur-base) var(--ease-standard),
-    border-color var(--dur-base) var(--ease-standard);
-}
-.samplePitch[data-labeled='true'] {
-  border-style: solid;
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--fg);
-  font-weight: 700;
-}
-.samplePitch[data-threshold] {
-  box-shadow: 0 0 0 2px var(--fg-muted);
-}
-.legend {
-  margin: var(--space-1) 0 0;
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-}
-
-/* A rule that cannot work yet (U189): what the score does meanwhile. Below the rules, never pinned over
-   the field to fix, which has its own error. */
-.held:not(:empty) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-radius: 20px;
-  background: var(--fill);
-  color: var(--fg);
-}
-.held span {
-  flex: 1 1 14em;
-}
-
-/* Hints: custom numbers */
 .custom {
   display: flex;
   flex-direction: column;
@@ -511,37 +408,99 @@
   font: inherit;
 }
 
-/* The engraved example of the note names (U189). */
-.specimen {
-  padding: 26px 24px 20px;
-  border-radius: 28px;
-  background: var(--score-paper);
+/* Cover the notes you know (U201): a staff per clef, and the band over the notes left plain. */
+.bandHead {
+  /* The button is taller than the title it shares a line with. */
+  margin-block: -10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
 }
-.specimen svg {
+/* Its word ends where the staves do. */
+.bandHead > button {
+  margin-inline-end: -16px;
+}
+.bandHead h4 {
+  margin: 0;
+}
+.clef {
+  position: relative;
+}
+/* Quiet words, and the notes they name in the voice of the staff's own names. */
+.bandWords {
+  margin: 0;
+  padding-bottom: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--text-s);
+}
+.bandWords > span {
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+.bandWords > span:not([data-changed]) {
+  color: var(--fg);
+}
+.staff {
   display: block;
   width: 100%;
   overflow: visible;
-  fill: var(--score-ink);
+  fill: var(--fg);
+  /* A finger moving up or down still scrolls the settings. */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.specimenLines {
+.staff[data-banded='true'] {
+  cursor: ew-resize;
+}
+/* A tie, as the switch above it names it (U216). */
+.tiedRow {
+  display: block;
+}
+.tied {
+  display: block;
+  width: 100%;
+  fill: var(--fg);
+}
+.staffLines {
   fill: none;
-  stroke: var(--score-ink);
-  opacity: var(--score-staff-opacity);
+  stroke: var(--fg);
+  opacity: 0.6;
 }
-.specimenStems {
-  fill: none;
-  stroke: var(--score-ink);
+.staffName {
+  font-weight: 600;
+  text-anchor: middle;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
 }
-.specimenName {
-  font-family: 'Pianissimo Label', system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  fill: var(--score-label, var(--score-ink));
-  paint-order: stroke;
-  stroke: var(--score-paper);
-  stroke-width: 4px;
-  stroke-linejoin: round;
+.staffName[data-named='true'] {
+  opacity: 1;
 }
+.band {
+  fill: var(--lid);
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    x var(--dur-fast) var(--ease-out),
+    width var(--dur-fast) var(--ease-out);
+}
+.grip {
+  fill: var(--accent-fill);
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    x var(--dur-fast) var(--ease-out);
+}
+/* Off and All have no band: it fades in and out as the names do. */
+.staff[data-banded='false'] :is(.band, .grip) {
+  opacity: 0;
+}
+.lowEnd:focus-visible ~ .staff .grip[data-end='low'],
+.highEnd:focus-visible ~ .staff .grip[data-end='high'] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
 @media (min-width: 721px) {
   /* What it is on the left, its control on the right. */
   .setting {
@@ -560,18 +519,14 @@
     flex: none;
   }
 }
-@media (max-width: 720px), (orientation: portrait) {
-  .specimen {
-    padding: 20px 14px 14px;
-    border-radius: 24px;
+/* A phone is narrow (U209): the settings stand on the page itself, no card inside its margins. */
+@media (max-width: 720px) {
+  .group {
+    padding: 0;
+    border-radius: 0;
+    background: none;
   }
-}
-/* A phone shows two of the four bars, large enough to read. */
-@media (max-width: 520px) {
-  .specimenView {
-    overflow: hidden;
-  }
-  .specimen svg {
-    width: 177%;
+  .part {
+    gap: var(--space-5);
   }
 }

@@ -70,19 +70,21 @@ function checkRange(multiplier: number, kind: SpeedInputKind): SpeedParseResult 
 /**
  * Parse custom speed entry. Accepts a multiplier ("0.6", "1.8x", "x0.6", "0,6"), a percentage
  * ("60%") or a tempo in BPM of the shown beat unit ("72 bpm", "bpm 72", "♩ = 72 bpm"), which
- * becomes `bpm / sourceBeatBpm`. A bare number is read as `bareAs` ('multiplier' by default).
+ * becomes `bpm / sourceBeatBpm`. A bare number is read as `bareAs` ('multiplier' by default). As a
+ * percentage, one below the slowest speed (5) can only be meant as a multiplier: "0.6" is 60%.
  * Zero, negative, non-finite, out-of-range and unreadable values are rejected with a message.
  */
 export function parseSpeedInput(
   text: string,
   sourceBeatBpm: number,
-  bareAs: 'multiplier' | 'bpm' = 'multiplier',
+  bareAs: SpeedInputKind = 'multiplier',
 ): SpeedParseResult {
   let t = text.trim().toLowerCase().replace(/,/gu, '.').replace(/\s+/gu, '')
   if (t === '') return fail(msg('Enter a speed. {0}', msg(FORMAT_HINT)))
   const equals = t.lastIndexOf('=')
   if (equals >= 0) t = t.slice(equals + 1)
 
+  const t0 = t
   let kind: SpeedInputKind = bareAs
   if (t.startsWith('bpm')) {
     kind = 'bpm'
@@ -106,6 +108,7 @@ export function parseSpeedInput(
   if (!Number.isFinite(value)) return fail(msg('Enter a finite number.'))
   if (value <= 0) return fail(msg('Speed must be greater than zero.'))
 
+  if (kind === 'percent' && !t0.endsWith('%') && value < MIN_MULTIPLIER * 100) kind = 'multiplier'
   if (kind === 'bpm') {
     if (!Number.isFinite(sourceBeatBpm) || sourceBeatBpm <= 0) {
       return fail(msg('Set the original tempo first. BPM entry needs it as a reference.'))

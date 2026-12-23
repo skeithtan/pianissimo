@@ -36,7 +36,7 @@ export function Setting({
   description,
   children,
 }: {
-  label: string
+  label: ComponentChildren
   description?: ComponentChildren
   children: ComponentChildren
 }) {

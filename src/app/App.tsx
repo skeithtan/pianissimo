@@ -20,7 +20,14 @@ export function App({ features = getFeatures() }: { features?: FeatureReport }) 
   const entry = views[view]
   const title = msg(entry.title)
   const main = useRef<HTMLElement>(null)
+  const shell = useRef<HTMLDivElement>(null)
   const first = useRef(true)
+
+  // The app bar is part of the page until something is under it (U210).
+  const markScrolled = (): void => {
+    shell.current?.toggleAttribute('data-scrolled', (main.current?.scrollTop ?? 0) > 0)
+  }
+  useEffect(markScrolled, [view])
 
   // A piano never touches the screen, so keep it awake while practicing, or while a piece plays
   // on a phone propped on the music stand (Listen, U72).
@@ -46,9 +53,17 @@ export function App({ features = getFeatures() }: { features?: FeatureReport }) 
   }, [view])
 
   return (
-    <div class={styles.shell}>
+    <div ref={shell} class={styles.shell}>
       {entry.chrome === 'bar' ? <AppBar /> : null}
-      <main ref={main} class={styles.main} data-chrome={entry.chrome} data-view={view} tabIndex={-1} aria-label={title}>
+      <main
+        ref={main}
+        onScroll={markScrolled}
+        class={styles.main}
+        data-chrome={entry.chrome}
+        data-view={view}
+        tabIndex={-1}
+        aria-label={title}
+      >
         <LazyView name={view} />
       </main>
       <NoticeArea />

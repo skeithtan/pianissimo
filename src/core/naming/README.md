@@ -13,15 +13,14 @@ temporary labels), the keyboard guide (chip names, octave landmarks), the Settin
 | --- | --- |
 | Label text | `labelFor(note, naming)` → `{ name, accidental, octave, text }`; `labelText`; `labelForMidi(midi, naming, prefer?)` for a bare key (landmarks); `stepName`; `maxLabelWidthChars(naming)` for reserving label room |
 | Glyphs | `SHARP`, `FLAT`, `NATURAL`, `DOUBLE_SHARP`, `DOUBLE_FLAT`, `accidentalGlyph(alter)` |
-| Spelling | `simplifySpelling`, `spellMidi`, `midiOctave`, `parseSpelling(text, naming)` and `formatSpelling(spelling, naming)` for typed thresholds ("C4", "B♭3", "do#4", "Cx4") |
+| Spelling | `simplifySpelling`, `spellMidi`, `midiOctave`, `formatSpelling(spelling, naming)` for exact pitches ("C4", "ti♭3") |
 | Context | `keySignatureAlter(step, fifths)`, `contextAlter(context, step, writtenOctave)` |
 | Eligibility | `isPersistentLabelVisible(note, labels)`, `ruleLabelsMidi(rule, midi)`, `ruleForClef(labels, clef)` |
-| Rule editing | `validateRule`, `thresholdProblem`, `describeRule` (plain-language summary), `sampleRule` (live sample of labeled/unlabeled pitches) |
+| Rule editing | `bandNotes(clef, room)`, `bandOf(rule, notes)`, `moveBandEnd(rule, notes, end, place)`: a rule as a band over the notes it leaves plain (U201) |
 | Clefs | `parseClefKey`, `clefShortName` ("Treble", "Bass 8vb"), `clefDisplayName` ("Treble (G)") |
 
-`stepName`, `stepNames` (the seven natural notes), pitch input, rule editing and clef names take
-`StepNaming` (the system and seventh). The parser accepts letters or fixed do in either mode.
-Exact pitches retain the spelling and octave even when labels simplify or hide them.
+`stepName`, `stepNames` (the seven natural notes), `formatSpelling` and clef names take `StepNaming`
+(the system and seventh). Exact pitches retain the spelling and octave even when labels simplify or hide them.
 
 `labelFor` takes `Pick<PerformedNote, 'sounding' | 'ottavaShift' | 'accidentalContext'>` and
 `NamingSettings` (`system` letter or fixed-do, `seventh` si or ti, `showOctave`,
@@ -47,20 +46,16 @@ Exact pitches retain the spelling and octave even when labels simplify or hide t
   enabled conditions combined with OR, evaluated per note against the rule of the clef governing
   its displayed staff. Tie continuations (held, not played) qualify only with
   `tiedContinuations` on, which is off by default in both modes (DECISIONS U69). Enharmonic spellings, naming language, hand assignment and printed
-  accidentals cannot change it. A clef with no stored rule gets a both-disabled rule; bass is
-  never initialized from treble.
-- **Validation.** An enabled condition needs a valid pitch (note name, accidental up to two,
-  whole octave, within MIDI 0–127) and, with both enabled, "below" must not be above "above".
-  Equal boundaries are allowed; both off is valid and labels nothing.
+  accidentals cannot change it. A clef with no stored rule gets a both-disabled rule.
 
 ## Spec coverage
 
-Done (unit-tested, 172 tests in 7 files): letter names and fixed do with si/ti; effective
+Done (unit-tested): letter names and fixed do with si/ti; effective
 accidentals on and off; enharmonic simplification table and its contextual variant (`C♮5`);
 octave display preference; ottava handling; all four preference combinations; persistent label
 modes Off / All notes / Conditional; per-clef rules with strict boundaries (B3 and C♯5 labeled,
 C4 / E4 / C5 not); sounding-pitch comparison (written C5 under 8va qualifies for "above C5");
-threshold parsing, validation messages, plain-language summary and live sample; label-width
+the band over the notes a rule leaves plain; label-width
 reservation helper.
 
 Not here by design: placing labels beside noteheads and reserving layout space (render/),

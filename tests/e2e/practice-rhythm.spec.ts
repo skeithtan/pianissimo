@@ -399,7 +399,7 @@ test.describe('Keep time phone menu', () => {
     await seedPiece(page)
     await openSeededPractice(page)
     const close = async () => {
-      await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Close' }).click()
+      await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
     }
     let menu = await openFooterMenu(page)

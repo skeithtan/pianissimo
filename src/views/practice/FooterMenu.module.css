@@ -105,17 +105,29 @@
   padding-inline: var(--space-2);
 }
 
-.link {
+.choose {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   min-height: var(--touch);
-  padding: 0;
+  margin-block-end: var(--space-3);
+  padding: 0 var(--space-3) 0 var(--space-4);
   border: 0;
-  background: none;
-  color: var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--bg-sunken);
+  color: var(--fg);
   font: inherit;
   font-size: var(--text-s);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 550;
+  text-align: start;
   cursor: pointer;
+  touch-action: manipulation;
+}
+.choose:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  /* Inside: the slot clips. */
+  outline-offset: -2px;
 }
 
 .scorePlaybackVolume {

@@ -326,6 +326,19 @@ describe('Hint pedal (spec acceptance "Pedal hints")', () => {
   })
 
   it('sets the hint pedal action', async () => {
+    updateSettings({
+      pedal: {
+        hintPedal: {
+          channel: 0,
+          controller: 66,
+          threshold: 64,
+          inverted: false,
+          observedMin: 0,
+          observedMax: 127,
+          verified: true,
+        },
+      },
+    })
     const rig = await open()
     const keys = $$(section(rig.root, 'pedal'), '[role="radio"]').find((r) => r.textContent === 'Show keys')
     click(keys)
@@ -373,6 +386,9 @@ describe('Playback step: accompaniment options', () => {
 
   it('keeps score pedals in one-hand practice off by default and lets the learner opt in', async () => {
     const rig = await open()
+    // Nothing to set, and nothing said, before MIDI access.
+    expect($(section(rig.root, 'playback'), 'input, button, p:not([class*="lead"])')).toBeNull()
+    await connectAll(rig)
     const row = $$(rig.root, 'label').find((l) => l.textContent?.startsWith('Send score pedals in one-hand practice'))
     const input = $(row!, 'input') as HTMLInputElement
     expect(input.checked).toBe(false)

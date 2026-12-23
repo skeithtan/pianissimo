@@ -162,8 +162,7 @@ export function onBeforeApplyLabels(hook: BeforeApplyLabelsHook): () => void {
 
 /**
  * Apply a changed label mode or rule set. The `onBeforeApplyLabels` hooks run first, then the
- * settings change. Returns false (and runs no hook) when nothing changed. Callers validate rules
- * first (`validateRule`); naming-only preferences go through `updateSettings` instead because
+ * settings change. Returns false (and runs no hook) when nothing changed. Naming-only preferences go through `updateSettings` instead because
  * they never interrupt anything.
  */
 export function applyLabelSettings(next: PersistentLabelSettings): boolean {

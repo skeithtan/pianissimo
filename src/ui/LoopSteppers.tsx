@@ -1,6 +1,6 @@
 import { msg } from '../i18n/messages'
 /**
- * Loop edge steppers (DECISIONS U6, U22): one rounded selector, ‹ 12 › – ‹ 14 ›, where each
+ * Loop edge steppers (DECISIONS U6, U22): one rounded selector, ‹ 12 › to ‹ 14 ›, where each
  * number has its own pair of chevrons. A chevron moves an edge to the previous or next barline;
  * the steppers are strictly whole-bar (an edge inside a bar, set with the strip's handles, first
  * snaps to its own barline). The rules live in `loopStep.ts`.
@@ -10,6 +10,7 @@ import { msg } from '../i18n/messages'
  * "Loop end" that also carries the full wording ("Bar 12, beat 3") as visually hidden text, so a
  * screen reader hears the whole edge. Every button is a 44 px target.
  */
+import { Changed } from './Changed'
 import { Icon } from './icons'
 import { loopStepAvailability, stepLoop, type LoopEdge, type LoopRange, type StepDirection } from './loopStep'
 import styles from './LoopSteppers.module.css'
@@ -84,7 +85,9 @@ function Group({
     <div class={styles.group} role="group" aria-label={title}>
       <StepButton edge={edge} title={title} dir={-1} enabled={bars.earlier} onStep={onStep} />
       <span class={styles.value} data-edge={edge}>
-        <span aria-hidden="true">{short}</span>
+        <span aria-hidden="true">
+          <Changed value={short} />
+        </span>
         <span class="visually-hidden">{full}</span>
       </span>
       <StepButton edge={edge} title={title} dir={1} enabled={bars.later} onStep={onStep} />
@@ -129,8 +132,8 @@ export function LoopSteppers({
         bars={{ earlier: on(bars.startEarlier), later: on(bars.startLater) }}
         onStep={onStep}
       />
-      <span class={styles.dash} aria-hidden="true">
-        –
+      <span class={styles.to} aria-hidden="true">
+        {msg('to')}
       </span>
       <Group
         edge="end"

@@ -33,6 +33,7 @@ export function Step({
   title,
   status,
   lead,
+  problem,
   children,
 }: {
   id: StepId
@@ -40,13 +41,16 @@ export function Step({
   title: string
   status: StepStatus
   lead?: ComponentChildren
+  /** The body says what is wrong: the number, the edge and a status pill do not repeat it (U198). */
+  problem?: boolean
   children: ComponentChildren
 }) {
+  const tone = problem ? 'todo' : status.tone
   const headingId = useId()
   return (
-    <section class={styles.step} id={stepAnchor(id)} data-step={id} data-tone={status.tone} aria-labelledby={headingId}>
+    <section class={styles.step} id={stepAnchor(id)} data-step={id} data-tone={tone} aria-labelledby={headingId}>
       <header class={styles.stepHead}>
-        <span class={styles.badge} data-tone={status.tone} aria-hidden="true">
+        <span class={styles.badge} data-tone={tone} aria-hidden="true">
           {status.tone === 'done' ? <Icon name="check" size={18} /> : index}
         </span>
         <div class={styles.stepTitle}>
@@ -56,9 +60,9 @@ export function Step({
             </span>
             {title}
           </h4>
-          {lead ? <p class={styles.lead}>{lead}</p> : null}
+          {lead && !problem ? <p class={styles.lead}>{lead}</p> : null}
         </div>
-        <StatusPill status={status} />
+        {problem ? null : <StatusPill status={status} />}
       </header>
       <div class={styles.stepBody}>{children}</div>
     </section>
@@ -76,15 +80,18 @@ export function Callout({
   title,
   children,
   live,
+  plain,
 }: {
   tone?: 'info' | 'success' | 'warning' | 'danger'
   title?: string
   children?: ComponentChildren
   live?: boolean
+  /** No box: the icon and the title carry the tone. For the one message a step is about. */
+  plain?: boolean
 }) {
   const icon: IconName | null = tone === 'success' ? 'check' : tone === 'warning' || tone === 'danger' ? 'alert' : null
   return (
-    <div class={styles.callout} data-tone={tone} role={live ? 'status' : undefined}>
+    <div class={styles.callout} data-tone={tone} data-plain={plain || undefined} role={live ? 'status' : undefined}>
       {icon ? (
         <span class={styles.calloutIcon} aria-hidden="true">
           <Icon name={icon} size={18} />

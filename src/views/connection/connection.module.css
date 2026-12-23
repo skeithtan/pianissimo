@@ -55,8 +55,8 @@
 .live {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  /* Concentric with the status badge in a step's corner (U174): its radius plus the padding and border. */
-  border-radius: calc(17px + var(--space-4) + 1px);
+  /* The other settings' cards (U206). */
+  border-radius: 28px;
 }
 .step {
   scroll-margin-top: var(--space-4);
@@ -70,7 +70,7 @@
   grid-template-columns: auto minmax(0, 1fr) fit-content(42%);
   align-items: start;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) 0;
+  padding: 20px 20px 0;
 }
 .badge {
   display: grid;
@@ -122,8 +122,11 @@
 .stepBody {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: var(--space-4);
+  padding: var(--space-4) 20px 20px;
+}
+.stepBody:empty {
+  padding-top: 0;
 }
 .step[data-tone='blocked'] .stepBody {
   opacity: 0.85;
@@ -234,6 +237,22 @@
   --tone: var(--danger);
   --tone-bg: var(--danger-bg);
 }
+.callout[data-plain] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.callout[data-plain] p {
+  color: var(--fg-muted);
+}
+.callout[data-plain] .calloutBody {
+  container-type: inline-size;
+  flex: 1;
+}
+.callout[data-plain] .actions {
+  margin-top: var(--space-2);
+}
 .calloutIcon {
   flex: none;
   display: grid;
@@ -266,6 +285,74 @@
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+/* The steps that undo a blocked permission: a drawing over each, side by side where they fit. */
+.allow {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 660px;
+  gap: var(--space-4) var(--space-3);
+}
+.allow svg {
+  display: block;
+  width: 100%;
+  height: 92px;
+  border-radius: 18px;
+  background: var(--bg-sunken);
+}
+.callout[data-plain] .allow p {
+  margin: var(--space-2) 2px 0;
+  color: var(--fg);
+  font-weight: 550;
+  line-height: 1.35;
+}
+.callout[data-plain] .allowOther {
+  margin-top: var(--space-2);
+}
+.allowBar {
+  fill: var(--bg-raised);
+}
+.allowMark {
+  fill: var(--accent-fill);
+}
+.allowKnob {
+  fill: var(--accent-fg);
+}
+.allowStroke {
+  fill: none;
+  stroke: var(--accent-fg);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.allowText {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.allowText[data-strong] {
+  stroke: var(--fg-muted);
+}
+/* Little room: each drawing beside its words. */
+@container (max-width: 520px) {
+  .allow {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+  .allow li {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .allow svg {
+    height: 64px;
   }
 }
 
@@ -485,31 +572,13 @@
   }
 }
 
-/* ---------------------------------------------------------------- options */
-
-.options {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-}
-.stopRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
-
 /* ---------------------------------------------------------------- live panel */
 
 .live {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: 20px;
   min-width: 0;
 }
 .liveHead {
@@ -757,4 +826,26 @@
   color: var(--fg-muted);
   text-align: right;
   white-space: nowrap;
+}
+
+/* A phone has no cards in Settings (U209). */
+@media (max-width: 720px) {
+  .layout {
+    gap: 36px;
+  }
+  .step,
+  .live {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .live {
+    padding: 0;
+  }
+  .stepHead {
+    padding: 0;
+  }
+  .stepBody {
+    padding: var(--space-4) 0 0;
+  }
 }

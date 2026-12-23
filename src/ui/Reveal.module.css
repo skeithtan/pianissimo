@@ -5,6 +5,7 @@
   min-width: 0;
   transition:
     grid-template-rows var(--dur-slow) var(--ease-standard),
+    grid-template-columns var(--dur-slow) var(--ease-standard),
     opacity var(--dur-base) var(--ease-standard);
 }
 .reveal:is([data-phase='entering'], [data-phase='leaving']) {
@@ -18,4 +19,14 @@
   /* Clips vertically, with room for a keyboard focus ring at the sides. */
   margin-inline: -5px;
   padding-inline: 5px;
+}
+.reveal[data-across] {
+  grid-template: auto / 1fr;
+}
+.reveal[data-across]:is([data-phase='entering'], [data-phase='leaving']) {
+  grid-template-columns: 0fr;
+}
+.reveal[data-across] > div {
+  margin-inline: 0;
+  padding-inline: 0;
 }

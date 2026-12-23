@@ -12,6 +12,10 @@ import { pushNotice, settings, settingsLoading } from './state'
 
 const CACHE_KEY = 'pianissimo.language'
 
+const closestToDevice = () => closestLanguage(navigator.languages?.length ? navigator.languages : [navigator.language])
+/** The language that "Use device language" gives now. */
+export const deviceLanguage = signal<Language>(closestToDevice())
+
 const messages = signal<Messages>({ language: 'en-US', strings: {} })
 const catalogs = {
   'es-ES': () => import('../i18n/locales/es-ES.json').then((m) => m.default),
@@ -70,8 +74,7 @@ export function startLanguageSync({
   root = document.documentElement,
 }: LanguageSyncOptions = {}): () => void {
   readMessagesWith(() => messages.value)
-  const deviceLanguage = () => closestLanguage(navigator.languages?.length ? navigator.languages : [navigator.language])
-  const device = signal(deviceLanguage())
+  deviceLanguage.value = closestToDevice()
   const preference = computed(() => settings.value.view.language)
   /** The language on screen or being loaded. */
   let requested: Language | undefined
@@ -107,7 +110,7 @@ export function startLanguageSync({
   }
   const sync = () => {
     const chosen = preference.value
-    const language = chosen === 'system' ? device.value : chosen
+    const language = chosen === 'system' ? deviceLanguage.value : chosen
     // Until stored settings arrive the setting is only the default: showing the device language
     // could override an explicit choice, so only the cached language (requested below) is shown.
     if (settingsLoading.value) return
@@ -117,7 +120,7 @@ export function startLanguageSync({
   const cached = readCachedLanguage()
   if (cached) startup = request(cached)
   const onLanguageChange = () => {
-    device.value = deviceLanguage()
+    deviceLanguage.value = closestToDevice()
   }
   window.addEventListener('languagechange', onLanguageChange)
   window.addEventListener('online', sync)

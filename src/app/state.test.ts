@@ -69,8 +69,8 @@ describe('updateSettings', () => {
       labels: { rules: { F4: { below: { enabled: true, threshold: { step: 'E', alter: 0, octave: 2 } } } } },
     })
     expect(settings.value.labels.rules['G2']).toBe(TREBLE_PRESET)
-    expect(settings.value.labels.rules['F4']?.below.enabled).toBe(true)
-    expect(settings.value.labels.rules['F4']?.above.enabled).toBe(false)
+    expect(settings.value.labels.rules['F4']?.below.threshold).toEqual({ step: 'E', alter: 0, octave: 2 })
+    expect(settings.value.labels.rules['F4']?.above).toBe(DEFAULT_SETTINGS.labels.rules['F4']?.above)
   })
 })
 

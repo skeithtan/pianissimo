@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RHYTHM_TOLERANCE_MS } from '../core/engine'
-import { DEFAULT_SETTINGS, DISABLED_RULE, TREBLE_PRESET, type AppSettings } from '../core/model/settings'
+import { BASS_PRESET, DEFAULT_SETTINGS, TREBLE_PRESET, type AppSettings } from '../core/model/settings'
 import { deepEqual, mergeSettings, normalizeSettings, settingsFromStored } from './settingsMerge'
 
 describe('mergeSettings', () => {
@@ -36,11 +36,11 @@ describe('mergeSettings', () => {
 
   it('merges per-clef label rules per key', () => {
     const next = mergeSettings(DEFAULT_SETTINGS, {
-      labels: { rules: { F4: { below: { enabled: true, threshold: { step: 'C', alter: 0, octave: 3 } } } } },
+      labels: { rules: { F4: { below: { enabled: true, threshold: { step: 'E', alter: 0, octave: 2 } } } } },
     })
     expect(next.labels.rules['G2']).toBe(TREBLE_PRESET) // treble untouched
-    expect(next.labels.rules['F4']?.below).toEqual({ enabled: true, threshold: { step: 'C', alter: 0, octave: 3 } })
-    expect(next.labels.rules['F4']?.above).toEqual(DISABLED_RULE.above) // sibling condition kept
+    expect(next.labels.rules['F4']?.below).toEqual({ enabled: true, threshold: { step: 'E', alter: 0, octave: 2 } })
+    expect(next.labels.rules['F4']?.above).toBe(BASS_PRESET.above) // sibling condition kept
   })
 
   it('adds a rule for a clef that had none', () => {

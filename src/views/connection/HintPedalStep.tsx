@@ -99,55 +99,64 @@ export function HintPedalStep({
       status={status}
       lead={msg('Reveal a hint with your foot instead of touching the screen. The middle pedal works best.')}
     >
-      {!inputReady && !active ? (
+      {snap.access === 'granted' && !inputReady && !active ? (
         <Help>{msg('Choose your piano input first, then press the pedal you want to use.')}</Help>
       ) : null}
 
       {phase === 'idle' ? (
         <>
-          <p class={styles.summary} data-testid="hint-pedal-summary">
-            {describeHintPedal(saved)}
-          </p>
+          {saved ? (
+            <p class={styles.summary} data-testid="hint-pedal-summary">
+              {describeHintPedal(saved)}
+            </p>
+          ) : null}
           {justSaved ? (
             <Callout tone="success" title={msg('Hint pedal saved')} live>
               <p>{msg('One press reveals one hint during practice.')}</p>
             </Callout>
           ) : null}
-          <div class={styles.actions}>
-            <Button variant={saved ? 'secondary' : 'primary'} onClick={start} disabled={!inputReady}>
-              {saved ? msg('Set hint pedal again') : msg('Set hint pedal')}
-            </Button>
-            {saved ? (
-              <>
-                <Button onClick={testSaved} disabled={!inputReady}>
-                  {msg('Test it')}
-                </Button>
-                <Button variant="ghost" onClick={() => updateSettings({ pedal: { hintPedal: null } })}>
-                  {msg('Remove')}
-                </Button>
-              </>
-            ) : null}
-          </div>
+          {saved || snap.access === 'granted' ? (
+            <div class={styles.actions}>
+              <Button variant={saved ? 'secondary' : 'primary'} onClick={start} disabled={!inputReady}>
+                {saved ? msg('Set hint pedal again') : msg('Set hint pedal')}
+              </Button>
+              {saved ? (
+                <>
+                  <Button onClick={testSaved} disabled={!inputReady}>
+                    {msg('Test it')}
+                  </Button>
+                  <Button variant="ghost" onClick={() => updateSettings({ pedal: { hintPedal: null } })}>
+                    {msg('Remove')}
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
         </>
       ) : (
         <FlowPanel setup={setup} quiet={quiet} service={service} onSave={save} onRestart={start} onCancel={cancel} />
       )}
 
-      <div class={styles.inline}>
-        <span class={styles.inlineLabel} aria-hidden="true">
-          {msg('A press shows')}
-        </span>
-        <Segmented
-          label={msg('Hint pedal action')}
-          value={pedal.hintPedalAction}
-          compact
-          options={[
-            { value: 'names', label: msg('Note names') },
-            { value: 'keys', label: msg('Show keys') },
-          ]}
-          onChange={(hintPedalAction) => updateSettings({ pedal: { hintPedalAction } })}
-        />
-      </div>
+      {mapping ? (
+        <>
+          <div class={styles.inline}>
+            <span class={styles.inlineLabel} aria-hidden="true">
+              {msg('A press shows')}
+            </span>
+            <Segmented
+              label={msg('Hint pedal action')}
+              value={pedal.hintPedalAction}
+              compact
+              options={[
+                { value: 'names', label: msg('Note names') },
+                { value: 'keys', label: msg('Show keys') },
+              ]}
+              onChange={(hintPedalAction) => updateSettings({ pedal: { hintPedalAction } })}
+            />
+          </div>
+          <Help>{msg(PEDAL_SOUND_CAVEAT)}</Help>
+        </>
+      ) : null}
 
       {mapping ? (
         <details class={styles.details}>
@@ -171,10 +180,6 @@ export function HintPedalStep({
           </div>
         </details>
       ) : null}
-
-      <Help>
-        {msg('You can enable automatic hints in Reading help without a pedal.')} {msg(PEDAL_SOUND_CAVEAT)}
-      </Help>
     </Step>
   )
 }
@@ -244,7 +249,10 @@ function FlowPanel({
           ) : null}
           {missingMiddle ? (
             <Callout tone="info" title={msg('The middle pedal was not received')}>
-              <p>{msg(NO_MIDDLE_PEDAL_EXPLANATION)}</p>
+              <p>
+                {msg(NO_MIDDLE_PEDAL_EXPLANATION)}{' '}
+                {msg('You can enable automatic hints in Reading help without a pedal.')}
+              </p>
             </Callout>
           ) : null}
           {mapping.controller === CC_SUSTAIN ? (

@@ -20,6 +20,11 @@ export function applyScorePaper(paper: ViewSettings['scorePaper'], root: HTMLEle
   else root.removeAttribute('data-score-paper')
 }
 
+/** Pure black grounds under the dark theme (`data-oled`, see global.css); the light theme ignores it. */
+export function applyOledBlack(on: boolean, root: HTMLElement = document.documentElement): void {
+  root.toggleAttribute('data-oled', on)
+}
+
 function readCachedTheme(): ViewSettings['theme'] | null {
   try {
     const value = localStorage.getItem(CACHE_KEY)
@@ -49,7 +54,7 @@ export function startThemeSync(root: HTMLElement = document.documentElement): ()
   let skipDefaults = cached !== null && settings.peek() === DEFAULT_SETTINGS
   return effect(() => {
     const current = settings.value
-    const { theme, scorePaper } = current.view
+    const { theme, scorePaper, oledBlack } = current.view
     // Until stored settings arrive these are only defaults; keep the cached theme on screen.
     if (settingsLoading.value) return
     const skip = skipDefaults && current === DEFAULT_SETTINGS
@@ -57,6 +62,7 @@ export function startThemeSync(root: HTMLElement = document.documentElement): ()
     if (skip) return
     applyTheme(theme, root)
     applyScorePaper(scorePaper, root)
+    applyOledBlack(oledBlack, root)
     cacheTheme(theme)
   })
 }

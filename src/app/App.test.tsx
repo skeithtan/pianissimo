@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'preact/test-utils'
 import { $, $$, byLabel, byText, click, mount, press, type Mounted } from '../views/shared/testing'
 import { ALL_FEATURES } from '../views/settings/testkit'
-import { discardLabelDraft } from '../views/settings/labelDraft'
 import { App } from './App'
 import { detectFeatures, resetFeaturesForTests } from './features'
 import { resetViewCacheForTests } from './LazyView'
@@ -38,7 +37,6 @@ beforeEach(() => {
   resetViewCacheForTests()
   resetFeaturesForTests(ALL_FEATURES)
   resetBrowserNoticesForTests()
-  discardLabelDraft()
   settingsOpen.value = false
   settingsTab.value = 'reading'
   currentView.value = 'library'

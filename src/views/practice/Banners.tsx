@@ -16,6 +16,7 @@ import { msg, messageLanguage } from '../../i18n/messages'
  */
 import type { ComponentChildren, RefObject } from 'preact'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { MIC_DENIED } from '../../app/audio/micListener'
 import { repeatedMistakeLine, type AttemptSummary, type SessionUi } from '../../app/session'
 import { barsShortText } from '../../core/model/passage'
 import type { ScoreModel } from '../../core/model/score'
@@ -81,7 +82,18 @@ export function Banners(p: BannersProps) {
         </Button>
       </Banner>
       <Banner show={sound.on} icon="sound" title={sound.value ? msg(sound.value) : ''} />
-      <Banner show={mic.on} icon="mic" testId="mic-status" title={mic.value ? msg(mic.value) : ''} />
+      {mic.value === MIC_DENIED ? (
+        <Banner
+          show={mic.on}
+          tone="error"
+          icon="mic"
+          testId="mic-status"
+          title={msg('The microphone is blocked')}
+          detail={msg('Allow it for this site, then press Start again.')}
+        />
+      ) : (
+        <Banner show={mic.on} icon="mic" testId="mic-status" title={mic.value ? msg(mic.value) : ''} />
+      )}
       <Banner
         show={stopped.on}
         tone="warn"
@@ -138,7 +150,7 @@ const BANNER_FADE_MS = 250
  */
 function Banner(p: {
   readonly show: boolean
-  readonly tone?: 'warn' | 'ready'
+  readonly tone?: 'warn' | 'error' | 'ready'
   readonly icon?: IconName
   readonly role?: 'alert' | 'status'
   readonly testId?: string

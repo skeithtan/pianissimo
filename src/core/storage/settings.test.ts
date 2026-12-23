@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../model/settings'
+import { BASS_PRESET, DEFAULT_SETTINGS, DISABLED_RULE, SETTINGS_VERSION, TREBLE_PRESET } from '../model/settings'
 import type { AppSettings } from '../model/settings'
 import { normalizeSettings } from './settings'
 
@@ -67,7 +67,7 @@ const custom: AppSettings = {
   metronome: { enabled: true, keepTime: false, volume: 0.1, outputId: 'usb-output' },
   rhythm: { toleranceMs: 250, delayMs: 140, scorePlayback: true, scorePlaybackVolume: 0.45 },
   recording: { inputId: 'usb-input', inputLabel: 'USB Audio' },
-  view: { language: 'es-ES', zoom: 1.75, pageZoom: 1.25, theme: 'dark', scorePaper: 'light' },
+  view: { language: 'es-ES', zoom: 1.75, pageZoom: 1.25, theme: 'dark', scorePaper: 'light', oledBlack: true },
   suggestions: { enabled: false },
 }
 
@@ -295,6 +295,15 @@ describe('normalizeSettings', () => {
     it('does not copy treble thresholds into the bass rule', () => {
       const rules = normalizeSettings({ labels: { rules: { G2: custom.labels.rules['G2'] } } }).labels.rules
       expect(rules['F4']).toEqual(DEFAULT_SETTINGS.labels.rules['F4'])
+    })
+
+    it('gives a bass rule still at the old default its new range once, and keeps every other one (U201)', () => {
+      const bass = (version: number, F4: unknown) =>
+        normalizeSettings({ version, labels: { rules: { F4 } } }).labels.rules['F4']
+      expect(bass(3, DISABLED_RULE)).toEqual(BASS_PRESET)
+      expect(bass(SETTINGS_VERSION, DISABLED_RULE)).toEqual(DISABLED_RULE)
+      const own = { ...DISABLED_RULE, above: TREBLE_PRESET.above }
+      expect(bass(3, own)).toEqual(own)
     })
 
     it('a cleared threshold stays cleared instead of reverting to the preset', () => {

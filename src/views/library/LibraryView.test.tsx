@@ -822,6 +822,7 @@ describe('interface languages', () => {
           '.musicxml',
           'Claude',
           'ChatGPT',
+          'Gemini',
         ]),
       ).toEqual([])
       view!.unmount()

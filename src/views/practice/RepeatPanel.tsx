@@ -3,7 +3,7 @@ import { msg, percentage } from '../../i18n/messages'
  * Repeat mode's loop controls (spec "Repeating passages"; DECISIONS U10, U14, U22, U61, U77,
  * revised 15 November 2026). Two clusters, which bars and what goal, plus an always-visible exit:
  *
- *  - `float` (tablets and desktops): "Bars", the passage selector ‹ 12 › – ‹ 14 ›, a goal button
+ *  - `float` (tablets and desktops): "Bars", the passage selector ‹ 12 › to ‹ 14 ›, a goal button
  *    whose label sums up the goal ("Until 3 clean | 60% → 100%") and opens the options as a
  *    popover, then ✕. It floats at the top of the score and recedes while playing.
  *  - `compact` (a phone on its side): the selector, ⋯ (options) and ✕, floating over the score;
@@ -30,7 +30,10 @@ import { barLabel } from '../../core/engine'
 import { edgeShortText, edgeText } from '../../core/model/passage'
 import type { PassageRange } from '../../core/model/practice'
 import type { HandSelection, ScoreModel } from '../../core/model/score'
+import { Changed, ChangedWords } from '../../ui/Changed'
 import { Segmented, Toggle } from '../../ui/controls'
+import { Reveal } from '../../ui/Reveal'
+import { useGlidingWidth } from '../../ui/glide'
 import { useFadePresence } from '../../ui/fade'
 import { usePopoverDismiss } from '../../ui/usePopoverDismiss'
 import { Icon } from '../../ui/icons'
@@ -115,37 +118,41 @@ export function RepeatOptions({ session, repeatTarget, multiplier, ladder }: Rep
           label={msg('Speed ladder')}
           checked={ladder !== null}
           description={
-            ladder ? '' : msg('Build up from {0} to 100% of the written tempo.', formatSpeedPercent(defaultStart))
+            <Reveal show={!ladder}>
+              {msg('Build up from {0} to 100% of the written tempo.', formatSpeedPercent(defaultStart))}
+            </Reveal>
           }
           onChange={(on) => (on ? setGoal(FULL_SPEED_PERCENT) : session.setLadder(null))}
         />
-        {ladder ? (
-          <>
-            <div class={styles.optionRow}>
-              <span class={styles.optionLabel} aria-hidden="true">
-                {msg('Up to')}
-              </span>
-              <Segmented
-                label={msg('Ladder goal')}
-                value={goalValue}
-                options={goals.map((p) => ({ value: String(p), label: percentage(p / 100) }))}
-                onChange={(v) => {
-                  if (v !== goalValue) setGoal(Number(v))
-                }}
-              />
+        <Reveal show={ladder !== null} class={styles.ladderReveal}>
+          {ladder ? (
+            <div class={styles.ladderBody}>
+              <div class={styles.optionRow}>
+                <span class={styles.optionLabel} aria-hidden="true">
+                  {msg('Up to')}
+                </span>
+                <Segmented
+                  label={msg('Ladder goal')}
+                  value={goalValue}
+                  options={goals.map((p) => ({ value: String(p), label: percentage(p / 100) }))}
+                  onChange={(v) => {
+                    if (v !== goalValue) setGoal(Number(v))
+                  }}
+                />
+              </div>
+              <p class={styles.optionNote} data-testid="ladder-note">
+                {ladder.done ? (
+                  msg('Goal reached: {0}.', formatSpeedPercent(ladder.goal))
+                ) : (
+                  <ChangedWords
+                    text={(...v) => msg('Now {0}. Speed rises toward {1} after every {2} clean passes in a row.', ...v)}
+                    values={[formatSpeedPercent(multiplier), formatSpeedPercent(ladder.goal), String(passes)]}
+                  />
+                )}
+              </p>
             </div>
-            <p class={styles.optionNote} data-testid="ladder-note">
-              {ladder.done
-                ? msg('Goal reached: {0}.', formatSpeedPercent(ladder.goal))
-                : msg(
-                    'Now {0}. Speed rises toward {1} after every {2} clean passes in a row.',
-                    formatSpeedPercent(multiplier),
-                    formatSpeedPercent(ladder.goal),
-                    passes,
-                  )}
-            </p>
-          </>
-        ) : null}
+          ) : null}
+        </Reveal>
       </div>
     </div>
   )
@@ -217,11 +224,13 @@ function useStagePlacement(
     const row = anchor.current?.closest('[data-testid="repeat-controls"]')
     const observer = typeof ResizeObserver === 'function' && row ? new ResizeObserver(again) : null
     if (observer && row) observer.observe(row)
+    // What they hold unfolds with the ladder.
+    if (observer && panel.current?.firstElementChild) observer.observe(panel.current.firstElementChild)
     return () => {
       window.removeEventListener('resize', again)
       observer?.disconnect()
     }
-  }, [mounted, anchor])
+  }, [mounted, anchor, panel])
   return placement
 }
 
@@ -235,6 +244,13 @@ function GoalPopover(
   const panel = useRef<HTMLDivElement>(null)
   const popover = useFadePresence(open && !leaving, 160)
   const fit = useStagePlacement(popover.mounted, trigger, panel)
+  /** The panel has been on screen: what appears in it now was just chosen. */
+  const shown = useRef(false)
+  useEffect(() => void (shown.current = true), [])
+  const target = useRef<HTMLSpanElement>(null)
+  const line = useRef<HTMLSpanElement>(null)
+  useGlidingWidth(target, targetLine(repeatTarget))
+  useGlidingWidth(line, ladder ? ladderLine(ladder, multiplier) : '')
 
   useEffect(() => {
     // Close on playback starting, while still allowing the revealed button to reopen the menu.
@@ -257,16 +273,30 @@ function GoalPopover(
         onClick={() => setOpen((o) => !o)}
       >
         <Icon name="repeat" size={18} />
-        <span data-testid="target-line">{targetLine(repeatTarget)}</span>
-        {ladder ? (
-          <>
-            <span class={styles.goalDivider} aria-hidden="true" />
-            <Icon name="ladder" size={18} />
-            <span class={styles.goalLadder} data-testid="ladder-line" data-done={ladder.done || undefined}>
-              {ladderLine(ladder, multiplier)}
+        <span ref={target} data-testid="target-line">
+          <Changed value={targetLine(repeatTarget)} />
+        </span>
+        <Reveal show={ladder !== null} across class={styles.goalMore}>
+          {ladder ? (
+            <span class={styles.goalMoreBody}>
+              <span class={styles.goalDivider} aria-hidden="true" />
+              <Icon name="ladder" size={18} />
+              <span ref={line} class={styles.goalLadder} data-testid="ladder-line" data-done={ladder.done || undefined}>
+                {/* Each side lights up on its own; the whole of it when the ladder was just turned on. */}
+                <Changed
+                  value={ladder.done ? msg('Goal reached') : formatSpeedPercent(multiplier)}
+                  appear={shown.current}
+                />
+                {ladder.done ? null : (
+                  <>
+                    {' → '}
+                    <Changed value={formatSpeedPercent(ladder.goal)} appear={shown.current} />
+                  </>
+                )}
+              </span>
             </span>
-          </>
-        ) : null}
+          ) : null}
+        </Reveal>
         <span class={styles.goalChevron} data-open={open || undefined}>
           <Icon name="forward" size={14} />
         </span>

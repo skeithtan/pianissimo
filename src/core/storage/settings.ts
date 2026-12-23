@@ -83,6 +83,23 @@ function rule(v: unknown, base: ClefLabelRule): ClefLabelRule {
   return { below: condition(r['below'], base.below), above: condition(r['above'], base.above) }
 }
 
+/** The settings version that gave the bass clef a range by default. */
+const BASS_RANGE_VERSION = 4
+
+/**
+ * Before version 4 the bass clef named nothing by default, so a stored bass rule with neither
+ * condition on nor a pitch gets the new default once (DECISIONS U201). Saved settings carry the
+ * current version, so a bass rule cleared afterwards stays cleared.
+ */
+function withoutOldBassDefault(v: unknown, storedVersion: number): unknown {
+  const stored = obj(v)
+  if (storedVersion >= BASS_RANGE_VERSION || !('F4' in stored)) return v
+  const { below, above } = rule(stored['F4'], DISABLED_RULE)
+  if (below.enabled || above.enabled || below.threshold || above.threshold) return v
+  const { F4: _old, ...rest } = stored
+  return rest
+}
+
 /** Rules merge per clef: stored clefs override the defaults, clefs only in defaults keep them. */
 function rules(v: unknown, base: Readonly<Record<ClefKey, ClefLabelRule>>): Record<ClefKey, ClefLabelRule> {
   const stored = obj(v)
@@ -192,7 +209,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
     },
     labels: {
       mode: oneOf(labels['mode'], MODES, d.labels.mode),
-      rules: rules(labels['rules'], d.labels.rules),
+      rules: rules(withoutOldBassDefault(labels['rules'], storedVersion), d.labels.rules),
       tiedContinuations: bool(labels['tiedContinuations'], d.labels.tiedContinuations),
     },
     hints: {
@@ -256,6 +273,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
       pageZoom: num(view['pageZoom'], d.view.pageZoom, 0.1, 20),
       theme: oneOf(view['theme'], ['system', 'light', 'dark'], d.view.theme),
       scorePaper: oneOf(view['scorePaper'], ['theme', 'light'], d.view.scorePaper),
+      oledBlack: bool(view['oledBlack'], d.view.oledBlack),
     },
     suggestions: { enabled: bool(suggestions['enabled'], d.suggestions.enabled) },
   }

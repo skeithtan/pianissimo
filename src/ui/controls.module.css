@@ -64,6 +64,8 @@
 }
 
 .segmented {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   flex-wrap: wrap;
   max-width: 100%;
@@ -73,6 +75,7 @@
   gap: 2px;
 }
 .segment {
+  position: relative;
   min-height: calc(var(--touch) - 6px);
   padding: 0 14px;
   border: 0;
@@ -83,18 +86,28 @@
   cursor: pointer;
   touch-action: manipulation;
   white-space: nowrap;
-  transition:
-    background var(--dur-base) var(--ease-standard),
-    color var(--dur-base) var(--ease-standard),
-    box-shadow var(--dur-base) var(--ease-standard);
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+/* The mark of the chosen one, under every label: it slides from one segment to the next (U207). */
+.segment::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bg-raised);
+  box-shadow: 0 0 0 1px var(--border);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
 }
 .segment:hover:not([aria-checked='true']):not(:disabled) {
   color: var(--fg);
 }
 .segment[aria-checked='true'] {
-  background: var(--bg-raised);
   color: var(--fg);
-  box-shadow: 0 0 0 1px var(--border);
+}
+.segment[aria-checked='true']::before {
+  opacity: 1;
 }
 .compact .segment {
   padding: 0 10px;
@@ -102,15 +115,12 @@
 /* Quiet, straight on the page (U192): the chosen segment has the loop's green. Thin to look at (the capsule and the chosen segment are drawn
    inside their boxes): each segment is a 48 px target all the same. */
 .quiet {
-  position: relative;
-  isolation: isolate;
   flex-wrap: nowrap;
   gap: 0;
   padding: 0 3px;
   background: none;
 }
-.quiet::before,
-.quiet .segment::before {
+.quiet::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -119,7 +129,6 @@
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 .quiet .segment {
-  position: relative;
   min-height: var(--touch);
   /* Narrower where the header is (every language's five modes fit an upright tablet, U192). */
   padding: 0 clamp(10px, 1.3vw, 15px);
@@ -130,16 +139,11 @@
 }
 .quiet .segment::before {
   inset: 8px 0;
-  background: transparent;
-  transition: background var(--dur-base) var(--ease-standard);
-}
-.quiet .segment[aria-checked='true'] {
-  background: none;
-  color: var(--fg);
+  background: var(--lid-chosen);
   box-shadow: none;
 }
-.quiet .segment[aria-checked='true']::before {
-  background: var(--lid-chosen);
+.quiet .segment[aria-checked='true'] {
+  color: var(--fg);
 }
 .segment:disabled {
   cursor: default;
@@ -157,6 +161,19 @@
 .toggleText {
   display: flex;
   flex-direction: column;
+}
+/* A picture has its own row, under the words and the switch. */
+.toggleRow:has(> .toggleExample) {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+.toggleRow:has(> .toggleExample) > .toggleText {
+  flex: 1 1 0;
+}
+.toggleExample {
+  order: 1;
+  flex: 0 0 100%;
+  min-width: 0;
 }
 .toggleText small {
   color: var(--fg-muted);
@@ -242,7 +259,9 @@
   /* Size against the same available space that centers the dialog. */
   width: min(var(--sheet-width, 640px), calc(100% - 24px));
   max-height: calc(100dvh - 32px);
-  overflow: hidden;
+  /* Not `hidden`: that still scrolls when a control inside is focused or brought into view, which
+     pushes the title and the close button out of the sheet. */
+  overflow: clip;
   opacity: 1;
   transition:
     opacity var(--dur-base) var(--ease-standard),

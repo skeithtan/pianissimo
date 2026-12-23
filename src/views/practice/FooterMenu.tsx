@@ -136,8 +136,9 @@ export function PracticeMenuItems({
           />
         </div>
         <MenuReveal open={labels === 'conditional'}>
-          <button type="button" class={menuStyles.link} onClick={onNoteRules}>
-            {msg('Choose which notes')}
+          <button type="button" class={menuStyles.choose} onClick={onNoteRules}>
+            <span>{msg('Choose which notes')}</span>
+            <Icon name="forward" size={16} />
           </button>
         </MenuReveal>
       </div>

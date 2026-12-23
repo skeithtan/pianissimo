@@ -19,8 +19,7 @@
 }
 
 /* One button: the mode and a chevron. */
-.button,
-.titleButton {
+.button {
   display: inline-flex;
   min-width: 0;
   border: 0;
@@ -33,6 +32,7 @@
   transition: background var(--dur-fast) var(--ease-standard);
 }
 .button {
+  --glass: var(--glass-clear);
   position: relative;
   isolation: isolate;
   flex: 0 1 auto;
@@ -44,26 +44,17 @@
   font-size: var(--text-s);
   font-weight: 600;
 }
-/* Drawn thinner than it is to the finger. */
+/* A glass capsule as the hands beside it are, never bare words (U217); drawn thinner than it is to the
+   finger. */
 .button::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 4px 0;
+  inset: 2px 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
-  transition: background var(--dur-fast) var(--ease-standard);
 }
-.button > svg,
-.chevron {
+.button > svg {
   flex: none;
-  color: var(--fg-muted);
-}
-.chevron {
-  display: inline-flex;
-}
-.chevron[data-away] {
-  visibility: hidden;
 }
 .name {
   min-width: 0;
@@ -71,65 +62,61 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.titleButton {
-  flex-direction: column;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-m);
-}
-.titleButton[data-fixed] {
+.button[data-fixed] {
   cursor: default;
 }
-.title {
-  overflow: hidden;
-  font-family: var(--font-title);
-  font-size: 1rem;
-  line-height: var(--leading-tight);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.button[data-fixed] > .name {
+  opacity: 0.6;
 }
-.titleMode {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-top: 1px;
-  min-width: 0;
-  font-size: 0.75rem;
-  line-height: var(--leading-tight);
-  font-weight: 600;
-  color: color-mix(in srgb, var(--fg) 74%, var(--practice-surface));
+.button[data-fixed]::before {
+  opacity: 0.6;
 }
 @media (hover: hover) {
-  .titleButton:not([data-fixed]):hover {
-    background: var(--hover);
-  }
-  .button:hover::before {
-    background: color-mix(in srgb, var(--fg) 9%, transparent);
+  .button:not([data-fixed]):hover::before {
+    background: linear-gradient(var(--hover), var(--hover)), var(--glass);
   }
 }
-.button:focus-visible,
-.titleButton:focus-visible {
+.button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* The sheet: one row per mode, its mark at the end. */
+/* The piece, at the top of a phone's menu: its words start where the rows' do. */
+.piece {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.piece h2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-title);
+  font-size: 1.125rem;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.015em;
+}
+.piece p {
+  overflow: hidden;
+  margin: 2px 0 0;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One row per mode, its mark at the end. */
 .rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin-inline: calc(-1 * var(--space-2));
+  gap: 2px;
 }
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  min-height: 60px;
-  padding: var(--space-2);
+  min-height: 56px;
+  padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-m);
   background: transparent;
@@ -141,16 +128,37 @@
   touch-action: manipulation;
 }
 .row[aria-checked='true'] {
-  background: var(--bg-sunken);
+  background: var(--hover);
 }
-/* A phone on its side: the five rows fit its height, each still a comfortable target. */
+/* A phone on its side: all five show at once, so the menu is wide, with every line on one line. */
 @media (orientation: landscape) and (max-height: 520px) {
+  .modes.modes {
+    --menu-width: 560px;
+  }
+  .piece {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding-block: var(--space-1);
+  }
+  .piece h2 {
+    -webkit-line-clamp: 1;
+  }
+  .piece p {
+    flex: 0 100 auto;
+    min-width: 0;
+    margin: 0;
+  }
   .rows {
-    gap: 2px;
+    gap: 0;
   }
   .row {
-    min-height: 52px;
-    padding-block: var(--space-1);
+    min-height: 48px;
+    padding-block: 0;
+  }
+  .rowText {
+    gap: 1px;
+    line-height: 1.2;
   }
 }
 .row:focus-visible {

@@ -6,6 +6,7 @@ import { msg } from '../../i18n/messages'
  * practice; the examples below recompute from the same `core/naming` code the hints use.
  */
 import { settings, updateSettings } from '../../app/state'
+import { Changed } from '../../ui/Changed'
 import { stepName, stepNames } from '../../core/naming'
 import { Segmented, Toggle } from '../../ui/controls'
 import { Group, Help, Setting } from './parts'
@@ -82,7 +83,7 @@ export function NamingSection() {
                 →
               </span>
               <strong class={styles.exampleLabel} data-testid={`example-${id}`}>
-                {label}
+                <Changed value={label} />
               </strong>
             </li>
           ))}

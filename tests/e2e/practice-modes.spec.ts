@@ -37,7 +37,7 @@ const DESCRIPTION: Readonly<Record<ModeName, string>> = {
   Listen: 'The app plays it for you.',
   Wait: 'The score waits until you play the right notes.',
   'Keep time': 'The score keeps going, whatever you play.',
-  Follow: 'The score follows your playing. Nothing is graded.',
+  Follow: 'The score keeps up with you, even through wrong notes. Nothing is graded.',
   Memorize: 'The notes stay hidden. Play them from memory.',
 }
 const MODES = Object.keys(MAIN) as ModeName[]
@@ -345,8 +345,8 @@ test.describe('a phone without Web MIDI', () => {
       await expect(page.locator('footer')).toHaveCount(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
       const title = modeButton(page, 'Listen')
-      await expect(title).toContainText('Two Hands')
-      await expect(title).toContainText('Listen')
+      // The bar names the mode alone (U217).
+      await expect(title).toHaveText('Listen')
       await expect(bar(page).getByText('Pianissimo fixtures')).toHaveCount(0)
       for (const button of [title, bar(page).getByRole('button', { name: 'Back to Library' }), main(page, 'Play')]) {
         const box = (await button.boundingBox())!
@@ -386,7 +386,7 @@ test.describe('a phone without Web MIDI', () => {
       await expect(labels).toHaveCount(0, { timeout: 30_000 })
       await menu.getByRole('switch', { name: 'Show keys' }).check()
       await expect(page.getByTestId('guide-slot')).toHaveAttribute('data-open', 'true')
-      await menu.getByRole('button', { name: 'Close' }).click()
+      await page.keyboard.press('Escape')
       await expect(menu).toHaveCount(0)
       const guide = (await page.getByTestId('guide-slot').boundingBox())!
       expect(guide.y + guide.height).toBeGreaterThanOrEqual(844 - 40)

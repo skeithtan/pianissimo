@@ -47,6 +47,8 @@
 }
 
 .value {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -60,15 +62,36 @@
   cursor: pointer;
   touch-action: manipulation;
   line-height: var(--leading-tight);
-  transition: background var(--dur-fast) var(--ease-standard);
 }
-.value:hover:not(:disabled),
-.value[aria-expanded='true'] {
+/* The hover's shape reaches into the slack beside − and +, so that the numbers do not fill it (U210). */
+.value::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px -10px;
+  border-radius: 999px;
   background: var(--hover);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+.value:hover:not(:disabled)::before,
+.value[aria-expanded='true']::before {
+  opacity: 1;
 }
 .value:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+.speed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* What has a color of its own fades back with the light (U203). */
+.bpm,
+.number,
+.unit {
+  transition: color calc(var(--dur-slow) * 2) var(--ease-standard);
 }
 .percent {
   font-size: 1.0625rem;
@@ -114,11 +137,14 @@
   padding: var(--space-4);
 }
 .presets {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-2);
 }
 .preset {
+  position: relative;
   min-height: 44px;
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
@@ -129,37 +155,85 @@
   touch-action: manipulation;
   transition:
     background var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard);
+    color var(--dur-fast) var(--ease-standard);
+}
+/* The mark of the speed in use slides between them (U207). */
+.preset::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
 }
 .preset:hover {
   background: var(--hover);
 }
 .preset[aria-pressed='true'] {
-  background: var(--accent-fill);
-  border-color: var(--accent-fill);
+  background: transparent;
   color: var(--accent-fg);
 }
+.preset[aria-pressed='true']::before {
+  opacity: 1;
+}
 
-.custom {
-  display: flex;
-  flex-direction: column;
+.numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
-.entry {
-  display: flex;
-  gap: var(--space-2);
-}
-.input {
-  flex: 1;
+/* The whole box is the field: its label, so a tap on the unit types too. */
+.numberBox {
+  display: grid;
   min-width: 0;
-  min-height: var(--touch);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--bg);
+  border-radius: var(--radius-m);
+  background: var(--hover);
+  cursor: text;
 }
-.input[aria-invalid='true'] {
-  border-color: var(--danger);
+.boxed {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px var(--space-2);
+}
+.numberBox:focus-within {
+  outline: 2px solid var(--focus-ring);
+}
+.numberBox:has([aria-invalid]) {
+  outline: 2px solid var(--danger);
+}
+.number {
+  field-sizing: content;
+  width: 3.2ch;
+  min-width: 1.5ch;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+@supports (field-sizing: content) {
+  .number {
+    width: auto;
+  }
+}
+.unit {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: 1.125rem;
+}
+.numbers > .error {
+  grid-column: 1 / -1;
 }
 .error {
   margin: 0;

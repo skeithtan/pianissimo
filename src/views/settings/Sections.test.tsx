@@ -8,6 +8,8 @@ import { useCatalog } from '../shared/catalogTesting'
 import { msg, percentage } from '../../i18n/messages'
 import { ALL_FEATURES, openOverlay, openSection, openTab, radio, resetSettingsTestState, toggle } from './testkit'
 import { SALAMANDER_LICENSE_URL } from './AboutSection'
+import { shortLanguageName } from './AppSection'
+import type { Language } from '../../core/model/language'
 
 let view: Mounted | null = null
 beforeEach(() => {
@@ -330,11 +332,20 @@ describe('App', () => {
     expect(settings.value.suggestions.enabled).toBe(false)
   })
 
+  it('names the device language, with its region only where two share a name', () => {
+    const panel = openTab(open(), 'App')
+    expect($(panel, 'option[value="system"]')?.textContent).toBe('Use device language (English)')
+    expect(['fr-CA', 'ja-JP'].map((tag) => shortLanguageName(tag as Language))).toEqual(['Français, Canada', '日本語'])
+  })
+
   it('chooses the theme', () => {
     const panel = openTab(open(), 'App')
     expect(radio(panel, 'Theme', 'System').getAttribute('aria-checked')).toBe('true')
     click(radio(panel, 'Theme', 'Light'))
     expect(settings.value.view.theme).toBe('light')
+    // Always there, in the light theme too (U212).
+    click(toggle(panel, 'OLED black'))
+    expect(settings.value.view.oledBlack).toBe(true)
     click(radio(panel, 'Theme', 'System'))
     expect(settings.value.view.theme).toBe('system')
   })

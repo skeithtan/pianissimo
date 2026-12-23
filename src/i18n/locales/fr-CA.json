@@ -9,7 +9,6 @@
   "318": "Suivi de votre jeu au microphone.",
   "361": "Indice! Relâchez maintenant la pédale.",
   "365": "Historique avec ces paramètres",
-  "377": "Dans MIDIWeb ou un autre navigateur, cherchez l’autorisation MIDI de ce site dans les paramètres du navigateur.",
   "465": "L’accès au microphone a été refusé. Autorisez-le pour ce site, puis appuyez à nouveau sur Commencer.",
   "542": "Indisponible pendant le suivi au microphone.",
   "600": "Ouvrir les paramètres",
@@ -75,5 +74,6 @@
   "6085": "Supprimer les enregistrements incomplets?",
   "6086": "Voulez-vous vraiment supprimer cet enregistrement?",
   "6087": "Voulez-vous vraiment supprimer ces enregistrements? Touchez ceux que vous voulez garder.",
-  "6118": "Lu dans la clé d’avant le changement? Cette portée est maintenant en {0}."
+  "6118": "Lu dans la clé d’avant le changement? Cette portée est maintenant en {0}.",
+  "6215": "Le microphone est bloqué"
 }

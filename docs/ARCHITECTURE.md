@@ -195,8 +195,8 @@ room. Order: simplify spelling → choose accidental (effective vs contextual vi
 Eligibility: `isPersistentLabelVisible(note{midi, clef, tieContinuation}, labels)` — strict
 sounding-MIDI comparisons, OR of enabled conditions, rule per governing clef (unknown clef = both
 off); tie continuations only with `labels.tiedContinuations` (default off, U69).
-The rule helpers, `parseSpelling`, `formatSpelling` and clef names take `StepNaming` (system and
-seventh). Thresholds always include the octave. Library formats pitch-bearing tie warnings when
+`formatSpelling` and clef names take `StepNaming` (system and seventh). `band.ts` reads and moves a
+rule as a band over natural notes (U201). Thresholds always include the octave. Library formats pitch-bearing tie warnings when
 displayed, including warnings saved before a naming change. Practice refreshes the current cue, guide
 and correction marks when names change (U181). Full API in `src/core/naming/README.md`.
 
@@ -410,7 +410,7 @@ pagehide). Label changes go through `applyLabelSettings(next)`, which runs
 attempt); naming-only changes use `updateSettings` and never interrupt.
 `app/features.ts`: `getFeatures()` (MIDI, audio, module workers, IndexedDB, persist(), wake
 lock, each with an explanation). `app/wakeLock.ts`: `wakeLock.hold(owner)` / `drop(owner)`.
-`views/settings`: the four Settings tabs (U143; Note names apply at once, a rule that cannot work yet is held in a draft, U189).
+`views/settings`: the four Settings tabs (U143; Note names apply at once, U189; the Conditional band, U201).
 `views/connection`: the piano setup, a lazy chunk mounted only while Piano and sound is shown.
 `views/shared`: ConnectionChip, `suggestions/`, test helpers. `ui/`: tokens (motion, type,
 spacing, elevation), controls, fades (`useFadePresence`), `WrongNoteFlash` (stationary damage
@@ -626,7 +626,7 @@ choice in Settings → Reading help → Hints (`KeepTimeGroup`).
 session and `StripView` (`prepareLayout` + IndexedDB layout cache; re-prepared when
 `maxLabelWidthChars` changes). The `PracticeEnv` seam is injectable for tests.
 The mode (U141, U192) is in the header (`ModeControl.tsx`): all five centered on every iPad, or one button that
-opens `ModeSheet` in a narrower window. `modeFit.ts` decides, measuring the header, the modes' natural
+drops `ModeMenu` in a narrower window. `modeFit.ts` decides, measuring the header, the modes' natural
 width and a saved take's pill; the same measure drops the connection chip to its dot. A running take
 stands in the center in the modes' place: `useRecordingDialog` gives two places, `controls('running')`
 and `controls('saved')` (`'both'` on a phone), and `Recorder` draws into them. A phone has the button in its bar (upright it is the

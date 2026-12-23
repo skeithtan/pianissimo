@@ -89,6 +89,9 @@ export function FindScoresSheet({
               <li>
                 <strong>ChatGPT</strong> {msg('{0} or {1}', 'Astra', 'Sol')}
               </li>
+              <li>
+                <strong>Gemini</strong> {msg('{0} or {1}', 'Neon', 'Carbon')}
+              </li>
             </ul>
             <p class={styles.caution}>
               <Icon name="alert" size={20} />

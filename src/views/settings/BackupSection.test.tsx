@@ -117,6 +117,7 @@ describe('Settings → Data, Backup and restore', () => {
     await deps.storage.saveRecording(take('a'), files)
     await deps.storage.saveRecording(take('b'), files)
     const root = await open()
+    await until(() => root.querySelector('input[role="switch"]') !== null, 'the recordings switch')
     const toggle = root.querySelector('input[role="switch"]') as HTMLInputElement
     expect(toggle.checked).toBe(true)
     expect(toggle.closest('label')?.textContent).toContain('Include recordings')

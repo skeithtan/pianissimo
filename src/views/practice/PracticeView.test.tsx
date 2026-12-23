@@ -951,14 +951,14 @@ describe('PracticeView', () => {
       expect(metronome().disabled).toBe(true)
     })
 
-    it('is in the phone menu sheet too', async () => {
+    it('is in the phone menu too', async () => {
       const restore = onScreen('phone')
       try {
         let primed = 0
         const r = await opened({ primeAudio: () => primed++ })
         click(byLabel($(view!.container, '[data-testid="practice-bar"]')!, 'Menu'))
         await settle(r, 1)
-        const menu = document.querySelector<HTMLDialogElement>('dialog[open]')!
+        const menu = $(view!.container, 'div[role="dialog"][aria-label="Menu"]')!
         const row = $$(menu, 'label').find((el) => el.textContent?.trim() === 'Metronome')!
         const input = row.querySelector<HTMLInputElement>('input[role="switch"]')!
         expect(input.checked).toBe(false)
@@ -1169,6 +1169,10 @@ describe('PracticeView', () => {
       ladder.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await settle(r)
+    // The ladder's half folds away first (U207).
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 350))
+    })
     expect($(panel, '[data-testid="ladder-line"]')).toBeNull()
     act(() => r.clock.advance(1500))
     await settle(r)
@@ -1354,10 +1358,11 @@ describe('PracticeView', () => {
       await settle(r)
       return { ...r, env, prepared, root: view.container }
     }
-    const dialog = () => document.querySelector<HTMLDialogElement>('dialog[open]')
+    /** A sheet, or the bar's menu (U217). */
+    const dialog = () => document.querySelector<HTMLElement>('dialog[open], div[role="dialog"][aria-label="Menu"]')
     const bar = (root: HTMLElement) => $(root, '[data-testid="practice-bar"]')!
 
-    it('upright: one top bar instead of the header and footer; the menu sheet holds the tools', async () => {
+    it('upright: one top bar instead of the header and footer; the menu holds the tools', async () => {
       const r = await phoneRig()
       const root = r.root
       expect($(root, '[data-activity]')?.dataset['compact']).toBe('true')
@@ -1392,7 +1397,7 @@ describe('PracticeView', () => {
       expect(hasRecordIcon(byLabel(menu, 'Record performance'))).toBe(true)
       expect(menu.textContent).toContain('Connected · Test piano')
       expect(byLabel(menu, 'Settings')).not.toBeNull()
-      // Show keys opens the guide slot from the sheet.
+      // Show keys opens the guide slot from the menu.
       const keys = accessibleMenuSwitches(menu).find((el) => switchName(el) === 'Show keys')
       click(keys)
       await settle(r, 1)

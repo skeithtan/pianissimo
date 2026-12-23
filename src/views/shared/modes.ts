@@ -17,7 +17,7 @@ const DESCRIPTIONS: Readonly<Record<PracticeMode, string>> = {
   listen: 'The app plays it for you.',
   wait: 'The score waits until you play the right notes.',
   time: 'The score keeps going, whatever you play.',
-  follow: 'The score follows your playing. Nothing is graded.',
+  follow: 'The score keeps up with you, even through wrong notes. Nothing is graded.',
   memorize: 'The notes stay hidden. Play them from memory.',
 }
 

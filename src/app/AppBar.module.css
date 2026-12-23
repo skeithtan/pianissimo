@@ -1,4 +1,4 @@
-/* The page scrolls under it (App.module.css): a `glass-bar`. */
+/* The page scrolls under it (App.module.css): a `glass-bar`, whose glass is there only while it does (U210). */
 .bar {
   position: absolute;
   inset: 0 0 auto;
@@ -10,6 +10,13 @@
   gap: var(--space-3);
   min-height: var(--header-h);
   padding: var(--space-3) calc(20px + var(--safe-r)) var(--space-3) calc(20px + var(--safe-l));
+}
+.bar::before {
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+[data-scrolled] > .bar::before {
+  opacity: 1;
 }
 .brand {
   flex: none;

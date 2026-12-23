@@ -176,27 +176,33 @@ describe('<TempoControl> speed options', () => {
     expect(onChange).toHaveBeenLastCalledWith(0.6)
   })
 
-  it('accepts a custom multiplier or percentage', () => {
-    const { root, onChange } = setup()
+  const speed = (root: HTMLElement) => $(root, '[aria-label="Custom speed"]') as HTMLInputElement
+  const beats = (root: HTMLElement) => $(root, '[aria-label^="Custom tempo"]') as HTMLInputElement
+
+  it('shows the speed as two numbers to type over, and reads a percentage or a multiplier', () => {
+    const { root, onChange } = setup({ multiplier: 0.75 })
     open(root)
-    const input = $(root, 'input[type="text"]')!
-    type(input, '0.6')
-    click(byLabel(root, 'Set'))
-    expect(onChange).toHaveBeenLastCalledWith(0.6)
-    type(input, '180%')
-    click(byLabel(root, 'Set'))
-    expect(onChange).toHaveBeenLastCalledWith(1.8)
-    type(input, '1.8x')
-    click(byLabel(root, 'Set'))
-    expect(onChange).toHaveBeenLastCalledWith(1.8)
+    expect([speed(root).value, beats(root).value]).toEqual(['75', '54'])
+    for (const [text, multiplier] of [
+      ['60', 0.6],
+      ['0.6', 0.6],
+      ['180%', 1.8],
+      ['1.8x', 1.8],
+    ] as const) {
+      type(speed(root), text)
+      press(speed(root), 'Enter')
+      expect(onChange).toHaveBeenLastCalledWith(multiplier)
+    }
   })
 
-  it('accepts a custom BPM and derives the multiplier from the source tempo', () => {
+  it('reads beats per minute against the source tempo, on leaving the field', () => {
     const { root, onChange } = setup({ sourceBeatBpm: 72 })
     open(root)
-    click(byLabel(root, 'BPM'))
-    type($(root, 'input[type="text"]'), '54')
-    click(byLabel(root, 'Set'))
+    type(beats(root), '54')
+    expect(onChange).not.toHaveBeenCalled()
+    act(() => {
+      beats(root).dispatchEvent(new FocusEvent('blur'))
+    })
     expect(onChange).toHaveBeenLastCalledWith(0.75)
   })
 
@@ -210,12 +216,12 @@ describe('<TempoControl> speed options', () => {
       ['fast', /Could not read/u],
       ['', /Enter a speed/u],
     ] as const) {
-      type($(root, 'input[type="text"]'), text)
-      click(byLabel(root, 'Set'))
+      type(speed(root), text)
+      press(speed(root), 'Enter')
       expect($(root, '[role="alert"]')?.textContent).toMatch(message)
     }
     expect(onChange).not.toHaveBeenCalled()
-    type($(root, 'input[type="text"]'), '0.5')
+    type(speed(root), '50')
     expect($(root, '[role="alert"]')).toBeNull() // editing clears the message
   })
 

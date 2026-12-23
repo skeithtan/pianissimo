@@ -51,8 +51,8 @@
   --pn-handle-fg: var(--accent, #2c7a43);
   /* The default cursor color follows the score theme (U85, U176), and so does the lift that
      brings what is under it to full contrast. */
-  --pn-cursor: var(--score-cursor, color-mix(in srgb, var(--pn-ink) 10%, transparent));
-  --pn-cursor-lift: var(--score-cursor-lift, contrast(1.4));
+  --pn-cursor: var(--score-cursor, color-mix(in srgb, var(--pn-ink) 4%, transparent));
+  --pn-cursor-lift: var(--score-cursor-lift, brightness(0.83) contrast(1.4));
   --pn-cursor-w: 24px;
   --pn-fast: var(--motion-fast, 120ms);
   --pn-medium: var(--motion-medium, 200ms);
@@ -377,6 +377,10 @@
 /* The live timing cue's tint (U119): TimingCue marks the bar itself, so a cue change restyles the
    bar and the pill only, never the mounted score. A thin wash of a strong hue, so the notes under it stay
    as dark as without one (U196). */
+.pn-cursor-bar[data-timing] {
+  --pn-cursor-lift: var(--score-cue-lift, contrast(1.4));
+}
+
 .pn-cursor-bar[data-timing='rushing'] {
   background: var(--score-timing-rushing, rgb(0 96 255 / 0.12));
 }

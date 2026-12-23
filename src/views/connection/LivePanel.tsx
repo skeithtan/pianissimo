@@ -99,6 +99,7 @@ export function LivePanel({
           </div>
         </dl>
         <Button
+          icon="restart"
           variant="ghost"
           onClick={() => monitor.reset()}
           disabled={counts.noteOn + counts.noteOff + counts.cc === 0}

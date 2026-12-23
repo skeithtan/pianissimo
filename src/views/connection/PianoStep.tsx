@@ -42,6 +42,7 @@ export function PianoStep({
       index={index}
       title={msg('Your piano')}
       status={status}
+      problem={snap.access === 'denied' || snap.access === 'error'}
       lead={msg('Let Pianissimo hear your piano, and choose the port it sends its keys and pedals on.')}
     >
       {granted ? (
@@ -49,7 +50,7 @@ export function PianoStep({
       ) : (
         <AccessBody snap={snap} features={features} onRequest={request} />
       )}
-      <PairingGuide />
+      {snap.access === 'denied' ? null : <PairingGuide />}
     </Step>
   )
 }
@@ -75,35 +76,25 @@ function AccessBody({
       )
     case 'denied':
       return (
-        <>
-          <Callout tone="danger" title={msg('MIDI access is blocked')} live>
-            <p>{msg(snap.message)}</p>
-            <ol class={styles.list}>
-              <li>{msg('In Chrome, click the site controls icon at the left of the address bar.')}</li>
-              <li>{msg('Open Site settings and set “MIDI devices” to Allow.')}</li>
-              <li>{msg('Come back here and press Try again. Some browsers need the page reloaded first.')}</li>
-            </ol>
-            <p>{msg('In MIDIWeb or another browser, look for this site’s MIDI permission in the browser settings.')}</p>
-          </Callout>
+        <Callout tone="danger" title={msg('MIDI access is blocked')} live plain>
+          <AllowGuide />
           <div class={styles.actions}>
             <Button variant="primary" onClick={onRequest}>
               {msg('Try again')}
             </Button>
           </div>
-        </>
+        </Callout>
       )
     case 'error':
       return (
-        <>
-          <Callout tone="warning" title={msg('MIDI could not start')} live>
-            <p>{msg(snap.message)}</p>
-          </Callout>
+        <Callout tone="danger" title={msg('MIDI could not start')} live plain>
+          <p>{msg(snap.message)}</p>
           <div class={styles.actions}>
             <Button variant="primary" onClick={onRequest}>
               {msg('Try again')}
             </Button>
           </div>
-        </>
+        </Callout>
       )
     case 'granted':
       return null
@@ -175,6 +166,45 @@ function InputBody({ snap, service, route }: { snap: MidiSnapshot; service: Midi
           )}
         </Help>
       ) : null}
+    </>
+  )
+}
+
+/** How to undo a blocked permission: three pictured steps, always open (U198). */
+function AllowGuide() {
+  return (
+    <>
+      <ol class={styles.allow}>
+        <li>
+          <svg viewBox="0 0 160 76" aria-hidden="true">
+            <rect class={styles.allowBar} x="14" y="20" width="160" height="36" rx="18" />
+            <circle class={styles.allowMark} cx="34" cy="38" r="14" />
+            <path class={styles.allowStroke} d="M27 34h6M39 34h2M27 42h2M35 42h6" />
+            <circle class={styles.allowStroke} cx="36" cy="34" r="2.6" />
+            <circle class={styles.allowStroke} cx="32" cy="42" r="2.6" />
+            <path class={styles.allowText} d="M60 38h62" />
+          </svg>
+          <p>{msg('Press the icon at the start of the address bar')}</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 160 76" aria-hidden="true">
+            <path class={styles.allowText} d="M22 14h38M22 62h46" />
+            <rect class={styles.allowBar} x="10" y="24" width="140" height="28" rx="14" />
+            <path class={styles.allowText} data-strong d="M26 38h54" />
+            <rect class={styles.allowMark} x="112" y="29" width="32" height="18" rx="9" />
+            <circle class={styles.allowKnob} cx="135" cy="38" r="6.5" />
+          </svg>
+          <p>{msg('In Site settings, set “MIDI devices” to Allow')}</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 160 76" aria-hidden="true">
+            <circle class={styles.allowMark} cx="80" cy="38" r="22" />
+            <path class={styles.allowStroke} d="M89.5 35a10 10 0 1 0 .3 5.5M90 27.5v8h-8" />
+          </svg>
+          <p>{msg('Reload this page')}</p>
+        </li>
+      </ol>
+      <p class={styles.allowOther}>{msg('In other browsers, look for MIDI in the settings for this site.')}</p>
     </>
   )
 }

@@ -11,12 +11,11 @@ import {
   settingsOpen,
 } from '../../app/navigation'
 import { preloadView } from '../../app/LazyView'
-import { notices, setSettingsPersistence, settings, updateSettings } from '../../app/state'
+import { setSettingsPersistence, settings, updateSettings } from '../../app/state'
 import type { AppSettings } from '../../core/model/settings'
-import { $, $$, byLabel, click, mount, press, type, type Mounted } from '../shared/testing'
+import { $, $$, byLabel, click, mount, press, type Mounted } from '../shared/testing'
 import { untranslatedText, usePseudoCatalog } from '../shared/catalogTesting'
 import { msg } from '../../i18n/messages'
-import { isLabelDraftDirty } from './labelDraft'
 import { ALL_FEATURES, openOverlay, openTab, radio, resetSettingsTestState, tab } from './testkit'
 import { SettingsOverlay, requestCloseSettings } from './SettingsOverlay'
 
@@ -165,27 +164,6 @@ describe('Settings overlay shell', () => {
     const app = openTab(root, 'App')
     click(radio(app, 'Theme', 'Dark'))
     expect(settings.value.view.theme).toBe('dark')
-  })
-
-  it('warns on close when a note-name rule that cannot work yet is discarded', () => {
-    const root = open()
-    const reading = openTab(root, 'Reading help')
-    click(radio(reading, 'Note names on the score', 'Conditional'))
-    expect(tab(root, 'Reading help').textContent).not.toContain('changes not applied')
-    type($(reading, 'input[aria-label$="show below pitch"]') as HTMLInputElement, 'Q9')
-    expect(isLabelDraftDirty()).toBe(true)
-    expect(tab(root, 'Reading help').textContent).toContain('changes not applied')
-    click(byLabel(root, 'Close'))
-    expect(notices.value.some((n) => /not applied/u.test(n.text))).toBe(true)
-    expect(isLabelDraftDirty()).toBe(false)
-    expect(settings.value.labels.mode).toBe('conditional') // the rest stays applied
-  })
-
-  it('does not warn when nothing was held back', () => {
-    const root = open()
-    openTab(root, 'Reading help')
-    click(byLabel(root, 'Close'))
-    expect(notices.value).toEqual([])
   })
 
   it('shows the settings that are currently applied', () => {

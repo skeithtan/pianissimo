@@ -253,6 +253,33 @@
 
 /* ---------------------------------------------------------------- storage status (Settings → Backup) */
 
+.storage {
+  display: grid;
+  gap: var(--space-3);
+}
+.storageUse {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.storageTrack {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.storageTrack > div {
+  /* A small library in a large quota still shows: never less than a dot. */
+  min-width: 8px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  transition: width var(--dur-slow) var(--ease-standard);
+}
+.storageTrack[data-full] > div {
+  background: var(--warning);
+}
 .storageLine {
   display: flex;
   align-items: flex-start;

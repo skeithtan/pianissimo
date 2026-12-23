@@ -44,11 +44,30 @@
   border-color: transparent;
   background: transparent;
 }
-.chip[data-plain]:hover {
+/* The hover's shape reaches past the box, which stays as narrow as the header needs (U210). */
+.chip[data-plain] {
+  --hover-room: 4px;
+  isolation: isolate;
+}
+.chip[data-plain]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -4px calc(-1 * var(--hover-room));
+  border-radius: 999px;
   background: var(--hover);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+.chip[data-plain][data-plain]:hover {
+  background: transparent;
+}
+.chip[data-plain]:hover::before {
+  opacity: 1;
 }
 @media (max-width: 900px) {
   .chip[data-plain]:not([data-dot]) {
+    --hover-room: 10px;
     gap: 6px;
     padding-inline: 2px;
     font-size: 0.8125rem;
@@ -57,6 +76,7 @@
 
 /* Its dot alone, as wide as a touch target; assistive technology still reads the words. */
 .chip[data-dot] {
+  --hover-room: 0px;
   gap: 0;
   padding: 0 calc((var(--touch) - 12px) / 2);
 }

@@ -6,7 +6,10 @@ import { msg } from '../i18n/messages'
 import type { ButtonHTMLAttributes, ComponentChildren, RefObject } from 'preact'
 import { useEffect, useId, useRef } from 'preact/hooks'
 import { useFadePresence } from './fade'
+import { Changed } from './Changed'
 import { Icon, type IconName } from './icons'
+import { useSlidingChoice } from './glide'
+import { prefersReducedMotion } from './motion'
 import { enterSheet, sheetOverlay, topSheet } from './sheetOverlay'
 import styles from './controls.module.css'
 import notice from './notice.module.css'
@@ -85,6 +88,8 @@ export function Segmented<T extends string>({
   quiet?: boolean
 }) {
   const selected = options.findIndex((o) => o.value === value)
+  const list = useRef<HTMLDivElement>(null)
+  useSlidingChoice(list, value)
   const move = (event: KeyboardEvent, from: number) => {
     const step =
       event.key === 'ArrowRight' || event.key === 'ArrowDown'
@@ -106,6 +111,7 @@ export function Segmented<T extends string>({
   }
   return (
     <div
+      ref={list}
       class={[styles.segmented, compact ? styles.compact : '', quiet ? styles.quiet : ''].join(' ')}
       role="radiogroup"
       aria-label={label}
@@ -135,13 +141,16 @@ export function Toggle({
   checked,
   onChange,
   description,
+  example,
   disabled,
   class: className,
 }: {
   label: string
+  /** A small picture of what the switch does. */
+  example?: ComponentChildren
   checked: boolean
   onChange: (v: boolean) => void
-  description?: string
+  description?: ComponentChildren
   disabled?: boolean
   class?: string
 }) {
@@ -155,6 +164,7 @@ export function Toggle({
         <span id={id}>{label}</span>
         {description ? <small id={`${id}-description`}>{description}</small> : null}
       </span>
+      {example ? <span class={styles.toggleExample}>{example}</span> : null}
       <input
         type="checkbox"
         role="switch"
@@ -196,6 +206,19 @@ export function Field({
 }
 
 /** Range input with a visible label and live value, sized for a finger. */
+/** From letting go of a slider to its thumb resting on its step (ms). */
+const SETTLE_MS = 160
+
+/** The step a held thumb is nearest to. */
+export function nearestStep(at: number, min: number, max: number, step: number): number {
+  const last = min + Math.floor((max - min) / step + 1e-9) * step
+  return Number(Math.min(last, min + Math.round((at - min) / step) * step).toFixed(6))
+}
+
+/**
+ * A slider whose thumb follows the finger and glides to the nearest step when let go (U204); the
+ * value, and the keyboard, go by steps throughout.
+ */
 export function Slider({
   label,
   value,
@@ -205,6 +228,7 @@ export function Slider({
   onChange,
   format,
   disabled,
+  bare,
 }: {
   label: string
   value: number
@@ -214,23 +238,88 @@ export function Slider({
   onChange: (v: number) => void
   format?: (v: number) => string
   disabled?: boolean
+  /** The label and the value are shown elsewhere: here only for assistive technology. */
+  bare?: boolean
 }) {
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
+  /** Where the thumb is while it is held, or on its way to its step; null at rest. */
+  const thumb = useRef<number | null>(null)
+  const frame = useRef(0)
+  const latest = useRef(value)
+  latest.current = value
+  const text = format ? format(value) : String(value)
+  const release = useRef<() => void>(() => undefined)
+  useEffect(
+    () => () => {
+      release.current()
+      cancelAnimationFrame(frame.current)
+    },
+    [],
+  )
+
+  const rest = () => {
+    thumb.current = null
+    const el = input.current
+    if (!el) return
+    el.step = String(step)
+    el.value = String(latest.current)
+  }
+  const hold = () => {
+    cancelAnimationFrame(frame.current)
+    release.current()
+    const el = input.current
+    if (!el || disabled) return
+    thumb.current ??= Number(el.value)
+    el.step = 'any'
+    const letGo = () => {
+      release.current()
+      const from = thumb.current ?? latest.current
+      const start = performance.now()
+      const glide = (now: number) => {
+        const t = Math.min(1, Math.max(0, (now - start) / SETTLE_MS))
+        if (t === 1 || thumb.current === null) return rest()
+        thumb.current = from + (latest.current - from) * (1 - (1 - t) ** 3)
+        el.value = String(thumb.current)
+        frame.current = requestAnimationFrame(glide)
+      }
+      if (prefersReducedMotion()) rest()
+      else frame.current = requestAnimationFrame(glide)
+    }
+    window.addEventListener('pointerup', letGo)
+    window.addEventListener('pointercancel', letGo)
+    release.current = () => {
+      window.removeEventListener('pointerup', letGo)
+      window.removeEventListener('pointercancel', letGo)
+      release.current = () => undefined
+    }
+  }
   return (
     <div class={styles.slider}>
-      <div class={styles.sliderHead}>
+      <div class={bare ? 'visually-hidden' : styles.sliderHead}>
         <label for={id}>{label}</label>
-        <output for={id}>{format ? format(value) : String(value)}</output>
+        <output for={id}>
+          <Changed value={text} />
+        </output>
       </div>
       <input
         id={id}
         type="range"
         min={min}
         max={max}
-        step={step}
-        value={value}
+        ref={input}
+        step={thumb.current === null ? step : 'any'}
+        value={thumb.current ?? value}
+        aria-valuetext={text}
         disabled={disabled}
-        onInput={(e) => onChange(Number((e.currentTarget as HTMLInputElement).value))}
+        onPointerDown={hold}
+        onInput={(e) => {
+          const at = Number(e.currentTarget.value)
+          if (thumb.current === null) return onChange(at)
+          thumb.current = at
+          const next = nearestStep(at, min, max, step)
+          if (next !== latest.current) onChange(next)
+        }}
       />
     </div>
   )

@@ -1,0 +1,39 @@
+/* A menu under its button (U217). Only its shape is animated here: a filled opacity animation would leave
+   its glass nothing to blur. */
+.menu {
+  --menu-pad: var(--space-2);
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  box-sizing: border-box;
+  width: min(var(--menu-width, 340px), calc(100% - 24px - var(--safe-l) - var(--safe-r)));
+  border-radius: calc(var(--radius-m) + var(--menu-pad));
+  text-align: start;
+  outline: none;
+  animation: drop var(--dur-fast) var(--ease-out) both;
+}
+.body {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--menu-pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+}
+/* Takes the press that closes the menu, so that it does not also move the cursor in the score. The
+   bar over an upright page stays in reach. */
+.catcher {
+  position: fixed;
+  z-index: 7;
+  inset: 0;
+}
+@keyframes drop {
+  from {
+    transform: scaleY(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+}

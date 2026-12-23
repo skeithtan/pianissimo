@@ -61,6 +61,8 @@ const hand = (name: 'Left hand' | 'Right hand') => byLabel(root(), name)!
 const pressed = () =>
   (['Left hand', 'Right hand'] as const).map((name) => hand(name).getAttribute('aria-pressed') === 'true')
 const dialog = () => document.querySelector<HTMLDialogElement>('dialog[open]')
+/** A phone's menu under its button (U217). */
+const dropped = (label: string) => root().querySelector<HTMLElement>(`div[role="dialog"][aria-label="${label}"]`)
 
 async function setMode(r: Rig, name: string): Promise<void> {
   click(option(name))
@@ -75,7 +77,7 @@ describe('the header control', () => {
       ['Listen', 'The app plays it for you.'],
       ['Wait', 'The score waits until you play the right notes.'],
       ['Keep time', 'The score keeps going, whatever you play.'],
-      ['Follow', 'The score follows your playing. Nothing is graded.'],
+      ['Follow', 'The score keeps up with you, even through wrong notes. Nothing is graded.'],
       ['Memorize', 'The notes stay hidden. Play them from memory.'],
     ])
     expect(option('Wait').getAttribute('aria-checked')).toBe('true')
@@ -503,26 +505,27 @@ describe('on a phone', () => {
   const bar = () => $(root(), '[data-testid="practice-bar"]')!
   const modeButton = (name: string) => byLabel(bar(), `Mode: ${name}. Change`)
 
-  it('upright, the title is the mode button, with the mode in the composer’s place', async () => {
+  it('upright, the bar names the mode alone, and its menu names the piece (U217)', async () => {
     restoreScreen = onScreen('phone')
     const r = await opened()
     expect($(bar(), 'h1')?.textContent).toBe('Two Hands')
     const button = modeButton('Wait')!
-    expect(button.textContent).toBe('Two HandsWait')
+    expect(button.textContent).toBe('Wait')
     expect(root().textContent).not.toContain('Pianissimo fixtures')
     expect(button.getAttribute('aria-haspopup')).toBe('dialog')
     click(button)
     await settle(r, 1)
-    const sheet = dialog()!
-    expect(sheet.getAttribute('aria-label')).toBe('Mode')
-    // Untitled, as the phone menu (U81): the close button alone.
-    expect($(sheet, 'h2')).toBeNull()
+    const sheet = dropped('Mode')!
+    // A menu, not a modal sheet.
+    expect(dialog()).toBeNull()
+    expect($(sheet, 'h2')?.textContent).toBe('Two Hands')
+    expect(sheet.textContent).toContain('Pianissimo fixtures')
     const radios = $$(sheet, '[role="radio"]')
     expect(radios.map((el) => el.textContent)).toEqual([
       'ListenThe app plays it for you.',
       'WaitThe score waits until you play the right notes.',
       'Keep timeThe score keeps going, whatever you play.',
-      'FollowThe score follows your playing. Nothing is graded.',
+      'FollowThe score keeps up with you, even through wrong notes. Nothing is graded.',
       'MemorizeThe notes stay hidden. Play them from memory.',
     ])
     expect(radios.map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'false'])
@@ -548,7 +551,7 @@ describe('on a phone', () => {
       expect(a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     click(modeButton('Follow'))
     await settle(r, 1)
-    click($$(dialog()!, '[role="radio"]')[0])
+    click($$(dropped('Mode')!, '[role="radio"]')[0])
     await settle(r, 1)
     expect(screen().dataset['mode']).toBe('listen')
   })
@@ -590,8 +593,8 @@ describe('on a phone', () => {
     const r = await opened({}, { mode: 'listen' })
     click(byLabel(bar(), 'Menu'))
     await settle(r, 1)
-    expect(dialog()!.textContent).toContain('Show keys')
-    click(byLabel(dialog()!, 'Settings'))
+    expect(dropped('Menu')!.textContent).toContain('Show keys')
+    click(byLabel(dropped('Menu')!, 'Settings'))
     expect(settingsOpen.value).toBe(true)
     click(byLabel(bar(), 'Back to Library'))
     expect(currentView.value).toBe('library')
@@ -623,7 +626,7 @@ describe('translation coverage', () => {
       expect($(root(), '[role="note"] button')).not.toBeNull()
       click($(bar(), '[aria-haspopup="dialog"]'))
       await settle(r, 1)
-      expect(dialog()).not.toBeNull()
+      expect($(root(), 'div[role="dialog"]')).not.toBeNull()
       expect(untranslatedText(document.body, literal)).toEqual([])
     } finally {
       restore()

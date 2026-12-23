@@ -59,7 +59,8 @@ always the danger red, on every Record performance button).
   transitions to 0, then unmounts; showing again mid-fade cancels the removal and the opacity
   returns from where it was.
 - `<Fade show ms>` wrapper, and `useFadeList(items, ms)` for keyed lists (toasts).
-- `<Reveal show>` (`Reveal.tsx`): a row or card that opens and folds in place; what is under it glides.
+- `<Reveal show>` (`Reveal.tsx`): a row or card that opens and folds in place; what is under it glides. `across` opens it sideways.
+- `glide.ts`: `useSlidingChoice` slides the mark behind the chosen option, `useGlidingWidth` a readout's width (U207).
 - Used by toasts, `Sheet`, the capability banner, the tempo popover and overlays. Use it
   for the keyboard-guide panel hide too. Reduced motion shortens the fade to 90 ms.
 

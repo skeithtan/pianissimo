@@ -318,6 +318,7 @@ function Review({
 export function StorageStatusLine({ status }: { status: StorageStatus | null }) {
   if (!status) return null
   const e = status.estimate
+  const share = e?.usageBytes !== undefined && e.quotaBytes ? Math.min(1, e.usageBytes / e.quotaBytes) : null
   const usage =
     e?.usageBytes !== undefined
       ? e.quotaBytes !== undefined
@@ -331,12 +332,22 @@ export function StorageStatusLine({ status }: { status: StorageStatus | null }) 
         ? msg('This browser may clear stored data when space runs low. Export a backup now and then.')
         : msg('Export a backup now and then: browser storage is not the only copy you should keep.')
   return (
-    <p class={styles.storageLine}>
-      <Icon name={status.persistence === 'granted' ? 'check' : 'alert'} size={16} />
-      <span>
-        {persistence} {usage}
-      </span>
-    </p>
+    <div class={styles.storage}>
+      {usage ? (
+        <div class={styles.storageUse}>
+          <span>{usage}</span>
+          {share === null ? null : (
+            <div class={styles.storageTrack} data-full={share > 0.8 || undefined} aria-hidden="true">
+              <div style={{ width: `${share * 100}%` }} />
+            </div>
+          )}
+        </div>
+      ) : null}
+      <p class={styles.storageLine}>
+        <Icon name={status.persistence === 'granted' ? 'check' : 'alert'} size={16} />
+        <span>{persistence}</span>
+      </p>
+    </div>
   )
 }
 

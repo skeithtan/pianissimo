@@ -1,17 +1,19 @@
-import { msg, percentage } from '../i18n/messages'
+import { decimal, msg, percentage } from '../i18n/messages'
 /**
  * Practice speed control: [-]  100% / ♩ = 72  [+] (spec "Practice screen": the header shows the
  * speed multiplier and the effective BPM with its beat unit). Press-and-hold repeats. Tapping the
- * value opens presets, a slider, custom multiplier / percent / BPM entry and a reset to the
- * original tempo. Changing the speed during a scored attempt interrupts it; that decision belongs
+ * value opens the speed as two numbers to type over (percent and BPM), a slider, presets and a reset
+ * to the original tempo. Changing the speed during a scored attempt interrupts it; that decision belongs
  * to the Practice view, which receives every change through `onChange`.
  */
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import type { Rational } from '../core/music/rational'
 import { beatUnitName } from '../core/music/tempo'
 import { BeatUnitIcon } from './BeatUnitIcon'
-import { Button, Segmented, Slider } from './controls'
+import { Changed } from './Changed'
+import { Button, Slider } from './controls'
 import { useFadePresence } from './fade'
+import { useSlidingChoice } from './glide'
 import { Icon } from './icons'
 import {
   SPEED_PRESETS_PERCENT,
@@ -103,39 +105,131 @@ function StepButton({ dir, enabled, onStep }: { dir: -1 | 1; enabled: boolean; o
   )
 }
 
+type SpeedUnit = 'percent' | 'bpm'
+
+/**
+ * The speed as two numbers, percent and beats per minute: each is the current value and the way to
+ * type another, and the other follows (U199). A typed number counts on Enter or on leaving the field.
+ */
+function SpeedFields({
+  multiplier,
+  sourceBeatBpm,
+  beatUnit,
+  onChange,
+}: {
+  multiplier: number
+  sourceBeatBpm: number
+  beatUnit: Rational
+  onChange: (m: number) => void
+}) {
+  // A ref as well: leaving the field by Escape or Done reads it before the next render.
+  const typed = useRef<{ unit: SpeedUnit; text: string } | null>(null)
+  const [draft, setDraft] = useState<{ unit: SpeedUnit; text: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
+
+  const edit = (next: { unit: SpeedUnit; text: string } | null) => {
+    typed.current = next
+    setDraft(next)
+    setError(null)
+  }
+  // Another way of setting the speed replaces what was typed.
+  useEffect(() => edit(null), [multiplier])
+
+  const commit = () => {
+    if (!typed.current) return
+    const { unit, text } = typed.current
+    const result = parseSpeedInput(text, sourceBeatBpm, unit)
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    edit(null)
+    if (Math.abs(result.multiplier - multiplier) > 1e-9) onChange(result.multiplier)
+  }
+
+  const percent = decimal(Number((multiplier * 100).toFixed(1)))
+  const bpm = formatBpm(sourceBeatBpm * multiplier)
+  const field = (unit: SpeedUnit, label: string, value: string) => (
+    <input
+      class={styles.number}
+      type="text"
+      inputMode="decimal"
+      enterkeyhint="done"
+      autoComplete="off"
+      spellcheck={false}
+      aria-label={label}
+      aria-invalid={error && draft?.unit === unit ? true : undefined}
+      aria-describedby={error && draft?.unit === unit ? errorId : undefined}
+      value={draft?.unit === unit ? draft.text : value}
+      onFocus={(e) => (e.currentTarget as HTMLInputElement).select()}
+      onInput={(e) => edit({ unit, text: (e.currentTarget as HTMLInputElement).value })}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit()
+        else if (e.key === 'Escape') edit(null)
+      }}
+    />
+  )
+
+  return (
+    <div class={styles.numbers}>
+      <label class={styles.numberBox}>
+        <Changed class={styles.boxed} value={percent}>
+          {field('percent', msg('Custom speed'), percent)}
+          <span class={styles.unit} aria-hidden="true">
+            %
+          </span>
+        </Changed>
+      </label>
+      <label class={styles.numberBox}>
+        <Changed class={styles.boxed} value={bpm}>
+          <span class={styles.unit} aria-hidden="true">
+            <BeatUnitIcon unit={beatUnit} class={styles.glyph} /> =
+          </span>
+          {field('bpm', msg('Custom tempo in {0} beats per minute', msg(beatUnitName(beatUnit))), bpm)}
+        </Changed>
+      </label>
+      {error ? (
+        <p id={errorId} class={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function SpeedPopover({
   multiplier,
   sourceBeatBpm,
-  unitName,
+  beatUnit,
   onChange,
   onClose,
 }: {
   multiplier: number
   sourceBeatBpm: number
-  unitName: string
+  beatUnit: Rational
   onChange: (m: number) => void
   onClose: () => void
 }) {
-  const [mode, setMode] = useState<'speed' | 'bpm'>('speed')
-  const [text, setText] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const percent = Math.round(multiplier * 100)
-
-  const submit = (event: Event) => {
-    event.preventDefault()
-    const result = parseSpeedInput(text, sourceBeatBpm, mode === 'bpm' ? 'bpm' : 'multiplier')
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-    setError(null)
-    setText('')
-    onChange(result.multiplier)
-  }
+  const presets = useRef<HTMLDivElement>(null)
+  useSlidingChoice(presets, percent)
 
   return (
     <div class={styles.panel}>
-      <div class={styles.presets} role="group" aria-label={msg('Speed presets')}>
+      <SpeedFields multiplier={multiplier} sourceBeatBpm={sourceBeatBpm} beatUnit={beatUnit} onChange={onChange} />
+      <Slider
+        label={msg('Speed')}
+        min={25}
+        max={200}
+        step={5}
+        value={Math.min(200, Math.max(25, percent))}
+        format={() => formatSpeedPercent(multiplier)}
+        bare
+        onChange={(v) => onChange(v / 100)}
+      />
+      <div ref={presets} class={styles.presets} role="group" aria-label={msg('Speed presets')}>
         {SPEED_PRESETS_PERCENT.map((p) => (
           <button
             key={p}
@@ -148,55 +242,6 @@ function SpeedPopover({
           </button>
         ))}
       </div>
-      <Slider
-        label={msg('Speed')}
-        min={25}
-        max={200}
-        step={5}
-        value={Math.min(200, Math.max(25, percent))}
-        format={() => formatSpeedPercent(multiplier)}
-        onChange={(v) => onChange(v / 100)}
-      />
-      <form class={styles.custom} onSubmit={submit} noValidate>
-        <Segmented
-          label={msg('Custom entry')}
-          value={mode}
-          compact
-          options={[
-            { value: 'speed', label: msg('Speed') },
-            { value: 'bpm', label: 'BPM' },
-          ]}
-          onChange={(m) => {
-            setMode(m)
-            setError(null)
-          }}
-        />
-        <div class={styles.entry}>
-          <input
-            class={styles.input}
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            spellcheck={false}
-            aria-label={mode === 'bpm' ? msg('Custom tempo in {0} beats per minute', unitName) : msg('Custom speed')}
-            aria-invalid={error ? true : undefined}
-            placeholder={mode === 'bpm' ? msg('e.g. {0}', formatBpm(sourceBeatBpm * 0.8)) : msg('e.g. 0.6 or 60%')}
-            value={text}
-            onInput={(e) => {
-              setText((e.currentTarget as HTMLInputElement).value)
-              setError(null)
-            }}
-          />
-          <Button type="submit" variant="primary">
-            {msg('Set')}
-          </Button>
-        </div>
-        {error ? (
-          <p class={styles.error} role="alert">
-            {error}
-          </p>
-        ) : null}
-      </form>
       <div class={styles.footer}>
         <Button
           icon="restart"
@@ -235,6 +280,8 @@ export function TempoControl({
   const side = fit?.side ?? placement
   const unitName = msg(beatUnitName(beatUnit))
   const locked = disabled === true || noTempo === true
+  /** The speed first shows because a tempo was just set. */
+  const untimed = useRef(noTempo === true)
 
   const step = (dir: -1 | 1) => (): boolean => {
     if (!canStepMultiplier(multiplier, dir)) return false
@@ -282,10 +329,17 @@ export function TempoControl({
             disabled={disabled}
             onClick={() => setOpen((o) => !o)}
           >
-            <span class={styles.percent}>{formatSpeedPercent(multiplier)}</span>
-            <span class={styles.bpm}>
-              <BeatUnitIcon unit={beatUnit} class={styles.glyph} /> = {formatBpm(sourceBeatBpm * multiplier)}
-            </span>
+            {/* One value written twice, so one light around both. */}
+            <Changed
+              class={styles.speed}
+              value={`${formatSpeedPercent(multiplier)} ${formatBpm(sourceBeatBpm * multiplier)}`}
+              appear={untimed.current}
+            >
+              <span class={styles.percent}>{formatSpeedPercent(multiplier)}</span>
+              <span class={styles.bpm}>
+                <BeatUnitIcon unit={beatUnit} class={styles.glyph} /> = {formatBpm(sourceBeatBpm * multiplier)}
+              </span>
+            </Changed>
           </button>
         )}
         <StepButton dir={1} enabled={!locked && canStepMultiplier(multiplier, 1)} onStep={step(1)} />
@@ -306,7 +360,7 @@ export function TempoControl({
           <SpeedPopover
             multiplier={multiplier}
             sourceBeatBpm={sourceBeatBpm}
-            unitName={unitName}
+            beatUnit={beatUnit}
             onChange={onChange}
             onClose={close}
           />

@@ -12,8 +12,10 @@ import type { ClefKey } from './score'
  * old default and is read as 'auto' once (DECISIONS S4, `core/storage/settings.ts`).
  * 3: `hints.autoThreshold` default 1 (was 2); a stored 2 from an older version was the old
  * default and is read as 1 once (`core/storage/settings.ts`).
+ * 4: the bass clef has a range of its own by default (was none); a stored bass rule still at the old
+ * default gets it once (DECISIONS U201, `core/storage/settings.ts`).
  */
-export const SETTINGS_VERSION = 3
+export const SETTINGS_VERSION = 4
 
 export interface NamingSettings {
   readonly system: 'letter' | 'fixed-do'
@@ -184,6 +186,8 @@ export interface ViewSettings {
   readonly theme: 'system' | 'light' | 'dark'
   /** Score paper: follow the theme (dark paper in dark mode) or always classic light paper. */
   readonly scorePaper: 'theme' | 'light'
+  /** Pure black behind everything while the dark theme shows (U212). */
+  readonly oledBlack: boolean
 }
 
 export interface SuggestionSettings {
@@ -208,10 +212,16 @@ export interface AppSettings {
   readonly suggestions: SuggestionSettings
 }
 
-/** The user's treble example, offered as an editable preset (spec: below C4 or above C5). */
+/** Conditional names by default: outside one octave in each clef, below C4 or above C5 (spec). */
 export const TREBLE_PRESET: ClefLabelRule = {
   below: { enabled: true, threshold: { step: 'C', alter: 0, octave: 4 } },
   above: { enabled: true, threshold: { step: 'C', alter: 0, octave: 5 } },
+}
+
+/** The bass clef's: below C3 or above C4 (user, DECISIONS U201). */
+export const BASS_PRESET: ClefLabelRule = {
+  below: { enabled: true, threshold: { step: 'C', alter: 0, octave: 3 } },
+  above: { enabled: true, threshold: { step: 'C', alter: 0, octave: 4 } },
 }
 
 export const DISABLED_RULE: ClefLabelRule = {
@@ -232,9 +242,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   labels: {
     mode: 'off',
     rules: {
-      // Treble preset is editable; bass thresholds stay unset until the user chooses.
       G2: TREBLE_PRESET,
-      F4: DISABLED_RULE,
+      F4: BASS_PRESET,
     },
     tiedContinuations: false,
   },
@@ -256,6 +265,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   metronome: { enabled: false, keepTime: true, volume: 0.6, outputId: null },
   rhythm: { toleranceMs: 150, delayMs: 0, scorePlayback: false, scorePlaybackVolume: 1 },
   recording: { inputId: null, inputLabel: null },
-  view: { language: 'system', zoom: 1, pageZoom: 1, theme: 'system', scorePaper: 'theme' },
+  view: { language: 'system', zoom: 1, pageZoom: 1, theme: 'system', scorePaper: 'theme', oledBlack: false },
   suggestions: { enabled: true },
 }

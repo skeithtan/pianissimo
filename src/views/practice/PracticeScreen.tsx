@@ -86,7 +86,8 @@ import { ResultPeek } from './ResultPeek'
 import { CountIn } from './CountIn'
 import { Footer, PeekButton, StartReason, handToggles } from './Footer'
 import { KEEPS_AHEAD, PracticeMenuItems, type MetronomeRow } from './FooterMenu'
-import { ModeButton, ModeChoice, ModeSheet, ModeTitle } from './ModeControl'
+import { DropMenu } from '../../ui/DropMenu'
+import { ModeButton, ModeChoice, ModeMenu } from './ModeControl'
 import { OtherHandSheet } from './OtherHandSheet'
 import { RepeatOptions, RepeatPanel } from './RepeatPanel'
 import { ScoreSkeleton } from './ScoreSkeleton'
@@ -357,10 +358,12 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const [tempoOpen, setTempoOpen] = useState(false)
   const [duetOpen, setDuetOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuAnchor = useRef<HTMLButtonElement>(null)
   const [modeOpen, setModeOpen] = useState(false)
+  const modeAnchor = useRef<HTMLButtonElement>(null)
   /** The start that waits for where the other hand should sound (U149); the sheet is open meanwhile. */
   const [askedStart] = useState(() => signal<(() => void) | null>(null))
-  // A phone-size screen: one top bar and a menu sheet instead of the header and footer (U80).
+  // A phone-size screen: one top bar and its menu instead of the header and footer (U80).
   const sideways = usePhoneLandscape()
   const host = useRef<HTMLDivElement>(null)
   const stripRef = useRef<StripHandle | null>(null)
@@ -879,7 +882,12 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
   const disconnected = ui.inputDisconnected && ui.mode !== 'listen' && !(ui.mode === 'follow' && ui.follow === 'mic')
   const startReason = disconnected ? null : <StartReason ui={ui} phone={phone} onConnect={openConnection} />
   const onMode = (next: PracticeMode) => session.setMode(next)
-  const modeButton = { mode: ui.mode, open: modeOpen, onOpen: () => setModeOpen(true) }
+  const modeButton = {
+    mode: ui.mode,
+    open: modeOpen,
+    onOpen: () => setModeOpen((open) => !open),
+    anchor: modeAnchor,
+  }
 
   const back = (
     <button
@@ -1010,11 +1018,10 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
                 ) : (
                   <>
                     <h1 class={styles.srOnly}>{piece.title}</h1>
-                    <ModeTitle
+                    <ModeButton
                       {...modeButton}
-                      title={piece.title}
                       fixed={recorder.busy}
-                      class={`${styles.barTitle} ${styles.recedes}`}
+                      class={`${styles.barModeUpright} ${styles.recedes}`}
                     />
                   </>
                 )}
@@ -1022,13 +1029,14 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
                 {sideways ? recorder.controls('both') : null}
                 <button
                   type="button"
-                  class={`${styles.iconButton} ${styles.recedes}`}
+                  class={`${styles.iconButton} ${styles.menuButton} ${styles.recedes}`}
                   aria-label={msg('Menu')}
                   data-keeps-ahead
                   title={msg('Menu')}
                   aria-haspopup="dialog"
                   aria-expanded={menuOpen}
-                  onClick={() => setMenuOpen(true)}
+                  ref={menuAnchor}
+                  onClick={() => setMenuOpen((open) => !open)}
                 >
                   <Icon name="menu" size={22} />
                 </button>
@@ -1304,9 +1312,23 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
         }}
       />
 
-      <ModeSheet mode={ui.mode} onMode={onMode} open={modeOpen} onClose={() => setModeOpen(false)} />
+      <ModeMenu
+        mode={ui.mode}
+        onMode={onMode}
+        open={modeOpen && !recorder.busy}
+        setOpen={setModeOpen}
+        anchor={modeAnchor}
+        playing={ui.playing}
+        piece={phone ? piece : undefined}
+      />
 
-      <Sheet title={msg('Menu')} untitled floating open={phone && menuOpen} onClose={() => setMenuOpen(false)}>
+      <DropMenu
+        label={msg('Menu')}
+        open={phone && menuOpen}
+        setOpen={setMenuOpen}
+        anchor={menuAnchor}
+        class={styles.phoneMenu}
+      >
         <div class={styles.menu}>
           <div class={styles.menuRow}>
             <span class={styles.menuLabel}>{msg('Speed')}</span>
@@ -1325,7 +1347,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
           </div>
           <PracticeMenuItems
             onProgress={openProgress}
-            // A second tap, as the sheet fades, does not reach what has taken the button's place.
+            // A second tap, as the menu fades, does not reach what has taken the button's place.
             onRecord={whileOpen(openRecorder)}
             onRecordings={whileOpen(openRecordings)}
             recordDisabled={recorder.busy}
@@ -1370,7 +1392,7 @@ export function PracticeScreen({ env, piece, pkg, preset, openIn, onTempoSaved }
             </Button>
           </div>
         </div>
-      </Sheet>
+      </DropMenu>
 
       <ProgressSheet
         open={progressOpen.value}

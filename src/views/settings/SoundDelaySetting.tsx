@@ -9,7 +9,8 @@ import { connectionStatus, settings, updateSettings } from '../../app/state'
 import { loadWebAudioMetronome } from '../../core/playback/lazy'
 import { DELAY_CLICKS, delayClicks, delayEnd, measureSoundDelay } from '../../core/playback/soundDelay'
 import { metronomeAudioOutput } from '../../core/playback/webaudio/metronomeOutput'
-import { msg } from '../../i18n/messages'
+import { decimal, msg } from '../../i18n/messages'
+import { ChangedWords } from '../../ui/Changed'
 import { Button } from '../../ui/controls'
 import { Help, Setting } from './parts'
 
@@ -32,6 +33,8 @@ export function SoundDelaySetting() {
   const [taps, setTaps] = useState(0)
   /** Ends the measurement in progress: its clicks, its timer and its ear on the piano. */
   const stop = useRef<(() => void) | null>(null)
+  /** The delay on screen is one just measured. */
+  const measured = useRef(false)
 
   const end = (next: Phase) => {
     stop.current?.()
@@ -72,6 +75,7 @@ export function SoundDelaySetting() {
       const timer = setTimeout(
         () => {
           const result = measureSoundDelay(start, pressed)
+          measured.current = result.kind === 'measured'
           if (result.kind === 'measured') updateSettings({ rhythm: { delayMs: result.delayMs } })
           end(result.kind === 'measured' ? 'idle' : result.kind)
         },
@@ -125,10 +129,18 @@ export function SoundDelaySetting() {
       </div>
       {delayMs !== 0 && !running ? (
         <Setting
-          label={msg('Keep time allows for {0} ms.', delayMs)}
+          label={
+            <ChangedWords
+              text={(ms) => msg('Keep time allows for {0} ms.', ms)}
+              values={[decimal(delayMs)]}
+              appear={measured.current}
+            />
+          }
           description={msg('Measure again when you change speakers or headphones.')}
         >
-          <Button onClick={() => updateSettings({ rhythm: { delayMs: 0 } })}>{msg('Reset')}</Button>
+          <Button icon="restart" onClick={() => updateSettings({ rhythm: { delayMs: 0 } })}>
+            {msg('Reset')}
+          </Button>
         </Setting>
       ) : null}
     </>

@@ -1,0 +1,13 @@
+/* A changed value (U203): its words turn green at once, then slowly back. A transition, not keyframes,
+   so that reduced motion keeps the color and only shortens its way back. */
+.changed {
+  transition: color calc(var(--dur-slow) * 2) var(--ease-standard);
+}
+.changed[data-changed],
+.changed[data-changed] * {
+  color: var(--changed);
+  transition: color 80ms;
+}
+.word {
+  white-space: nowrap;
+}

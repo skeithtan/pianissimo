@@ -74,9 +74,12 @@
   --score-staff-opacity: 1;
   /* The score cursor (strip.css): a translucent graphite pill, the score's ink, strong enough to
      find at a glance while the notes under it keep their contrast (U85, U176); each paper has its
-     own strength. */
-  --score-cursor: color-mix(in srgb, var(--score-ink) 10%, transparent);
-  --score-cursor-lift: contrast(1.4);
+     own strength. On light paper the filter does most of it, darker first and then more contrast, so
+     that the loop's green under the pill turns a deeper green, not beige (U205). */
+  --score-cursor: color-mix(in srgb, var(--score-ink) 4%, transparent);
+  --score-cursor-lift: brightness(0.83) contrast(1.4);
+  /* Under a timing cue: its hue goes over bright paper, not over the plain pill's shade. */
+  --score-cue-lift: contrast(1.4);
   --score-timing-rushing: rgb(0 96 255 / 0.12);
   --score-timing-dragging: rgb(255 96 0 / 0.12);
   --score-reminder: #ffd6e5;
@@ -86,12 +89,15 @@
   --warning-bg: #fff0d1;
   --hover: color-mix(in srgb, var(--fg) 7%, transparent);
   --focus-ring: var(--accent);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2365705d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --scrim: rgb(24 20 14 / 0.45);
 
   /* Accent: olive (U49). `--accent` is the accent as text, icon, ring and tint; `--accent-fill`
      is the accent as a solid surface (primary buttons, toggles, the play button) with
      `--accent-fg` on it. They are the same color in light mode and differ in dark mode. */
   --accent: #59643b;
+  /* A value that just changed (U203): a green vivid enough to be seen on the words alone. */
+  --changed: #3a7400;
   --accent-fill: #59643b;
   --accent-fg: #ffffff;
   --success: #2f7d32;
@@ -200,32 +206,35 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --practice-surface: #151916;
-    --score-paper: #151916;
+    --practice-surface: #161817;
+    --score-paper: #161817;
     --score-ink: #cdd0c5;
     --score-ink-muted: #a6b29f;
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6b29f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     /* Light marks on dark paper read heavier than ink on paper, so the dark score is quieter:
        dimmer warm ink, softer staff lines, letter names a step below the notes (U86). */
     --score-label: #a7ae9d;
     --score-staff-opacity: 0.42;
     --score-cursor: color-mix(in srgb, var(--score-ink) 13%, transparent);
     --score-cursor-lift: brightness(1.3);
+    --score-cue-lift: brightness(1.3);
     --score-timing-rushing: rgb(56 124 255 / 0.18);
     --score-timing-dragging: rgb(255 116 48 / 0.18);
     --score-reminder: #603447;
     --score-reminder-firm: #94466a;
-    --bg: #0e1110;
-    --bg-elevated: #1a1f1b;
-    --bg-sunken: #232a24;
-    --bg-raised: #2f382f;
+    --bg: #0f1010;
+    --bg-elevated: #1c1e1c;
+    --bg-sunken: #252926;
+    --bg-raised: #323632;
     --fg: #eff2e8;
     --fg-muted: #c0cab3;
-    --border: #364034;
+    --border: #393e38;
     --scrim: rgb(0 0 0 / 0.62);
     --warning: #ffc266;
     --warning-bg: #3a2a0e;
     --color-target: #d58ad9;
     --accent: #d2dab4;
+    --changed: #a9e34f;
     --accent-fill: #c9d5a1;
     --accent-fg: #2a321d;
     --hand-control-left: #83b0ff;
@@ -243,7 +252,7 @@
     --lid-note-left: #4c5743;
     --lid-played: #c9d5a1;
     --lid-played-left: #8d9b73;
-    --fill: #232a24;
+    --fill: #252926;
     --glass-solid: #30372b;
     --glass-clear-solid: #252b2d;
     --glass-ink: #f6faef;
@@ -281,32 +290,35 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --practice-surface: #151916;
-  --score-paper: #151916;
+  --practice-surface: #161817;
+  --score-paper: #161817;
   --score-ink: #cdd0c5;
   --score-ink-muted: #a6b29f;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6b29f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   /* Light marks on dark paper read heavier than ink on paper, so the dark score is quieter:
      dimmer warm ink, softer staff lines, letter names a step below the notes (U86). */
   --score-label: #a7ae9d;
   --score-staff-opacity: 0.42;
   --score-cursor: color-mix(in srgb, var(--score-ink) 13%, transparent);
   --score-cursor-lift: brightness(1.3);
+  --score-cue-lift: brightness(1.3);
   --score-timing-rushing: rgb(56 124 255 / 0.18);
   --score-timing-dragging: rgb(255 116 48 / 0.18);
   --score-reminder: #603447;
   --score-reminder-firm: #94466a;
-  --bg: #0e1110;
-  --bg-elevated: #1a1f1b;
-  --bg-sunken: #232a24;
-  --bg-raised: #2f382f;
+  --bg: #0f1010;
+  --bg-elevated: #1c1e1c;
+  --bg-sunken: #252926;
+  --bg-raised: #323632;
   --fg: #eff2e8;
   --fg-muted: #c0cab3;
-  --border: #364034;
+  --border: #393e38;
   --scrim: rgb(0 0 0 / 0.62);
   --warning: #ffc266;
   --warning-bg: #3a2a0e;
   --color-target: #d58ad9;
   --accent: #d2dab4;
+  --changed: #a9e34f;
   --accent-fill: #c9d5a1;
   --accent-fg: #2a321d;
   --hand-control-left: #83b0ff;
@@ -324,7 +336,7 @@
   --lid-note-left: #4c5743;
   --lid-played: #c9d5a1;
   --lid-played-left: #8d9b73;
-  --fill: #232a24;
+  --fill: #252926;
   --glass-solid: #30372b;
   --glass-clear-solid: #252b2d;
   --glass-ink: #f6faef;
@@ -391,13 +403,13 @@
       --glass-filter-result: blur(40px) saturate(1.2);
       --glass-filter-repeat: blur(10px) saturate(1.2);
       --glass-filter-handle: blur(6.5px) saturate(1.2);
-      --glass: rgb(54 72 36 / 0.54);
-      --glass-repeat: rgb(54 72 36 / 0.54);
+      --glass: rgb(57 69 45 / 0.54);
+      --glass-repeat: rgb(57 69 45 / 0.54);
       --glass-clear: rgb(44 52 58 / 0.45);
       --glass-bar: 30%;
-      --glass-dense: rgb(30 36 31 / 0.39);
-      --glass-result: rgb(30 36 31 / 0.5);
-      --glass-neutral: rgb(34 40 36 / 0.5);
+      --glass-dense: rgb(32 35 32 / 0.39);
+      --glass-result: rgb(32 35 32 / 0.5);
+      --glass-neutral: rgb(36 39 37 / 0.5);
       --glass-accent: rgb(138 174 66 / 0.48);
       --glass-handle: rgb(92 132 40 / 0.49);
       --glass-cue: 64%;
@@ -415,9 +427,9 @@
       --glass-repeat: rgb(58 66 49 / 0.86);
       --glass-clear: rgb(44 52 58 / 0.86);
       --glass-bar: 93%;
-      --glass-dense: rgb(30 36 31 / 0.92);
-      --glass-result: rgb(30 36 31 / 0.92);
-      --glass-neutral: rgb(34 40 36 / 0.86);
+      --glass-dense: rgb(32 35 32 / 0.92);
+      --glass-result: rgb(32 35 32 / 0.92);
+      --glass-neutral: rgb(36 39 37 / 0.86);
       --glass-accent: rgb(82 98 58 / 0.86);
       --glass-handle: rgb(104 124 78 / 0.8);
       --glass-paper-accent: rgb(125 150 80 / 0.58);
@@ -432,13 +444,13 @@
     --glass-filter-result: blur(40px) saturate(1.2);
     --glass-filter-repeat: blur(10px) saturate(1.2);
     --glass-filter-handle: blur(6.5px) saturate(1.2);
-    --glass: rgb(54 72 36 / 0.54);
-    --glass-repeat: rgb(54 72 36 / 0.54);
+    --glass: rgb(57 69 45 / 0.54);
+    --glass-repeat: rgb(57 69 45 / 0.54);
     --glass-clear: rgb(44 52 58 / 0.45);
     --glass-bar: 30%;
-    --glass-dense: rgb(30 36 31 / 0.39);
-    --glass-result: rgb(30 36 31 / 0.5);
-    --glass-neutral: rgb(34 40 36 / 0.5);
+    --glass-dense: rgb(32 35 32 / 0.39);
+    --glass-result: rgb(32 35 32 / 0.5);
+    --glass-neutral: rgb(36 39 37 / 0.5);
     --glass-accent: rgb(138 174 66 / 0.48);
     --glass-handle: rgb(92 132 40 / 0.49);
     --glass-cue: 64%;
@@ -455,9 +467,9 @@
     --glass-repeat: rgb(58 66 49 / 0.86);
     --glass-clear: rgb(44 52 58 / 0.86);
     --glass-bar: 93%;
-    --glass-dense: rgb(30 36 31 / 0.92);
-    --glass-result: rgb(30 36 31 / 0.92);
-    --glass-neutral: rgb(34 40 36 / 0.86);
+    --glass-dense: rgb(32 35 32 / 0.92);
+    --glass-result: rgb(32 35 32 / 0.92);
+    --glass-neutral: rgb(36 39 37 / 0.86);
     --glass-accent: rgb(82 98 58 / 0.86);
     --glass-handle: rgb(104 124 78 / 0.8);
     --glass-paper-accent: rgb(125 150 80 / 0.58);
@@ -518,6 +530,24 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+/* One arrow for every choice list, clear of its edge: each browser draws and places its own. The
+   :not() outranks a component's shorthands. */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline: 14px 40px;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 18px 18px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select:not([multiple]):disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 /* Touch gestures operate the app without selecting UI text. Keep editors selectable. */
@@ -582,16 +612,34 @@ a {
   }
 }
 
+/* OLED black (U212): the grounds of the dark theme are pure black, whose pixels such a screen turns off.
+   Cards and controls keep their grays, which is what sets them apart. Pinned light paper stays. */
+:root[data-oled][data-theme='dark'] {
+  --bg: #000;
+  --practice-surface: #000;
+  --score-paper: #000;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-oled]:not([data-theme='light']) {
+    --bg: #000;
+    --practice-surface: #000;
+    --score-paper: #000;
+  }
+}
+
 /* The user pinned classic light score paper regardless of theme (Settings → General). Last in
    the file so it wins over both dark-theme blocks, which have the same specificity. */
-:root[data-score-paper='light'] {
+:root[data-score-paper='light'],
+:root[data-oled][data-score-paper='light'] {
   --score-paper: var(--paper);
   --score-ink: var(--ink);
   --score-ink-muted: #8a8478;
   --score-label: var(--ink);
   --score-staff-opacity: 1;
-  --score-cursor: color-mix(in srgb, var(--score-ink) 10%, transparent);
-  --score-cursor-lift: contrast(1.4);
+  --score-cursor: color-mix(in srgb, var(--score-ink) 4%, transparent);
+  --score-cursor-lift: brightness(0.83) contrast(1.4);
+  /* Under a timing cue: its hue goes over bright paper, not over the plain pill's shade. */
+  --score-cue-lift: contrast(1.4);
   --score-timing-rushing: rgb(0 96 255 / 0.12);
   --score-timing-dragging: rgb(255 96 0 / 0.12);
   --score-reminder: #ffd6e5;
