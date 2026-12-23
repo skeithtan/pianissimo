@@ -2146,10 +2146,16 @@ dialog .repeatOptions {
 .barModeUpright.barModeUpright {
   flex: 1 1 auto;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: 2px;
   margin-inline: var(--space-1);
   /* "Keep time" whole on a 375 px phone. */
-  padding: 0 6px 0 10px;
+  padding: 0 4px 0 10px;
+}
+/* A longer name ("Sabayan ang kumpas") takes two smaller lines. */
+.barModeUpright > [data-long] {
+  font-size: 0.8125rem;
+  line-height: 1.1;
+  white-space: normal;
 }
 /* Its place on a phone on its side, between the timeline and the hands. */
 .barMode {
@@ -2282,7 +2288,8 @@ dialog .repeatOptions {
 /* Note names under its label: as wide as the row that says which notes, and a little above it. */
 .menuRow > [role='radiogroup'] {
   flex: 1 0 auto;
-  max-width: 340px;
+  /* Wraps before it leaves the menu. */
+  max-width: min(340px, 100%);
 }
 .menuRow > [role='radiogroup'] > [role='radio'] {
   flex: 1 0 auto;

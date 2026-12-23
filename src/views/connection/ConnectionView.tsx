@@ -88,10 +88,10 @@ export function ConnectionSetup({
 /** "Remembered: Piano → Piano, channel 1" and whether it is connected now. */
 function RouteMemory({ snap, route }: { snap: MidiSnapshot; route: MidiRouteSettings }) {
   if (route.inputName === null && route.outputName === null) return null
-  const parts = [
-    route.inputName ?? msg('no input'),
-    route.outputName ? `${route.outputName}, ${channelLabel(route.outputChannel)}` : msg('no output'),
-  ]
+  const input = route.inputName ?? msg('no input')
+  const output = route.outputName
+    ? msg('{0}, {1}', route.outputName, channelLabel(route.outputChannel))
+    : msg('no output')
   const connected = snap.input?.connected === true
   const state =
     snap.access !== 'granted'
@@ -103,7 +103,7 @@ function RouteMemory({ snap, route }: { snap: MidiSnapshot; route: MidiRouteSett
     <p class={styles.memory} data-connected={connected ? '' : undefined}>
       <Icon name={connected ? 'check' : 'plug'} size={18} />
       <span>
-        <strong>{msg('Remembered:')}</strong> {parts.join(' → ')}. {state}
+        <strong>{msg('Remembered:')}</strong> {msg('{0} → {1}. {2}', input, output, state)}
       </span>
     </p>
   )

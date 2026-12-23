@@ -38,7 +38,7 @@ export function AppSection() {
         </label>
       </Group>
       <Group>
-        <Setting label={msg('Theme')} description={msg("System follows the device's light or dark setting.")}>
+        <Setting label={msg('Theme')} description={msg('“System” follows the device’s light or dark setting.')}>
           <Segmented
             label={msg('Theme')}
             value={view.theme}
@@ -53,7 +53,7 @@ export function AppSection() {
         <Toggle
           label={msg('OLED black')}
           description={msg(
-            'Pure black background in dark mode. An OLED screen turns black pixels off, so contrast is deeper and the battery lasts longer. Light mode stays as it is.',
+            'Pure black background in dark mode. An OLED screen turns black pixels off, so contrast is stronger and the battery lasts longer. Light mode stays as it is.',
           )}
           checked={view.oledBlack}
           onChange={(oledBlack) => updateSettings({ view: { oledBlack } })}
@@ -63,7 +63,7 @@ export function AppSection() {
         <Setting
           label={msg('Score paper')}
           description={msg(
-            'Match theme gives the score dark paper with light notes in dark mode. Always light keeps classic printed-page colors.',
+            '“Match theme” gives the score dark paper with light notes in dark mode. “Always light” keeps classic printed-page colors.',
           )}
         >
           <Segmented

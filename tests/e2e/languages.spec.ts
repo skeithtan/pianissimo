@@ -8,7 +8,7 @@ const cases = [
     lang: 'es-ES',
     library: 'Biblioteca',
     settings: 'Ajustes',
-    appTab: 'Aplicación',
+    appTab: 'App',
     language: 'Idioma',
   },
   {
@@ -16,7 +16,7 @@ const cases = [
     lang: 'fr-CA',
     library: 'Bibliothèque',
     settings: 'Paramètres',
-    appTab: 'Application',
+    appTab: 'Appli',
     language: 'Langue',
   },
   {
@@ -24,7 +24,7 @@ const cases = [
     lang: 'fr-FR',
     library: 'Bibliothèque',
     settings: 'Réglages',
-    appTab: 'Application',
+    appTab: 'Appli',
     language: 'Langue',
   },
   {
@@ -96,7 +96,7 @@ for (const c of cases) {
       const menuAfterReload = page.getByRole('button', { name: tag === 'fr-CA' ? 'Menu' : 'Menú', exact: true })
       if (await menuAfterReload.isVisible()) await menuAfterReload.click()
       await page.getByRole('button', { name: tag === 'fr-CA' ? 'Paramètres' : 'Ajustes', exact: true }).click()
-      await sheet.getByRole('tab', { name: tag === 'fr-CA' ? 'Application' : 'Aplicación', exact: true }).click()
+      await sheet.getByRole('tab', { name: tag === 'fr-CA' ? 'Appli' : 'App', exact: true }).click()
       await sheet.getByRole('combobox', { name: tag === 'fr-CA' ? 'Langue' : 'Idioma' }).selectOption('system')
       await expect(page.locator('html')).toHaveAttribute('lang', c.lang)
     })

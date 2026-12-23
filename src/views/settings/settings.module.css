@@ -112,8 +112,8 @@
 }
 .foldAbove.foldAbove > div {
   /* The button reaches past the text. */
-  margin-inline: -20px;
-  padding-inline: 20px;
+  margin: -10px -20px 0;
+  padding: 10px 20px 0;
 }
 .foldAbove .bandHead {
   padding-bottom: var(--space-4);
@@ -149,14 +149,14 @@
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
-    /* The four tabs fit a phone in English. */
+    /* The four tabs fit a phone. */
     gap: 0;
     padding: 0 8px 8px;
   }
   .tab {
     flex: none;
     white-space: nowrap;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: var(--text-s);
   }
   .content {
@@ -393,6 +393,7 @@
 
 .language {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   font-weight: 600;
 }
@@ -410,16 +411,16 @@
 
 /* Cover the notes you know (U201): a staff per clef, and the band over the notes left plain. */
 .bandHead {
-  /* The button is taller than the title it shares a line with. */
-  margin-block: -10px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-4);
 }
 /* Its word ends where the staves do. */
 .bandHead > button {
+  flex: none;
+  /* Taller than the title it shares a line with. */
+  margin-block: -10px;
   margin-inline-end: -16px;
 }
 .bandHead h4 {

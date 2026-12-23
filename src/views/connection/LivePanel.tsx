@@ -94,7 +94,7 @@ export function LivePanel({
             <dd data-testid="count-noteoff">{counts.noteOff}</dd>
           </div>
           <div>
-            <dt>{msg('Pedal msgs')}</dt>
+            <dt>{msg('Pedal messages')}</dt>
             <dd data-testid="count-cc">{counts.cc}</dd>
           </div>
         </dl>

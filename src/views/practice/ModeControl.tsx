@@ -60,7 +60,7 @@ export function ModeButton({
 }: ModeButtonProps & { readonly fixed?: boolean; readonly class?: string | undefined }) {
   const className = ['glass-under', styles.button, extra].filter(Boolean).join(' ')
   const name = (
-    <span class={styles.name}>
+    <span class={styles.name} data-long={modeLabel(p.mode).length > 12 || undefined}>
       <Changed value={modeLabel(p.mode)} />
     </span>
   )

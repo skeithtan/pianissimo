@@ -130,7 +130,10 @@ async function checkFormat(files) {
 }
 
 async function checkUnit(files) {
-  const sources = files.filter((file) => /\.tsx?$/.test(file) && !file.startsWith('tests/e2e/'))
+  // The catalogs too: their wording rules are tests (src/i18n/languages.test.ts).
+  const sources = files.filter(
+    (file) => /\.tsx?$|^src\/i18n\/locales\/.*\.json$/.test(file) && !file.startsWith('tests/e2e/'),
+  )
   if (sources.length === 0) {
     console.log('ok   unit: no changed file has unit tests')
     return true

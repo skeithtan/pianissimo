@@ -157,7 +157,7 @@ export function PlaybackStep({
         <>
           <Toggle
             label={msg('Send score pedals in one-hand practice')}
-            description={msg('Turn on only if they then affect just the part the piano plays.')}
+            description={msg('Turn this on only if the pedals then affect just the part the piano plays.')}
             checked={route.automaticPedalsInHandPractice}
             onChange={(automaticPedalsInHandPractice) => updateSettings({ route: { automaticPedalsInHandPractice } })}
           />
@@ -165,7 +165,7 @@ export function PlaybackStep({
             <Button variant="danger" icon="stop" onClick={stop} disabled={!connected}>
               {msg('Stop sound')}
             </Button>
-            <Help>{msg('For a note that keeps sounding.')}</Help>
+            <Help>{msg('Use this if a note keeps sounding.')}</Help>
           </div>
         </>
       ) : null}
