@@ -81,7 +81,7 @@ export const OSMD_VERSION = '2.2.1'
  * Still pn-14: on-demand curve sampling (same layouts) and the combined spacing retry (PF11).
  * pn-15: duet piano identity and single-piano views.
  */
-export const ADAPTER_VERSION = 'pn-15'
+export const ADAPTER_VERSION = 'pn-16'
 export const RENDERER_NAME = 'osmd'
 export const RENDERER_VERSION = `${OSMD_VERSION}+${ADAPTER_VERSION}`
 

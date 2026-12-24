@@ -81,6 +81,77 @@ describe('layoutLabels', () => {
     }
   })
 
+  describe('crowded chords read in pitch order', () => {
+    /** Heads at these heights (top first), one staff step = 5 px; `flipped` heads sit left of the stem. */
+    const chordAt = (ys: number[], flipped: number[] = []): LabelUnitInput[] =>
+      ys.map((y, i) => ({ ...unit(i, flipped.includes(i) ? 88 : 100, y), x: 106 }))
+    const dots = (units: LabelUnitInput[]): Box[] => units.map((u) => ({ x: 115, y: u.head.y + 1, w: 3, h: 3 }))
+    const accidentals = (units: LabelUnitInput[]): Box[] =>
+      units.map((u, i) => ({ x: 76 - (i % 3) * 9, y: u.head.y - 3, w: 8, h: 16 }))
+    const roll = (x: number): Box => ({ x, y: 55, w: 4, h: 100 })
+    const tempoWord: Box = { x: 85, y: 40, w: 60, h: 19 }
+
+    const opening = chordAt([65, 80, 85, 100], [2])
+    const third = chordAt([70, 85, 95, 105])
+    const thirds = chordAt([80, 90, 100, 110, 120])
+    const cluster = chordAt([100, 105, 110, 115, 120], [1, 3])
+    const seconds = chordAt([80, 85, 100, 105, 120], [1, 3])
+    const lowCluster = chordAt([90, 115, 120, 125, 130], [2, 4])
+    // `own`: there is room for every name to stay nearest its own note.
+    const cases: { name: string; units: LabelUnitInput[]; marks: Box[]; own?: boolean }[] = [
+      {
+        name: 'rolled, dotted, with a second, under a tempo word',
+        units: opening,
+        marks: [...dots(opening), roll(83), tempoWord],
+        own: true,
+      },
+      { name: 'rolled and dotted, close thirds below', units: third, marks: [...dots(third), roll(94)], own: true },
+      { name: 'five notes in thirds', units: thirds, marks: [], own: true },
+      { name: 'five notes in thirds, dotted and rolled', units: thirds, marks: [...dots(thirds), roll(94)], own: true },
+      { name: 'five-note cluster', units: cluster, marks: [] },
+      {
+        name: 'five-note cluster with dots, accidentals and a roll',
+        units: cluster,
+        marks: [...dots(cluster), ...accidentals(cluster), roll(50)],
+      },
+      { name: 'two seconds and a third, accidentals', units: seconds, marks: accidentals(seconds) },
+      { name: 'low cluster with no room on the left', units: lowCluster, marks: [{ x: 0, y: 0, w: 84, h: 300 }] },
+      {
+        name: 'five notes with no room on either side',
+        units: thirds,
+        marks: [
+          { x: 0, y: 60, w: 98, h: 80 },
+          { x: 114, y: 60, w: 100, h: 80 },
+        ],
+      },
+    ]
+
+    it.each(cases)('$name', ({ units, marks, own }) => {
+      const obstacles = [...units.map((u) => u.head), ...marks]
+      for (const room of ['all', 'hints'] as const) {
+        // The score's notes may arrive in any order.
+        const shuffled = [...units.slice(2), ...units.slice(0, 2)].reverse()
+        const { labels } = layoutLabels({ units: shuffled, obstacles, staves, labelW: W, labelH: H, fontPx: 12, room })
+        const sorted = [...labels].sort((a, b) => a.notes[0]! - b.notes[0]!)
+        expect(sorted).toHaveLength(units.length)
+        expect(countCollisions(sorted, room === 'all' ? obstacles : [])).toBe(0)
+        for (const anchor of ['start', 'end', 'middle']) {
+          const side = sorted.filter((l) => l.anchor === anchor)
+          const ys = side.map((l) => l.box.y)
+          expect(ys, `${room} ${anchor}`).toEqual([...ys].sort((a, b) => a - b))
+        }
+        if (!own) continue
+        sorted.forEach((l, i) => {
+          const distances = units.map((u) => Math.abs(l.box.y + H / 2 - (u.head.y + 5)))
+          expect(distances.indexOf(Math.min(...distances)), `${room}: name ${i}`).toBe(i)
+          // Beside the chord, not across a barline.
+          const outward = l.anchor === 'end' ? Math.min(...units.map((u) => u.head.x)) - (l.box.x + W) : l.box.x - 112
+          expect(outward, `${room}: name ${i}`).toBeLessThanOrEqual(16)
+        })
+      }
+    })
+  })
+
   describe("room 'hints' (Labels Off)", () => {
     const hints = (units: LabelUnitInput[], extra: Box[] = []) => {
       const obstacles = [...units.map((u) => u.head), ...extra]
@@ -91,10 +162,16 @@ describe('layoutLabels', () => {
     }
 
     it('lets labels of different groups share space, never within a group', () => {
-      // Two chords 20 px apart: too close for both groups' labels beside their heads.
+      // Walls outside leave both chords only the 28 px between them, enough for one group's labels.
       const a = [0, 1, 2].map((i) => ({ ...unit(i, 100, 105 + i * 10), group: 'a' }))
-      const b = [3, 4, 5].map((i) => ({ ...unit(i, 120, 105 + (i - 3) * 10), group: 'b' }))
-      const { res, obstacles } = hints([...a, ...b])
+      const b = [3, 4, 5].map((i) => ({ ...unit(i, 140, 105 + (i - 3) * 10), group: 'b' }))
+      const { res, obstacles } = hints(
+        [...a, ...b],
+        [
+          { x: 0, y: 0, w: 99, h: 300 },
+          { x: 153, y: 0, w: 99, h: 300 },
+        ],
+      )
       for (const group of [res.labels.slice(0, 3), res.labels.slice(3)]) {
         expect(countCollisions(group, [])).toBe(0)
         for (const l of group) for (const o of obstacles) expect(intersects(l.box, o)).toBe(false)

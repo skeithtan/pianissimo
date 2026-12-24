@@ -13,6 +13,9 @@
  *     space) — `callout`. Callouts count as failures that ask the adapter to widen spacing.
  * Labels are never omitted or shrunk.
  *
+ * A chord where any note would need 3 or 4 is placed as a group instead (`chordLabels`): the labels
+ * on each side keep the pitch order of their notes and stay as level with them as the marks allow.
+ *
  * With `room: 'hints'` (Labels Off: a tight engraving, DECISIONS R3 revised) only one group's
  * labels show at a time, as temporary hints: a label avoids engraved marks and the labels of its
  * own group (same bar and onset) but not other groups' labels, and its callout searches only a
@@ -87,34 +90,50 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
       const ub = input.units[b]!
       return ua.x - ub.x || ua.staff - ub.staff || ua.head.y - ub.head.y
     })
-  const columns = columnIndex(input.units)
   const columnXs = staffColumnXs(input.units)
   const out: (LabelDraft | undefined)[] = new Array(input.units.length)
   const failures: number[] = []
   const ratios: number[] = []
   const placements: Record<LabelPlacement, number> = { right: 0, stagger: 0, left: 0, stack: 0, callout: 0 }
 
-  for (const i of order) {
-    const u = input.units[i]!
-    const column = columns.get(columnKey(u)) ?? [i]
-    const own = hints ? groupOf(groups, u.group ?? columnKey(u)) : []
-    const taken = (b: Box): boolean => own.some((o) => intersects(o, b))
-    let placed: Candidate | undefined
-    for (const c of candidates(u.head, w, h, gap)) {
-      if (grid.hit(c.box) || taken(c.box)) continue
-      if (c.placement === 'stagger' && !ownsStagger(c.box, i, column, input.units)) continue
-      placed = c
-      break
+  for (const column of columnIndex(input.units, order).values()) {
+    const units = column.map((i) => input.units[i]!)
+    const first = units[0]!
+    const own = hints ? groupOf(groups, first.group ?? columnKey(first)) : []
+    const mine: Box[] = []
+    const taken = (b: Box): boolean => own.some((o) => intersects(o, b)) || mine.some((o) => intersects(o, b))
+    const blocked = (b: Box): boolean => grid.hit(b) || taken(b)
+    let placed: Candidate[] = []
+    for (const u of units) {
+      let found: Candidate | undefined
+      for (const c of candidates(u.head, w, h, gap)) {
+        if (blocked(c.box)) continue
+        if (c.placement === 'stagger' && !nearestOwnHead(c.box, u, units)) continue
+        found = c
+        break
+      }
+      found ??= hints
+        ? hintCallout(u, input.staves, w, h, gap, grid, taken)
+        : callout(u, input.staves, w, h, gap, blocked)
+      placed.push(found)
+      mine.push(found.box)
     }
-    if (!placed) {
-      placed = hints ? hintCallout(u, input.staves, w, h, gap, grid, taken) : callout(u, input.staves, w, h, gap, grid)
-      failures.push(i)
-      ratios.push(widthRatio(u, columnXs, w, gap))
+    if (units.length > 1 && placed.some((c) => c.leader)) {
+      mine.length = 0
+      placed = chordLabels(units, w, h, gap, blocked) ?? inPitchOrder(units, placed)
     }
-    if (hints) own.push(placed.box)
-    else grid.add(placed.box)
-    placements[placed.placement]++
-    out[i] = draft(u, placed, fontPx, h)
+    placed.forEach((c, k) => {
+      const i = column[k]!
+      const u = units[k]!
+      if (c.placement === 'callout') {
+        failures.push(i)
+        ratios.push(widthRatio(u, columnXs, w, gap))
+      }
+      if (hints) own.push(c.box)
+      else grid.add(c.box)
+      placements[c.placement]++
+      out[i] = draft(u, c, fontPx, h)
+    })
   }
 
   return {
@@ -129,14 +148,16 @@ function columnKey(u: LabelUnitInput): string {
   return `${u.staff}|${Math.round(u.x * 2)}`
 }
 
-function columnIndex(units: readonly LabelUnitInput[]): Map<string, number[]> {
+/** Unit indices per column, both in layout order (left to right, then top to bottom). */
+function columnIndex(units: readonly LabelUnitInput[], order: readonly number[]): Map<string, number[]> {
   const m = new Map<string, number[]>()
-  units.forEach((u, i) => {
-    const k = columnKey(u)
+  for (const i of order) {
+    const k = columnKey(units[i]!)
     const list = m.get(k)
     if (list) list.push(i)
     else m.set(k, [i])
-  })
+  }
+  for (const list of m.values()) list.sort((a, b) => units[a]!.head.y - units[b]!.head.y)
   return m
 }
 
@@ -164,14 +185,140 @@ export function* candidates(head: Box, w: number, h: number, gap: number): Gener
   }
 }
 
-/** A staggered label must still be nearer its own notehead than any other head in its column. */
-function ownsStagger(b: Box, self: number, column: readonly number[], units: readonly LabelUnitInput[]): boolean {
+/** Whether a label is nearer its own notehead than any other head in its column. */
+function nearestOwnHead(b: Box, self: LabelUnitInput, column: readonly LabelUnitInput[]): boolean {
   const cy = centerY(b)
-  const own = Math.abs(centerY(units[self]!.head) - cy)
-  for (const j of column) {
-    if (j !== self && Math.abs(centerY(units[j]!.head) - cy) <= own) return false
+  const own = Math.abs(centerY(self.head) - cy)
+  return column.every((u) => u === self || Math.abs(centerY(u.head) - cy) > own)
+}
+
+/** Chords up to this size try every split of their labels between the two sides. */
+const MAX_SPLIT_NOTES = 5
+/** Kept short: a name further out can cross the barline and read as the neighboring bar. */
+const CHORD_OFFSETS = [0, 3, 6, 10, 14]
+/** Vertical nudges of one side's labels together, in label heights, nearest first. */
+const CHORD_NUDGES = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.5, -1.5, 2, -2]
+
+interface ChordSide {
+  readonly cost: number
+  /** By index in the chord. */
+  readonly placed: ReadonlyMap<number, Candidate>
+}
+
+/**
+ * Labels of a crowded chord placed together: the split between right and left whose labels sit
+ * most level with their own noteheads. Each side is one column in pitch order. A label level with
+ * another note costs more than any small move. Undefined when no split is free of marks.
+ */
+function chordLabels(
+  units: readonly LabelUnitInput[],
+  w: number,
+  h: number,
+  gap: number,
+  blocked: (b: Box) => boolean,
+): Candidate[] | undefined {
+  const all = 2 ** units.length - 1
+  const alternate = units.reduce((mask, _, i) => (i % 2 ? mask : mask | (1 << i)), 0)
+  const masks =
+    units.length <= MAX_SPLIT_NOTES
+      ? Array.from({ length: all + 1 }, (_, i) => all - i)
+      : [all, 0, alternate, all - alternate]
+  let best: { cost: number; right: ChordSide; left: ChordSide } | undefined
+  for (const mask of masks) {
+    const onRight = chordSide(units, mask, true, w, h, gap, blocked, best?.cost ?? Infinity)
+    if (!onRight) continue
+    const onLeft = chordSide(units, all - mask, false, w, h, gap, blocked, (best?.cost ?? Infinity) - onRight.cost)
+    if (!onLeft) continue
+    best = { cost: onRight.cost + onLeft.cost, right: onRight, left: onLeft }
   }
-  return true
+  if (!best) return undefined
+  const { right: r, left: l } = best
+  return units.map((_, i) => (r.placed.get(i) ?? l.placed.get(i))!)
+}
+
+/** The cheapest free position, under `limit`, for the labels in `mask` on one side of a chord. */
+function chordSide(
+  units: readonly LabelUnitInput[],
+  mask: number,
+  onRight: boolean,
+  w: number,
+  h: number,
+  gap: number,
+  blocked: (b: Box) => boolean,
+  limit: number,
+): ChordSide | undefined {
+  const members = units.map((_, i) => i).filter((i) => mask & (1 << i))
+  if (!members.length) return limit > 0 ? { cost: 0, placed: new Map() } : undefined
+  const edge = onRight
+    ? Math.max(...units.map((u) => right(u.head))) + gap
+    : Math.min(...units.map((u) => u.head.x)) - gap - w
+  const centers = spread(
+    members.map((i) => centerY(units[i]!.head)),
+    h,
+  )
+  let best: ChordSide | undefined
+  for (const nudge of CHORD_NUDGES) {
+    const boxes = centers.map((cy) => ({ x: edge, y: cy + nudge * h - h / 2, w, h }))
+    let vertical = 0
+    members.forEach((i, k) => {
+      const b = boxes[k]!
+      vertical += Math.abs(centerY(b) - centerY(units[i]!.head))
+      if (!nearestOwnHead(b, units[i]!, units)) vertical += 4 * h
+    })
+    for (const off of CHORD_OFFSETS) {
+      const cost = vertical + off * members.length
+      if (cost >= Math.min(limit, best?.cost ?? Infinity)) break
+      const moved = boxes.map((b) => ({ ...b, x: b.x + (onRight ? off : -off) }))
+      if (moved.some(blocked)) continue
+      best = {
+        cost,
+        placed: new Map(members.map((i, k) => [i, chordCandidate(moved[k]!, units[i]!, units, onRight)])),
+      }
+      break
+    }
+  }
+  return best
+}
+
+function chordCandidate(b: Box, u: LabelUnitInput, units: readonly LabelUnitInput[], onRight: boolean): Candidate {
+  const side = onRight ? 'right' : 'left'
+  const level = Math.abs(centerY(b) - centerY(u.head)) <= 1
+  const leader = !level && !nearestOwnHead(b, u, units)
+  return {
+    box: b,
+    placement: level ? side : leader ? 'stack' : 'stagger',
+    anchor: onRight ? 'start' : 'end',
+    leader,
+  }
+}
+
+/** Centers at least `gap` apart, in order, moved as little as possible from `ys` (ascending). */
+function spread(ys: readonly number[], gap: number): number[] {
+  // Runs that would touch merge into one, centered on what its members want.
+  const runs: { sum: number; n: number }[] = []
+  ys.forEach((y, i) => {
+    let run = { sum: y - i * gap, n: 1 }
+    for (let last = runs.at(-1); last && last.sum / last.n > run.sum / run.n; last = runs.at(-1)) {
+      runs.pop()
+      run = { sum: last.sum + run.sum, n: last.n + run.n }
+    }
+    runs.push(run)
+  })
+  return runs.flatMap((r) => Array.from({ length: r.n }, () => r.sum / r.n)).map((y, i) => y + i * gap)
+}
+
+/** The same boxes, handed out again so that each side reads in the pitch order of its notes. */
+function inPitchOrder(units: readonly LabelUnitInput[], placed: readonly Candidate[]): Candidate[] {
+  const out = [...placed]
+  for (const anchor of ['start', 'end', 'middle'] as const) {
+    const at = units.map((_, i) => i).filter((i) => placed[i]!.anchor === anchor)
+    const sorted = at.map((i) => placed[i]!).sort((a, b) => a.box.y - b.box.y)
+    at.forEach((i, k) => {
+      const c = sorted[k]!
+      out[i] = c === placed[i] ? c : { ...c, placement: anchor === 'middle' ? 'callout' : 'stack', leader: true }
+    })
+  }
+  return out
 }
 
 /** Callout above (upper half of the staff) or below the staff, searching outward until free. */
@@ -181,7 +328,7 @@ function callout(
   w: number,
   h: number,
   gap: number,
-  grid: ObstacleGrid,
+  blocked: (b: Box) => boolean,
 ): Candidate {
   const staff = staves.find((s) => s.index === u.staff)
   const cx = u.head.x + u.head.w / 2
@@ -193,7 +340,7 @@ function callout(
     const y = above ? start - step * (h / 2) : start + step * (h / 2)
     for (const dx of [0, -w / 2, w / 2, -w, w]) {
       const b = { x: cx - w / 2 + dx, y, w, h }
-      if (!grid.hit(b)) return { box: b, placement: 'callout', anchor: 'middle', leader: true }
+      if (!blocked(b)) return { box: b, placement: 'callout', anchor: 'middle', leader: true }
     }
   }
   const y = above ? start - 400 * (h / 2) : start + 400 * (h / 2)
