@@ -134,10 +134,13 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
 - **Labels** (`labels/layout.ts`, pure): the measured worst-case box for every unit, preference
   right → left (small x nudges) → half-height stagger (only if nearer its own head) → stack with
   leader → callout above/below the staff with leader (always succeeds, extends vertical label
-  space). Never omitted or shrunk. A chord where any note needs a leader is placed as a group
-  (`chordLabels`, R21): each side in pitch order, as level with its notes as the marks allow. Room `'hints'`: a label avoids marks and its own group's
-  labels only (`LabelUnitInput.group` = bar + onset), and its callout searches
-  `HINT_CALLOUT_STEPS` steps clear of marks, then settles nearest the staff over a mark.
+  space). Never omitted or shrunk. Each free position has a cost and the cheapest wins; one that would
+  mislead (level with another note, nearer a neighbor, over the barline in `LabelUnitInput.bar`, on
+  the other staff) pays extra (`faultCost`). A chord whose names do not all sit cleanly is placed as a
+  group (R21): split between its sides in pitch order (`chordSides`), or as one stack above or below it
+  (`chordStack`). Room `'hints'`: a label avoids marks and its own group's labels only
+  (`LabelUnitInput.group` = bar + onset), and its callout or stack searches near the staff, then settles
+  over a mark, never over the noteheads it names. `tied` units have no hint and are placed last.
 - **Respacing** (`shared/respace.ts`): Labels Off ↔ on swaps the engraving; the old view's
   `respaceSnapshot(next)` (its layout → screen frame and, when it is the wider engraving, its
   mounted marks with `getBBox` x extents, descending into groups wider than 30 px) goes to the new

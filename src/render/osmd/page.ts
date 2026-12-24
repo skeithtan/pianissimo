@@ -67,6 +67,7 @@ import {
   defaultMeasureLabel,
   labelIndexByOcc,
   labelMetrics,
+  inBar,
   labelUnits,
   measureAnchors,
   noteGeometry,
@@ -455,7 +456,7 @@ function layoutSystemLabels(
     const ids = bySystem[k]!
     if (!ids.length) return
     const res = layoutLabels({
-      units: ids.map((i) => units[i]!),
+      units: ids.map((i) => inBar(units[i]!, occurrences)),
       obstacles: [...s.obstacles, occurrences[s.occStart]!.labelBox],
       staves: s.staves,
       labelW,

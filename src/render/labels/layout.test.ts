@@ -126,30 +126,79 @@ describe('layoutLabels', () => {
       },
     ]
 
-    it.each(cases)('$name', ({ units, marks, own }) => {
+    const rooms = (['all', 'hints'] as const).flatMap((room) => cases.map((c) => ({ ...c, room })))
+    it.each(rooms)('$room: $name', ({ units, marks, own, room }) => {
       const obstacles = [...units.map((u) => u.head), ...marks]
-      for (const room of ['all', 'hints'] as const) {
-        // The score's notes may arrive in any order.
-        const shuffled = [...units.slice(2), ...units.slice(0, 2)].reverse()
-        const { labels } = layoutLabels({ units: shuffled, obstacles, staves, labelW: W, labelH: H, fontPx: 12, room })
-        const sorted = [...labels].sort((a, b) => a.notes[0]! - b.notes[0]!)
-        expect(sorted).toHaveLength(units.length)
-        expect(countCollisions(sorted, room === 'all' ? obstacles : [])).toBe(0)
-        for (const anchor of ['start', 'end', 'middle']) {
-          const side = sorted.filter((l) => l.anchor === anchor)
-          const ys = side.map((l) => l.box.y)
-          expect(ys, `${room} ${anchor}`).toEqual([...ys].sort((a, b) => a - b))
+      // The score's notes may arrive in any order.
+      const shuffled = [...units.slice(2), ...units.slice(0, 2)].reverse()
+      const { labels } = layoutLabels({ units: shuffled, obstacles, staves, labelW: W, labelH: H, fontPx: 12, room })
+      const sorted = [...labels].sort((a, b) => a.notes[0]! - b.notes[0]!)
+      expect(sorted).toHaveLength(units.length)
+      // A hint out of room may cover a neighboring mark, never the notes it names.
+      const heads = units.map((u) => u.head)
+      expect(countCollisions(sorted, room === 'all' ? obstacles : heads)).toBe(0)
+      // From the top, names follow the notes whichever side they are on (3 px reads as level).
+      sorted.forEach((l, i) => {
+        for (const lower of sorted.slice(i + 1)) {
+          expect(l.box.y, `names ${l.notes[0]} and ${lower.notes[0]}`).toBeLessThanOrEqual(lower.box.y + 3)
         }
-        if (!own) continue
-        sorted.forEach((l, i) => {
-          const distances = units.map((u) => Math.abs(l.box.y + H / 2 - (u.head.y + 5)))
-          expect(distances.indexOf(Math.min(...distances)), `${room}: name ${i}`).toBe(i)
-          // Beside the chord, not across a barline.
-          const outward = l.anchor === 'end' ? Math.min(...units.map((u) => u.head.x)) - (l.box.x + W) : l.box.x - 112
-          expect(outward, `${room}: name ${i}`).toBeLessThanOrEqual(16)
-        })
-      }
+      })
+      if (!own) return
+      sorted.forEach((l, i) => {
+        const distances = units.map((u) => Math.abs(l.box.y + H / 2 - (u.head.y + 5)))
+        expect(distances.indexOf(Math.min(...distances)), `name ${i}`).toBe(i)
+        // Beside the chord, not across a barline.
+        const outward = l.anchor === 'end' ? Math.min(...units.map((u) => u.head.x)) - (l.box.x + W) : l.box.x - 112
+        expect(outward, `name ${i}`).toBeLessThanOrEqual(16)
+      })
     })
+  })
+
+  it('stacks a boxed-in chord between the staves rather than above all of the music', () => {
+    const chord = [105, 115, 125, 135].map((y, i) => unit(i, 100, y))
+    const { res } = run(chord, [
+      { x: 0, y: 90, w: 98, h: 50 },
+      { x: 114, y: 90, w: 100, h: 50 },
+    ])
+    for (const l of res.labels) {
+      expect(l.box.y).toBeGreaterThanOrEqual(140)
+      expect(l.box.y + H).toBeLessThanOrEqual(200)
+    }
+    expect(res.labels.filter((l) => l.leader)).toHaveLength(1)
+  })
+
+  it("keeps one hand's stack off the other hand's staff", () => {
+    // Five names do not fit between the staves, and the lower staff has a free gap in front of its notes.
+    const chord = [100, 110, 120, 130, 140].map((y, i) => unit(i, 100, y))
+    const { res } = run(
+      [...chord, unit(5, 160, 220, 1)],
+      [
+        { x: 0, y: 85, w: 98, h: 60 },
+        { x: 114, y: 85, w: 100, h: 60 },
+      ],
+    )
+    for (const l of res.labels.slice(0, 5)) expect(l.box.y + H).toBeLessThanOrEqual(200)
+  })
+
+  it('keeps a name inside its own bar', () => {
+    // The next note's accidental leaves no room on the right; the barline is just left of the note.
+    const first: LabelUnitInput = { ...unit(0, 100, 120), bar: [90, 300] }
+    const { res } = run([first], [{ x: 118, y: 108, w: 8, h: 24 }])
+    expect(res.labels[0]!.box.x).toBeGreaterThanOrEqual(86)
+  })
+
+  it('never sets a name closer to the next note than to its own', () => {
+    // An accidental takes the left; a dot pushes the name out until it touches the next notehead.
+    const { res } = run(
+      [unit(0, 100, 120), unit(1, 150, 120)],
+      [
+        { x: 114, y: 117, w: 9, h: 5 },
+        { x: 88, y: 108, w: 8, h: 24 },
+      ],
+    )
+    const name = res.labels[0]!.box
+    const level = Math.abs(name.y + H / 2 - 120) < 6
+    expect(level && 150 - (name.x + W) < name.x - 112).toBe(false)
   })
 
   describe("room 'hints' (Labels Off)", () => {
@@ -177,6 +226,12 @@ describe('layoutLabels', () => {
         for (const l of group) for (const o of obstacles) expect(intersects(l.box, o)).toBe(false)
       }
       expect(countCollisions(res.labels, [])).toBeGreaterThan(0)
+    })
+
+    it('gives a played note the place beside it before a held one, which no hint names', () => {
+      const held = { ...unit(0, 100, 112), tied: true }
+      const { res } = hints([held, unit(1, 100, 120)])
+      expect(res.labels[1]!.placement).toBe('right')
     })
 
     it('puts a boxed-in hint in a callout near the staff, over a mark if it must', () => {

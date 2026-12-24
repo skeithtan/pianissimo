@@ -81,7 +81,7 @@ export const OSMD_VERSION = '2.2.1'
  * Still pn-14: on-demand curve sampling (same layouts) and the combined spacing retry (PF11).
  * pn-15: duet piano identity and single-piano views.
  */
-export const ADAPTER_VERSION = 'pn-16'
+export const ADAPTER_VERSION = 'pn-17'
 export const RENDERER_NAME = 'osmd'
 export const RENDERER_VERSION = `${OSMD_VERSION}+${ADAPTER_VERSION}`
 
@@ -243,7 +243,7 @@ export class OsmdRenderer implements RendererAdapter {
         progress('labels', 0)
         await pause()
         const tlab = now()
-        const units = labelUnits(input, ex, mapping)
+        const units = labelUnits(input, ex, mapping).map((u) => inBar(u, occurrences))
         const obstacles = [...ex.obstacles, ...occurrences.map((o) => o.labelBox)]
         const result = layoutLabels({
           units,
@@ -516,8 +516,15 @@ export function labelUnits(
       head: unionAll(graphics.map((g) => g.head))!,
       x: g0.x,
       group: `${first.occ}|${toNumber(first.onsetInMeasure)}${first.grace ? '|g' : ''}`,
+      tied: notes.every((n) => input.notes[n]!.tieContinuation === true),
     }
   })
+}
+
+/** The unit with its measure's barlines, which its name should not cross. */
+export function inBar(unit: LabelUnitInput, occurrences: readonly OccurrenceGeometry[]): LabelUnitInput {
+  const o = occurrences[unit.occ]
+  return o ? { ...unit, bar: [o.x0, o.x1] } : unit
 }
 
 export function noteGeometry(

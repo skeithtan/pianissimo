@@ -29,8 +29,11 @@ export type MappingNote = Pick<
   PerformedNote,
   'index' | 'occ' | 'staff' | 'voice' | 'onsetInMeasure' | 'midi' | 'grace' | 'hand'
 > &
-  /** Cue notes are mapped (highlight-safe) but get no label unit (I13). */
-  Partial<Pick<PerformedNote, 'cue'>>
+  /**
+   * Cue notes are mapped (highlight-safe) but get no label unit (I13). A tie continuation has no
+   * hint, so its label gives way to those of the notes played with it (R21).
+   */
+  Partial<Pick<PerformedNote, 'cue' | 'tieContinuation'>>
 
 /** What the renderer needs from the score package. `ScorePackage` + `ScoreModel` satisfy it. */
 export interface RenderInput {
