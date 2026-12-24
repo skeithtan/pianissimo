@@ -350,7 +350,9 @@ onset, midi, grace;
 relaxed passes reported) → `layoutLabels` (worst-case box beside every notehead: right / left /
 stagger / stack / callout; widen both staves and re-engrave when > 0.5 % need callouts, at most
 3 engravings; label room `'hints'` for Labels Off: spacing 1.0, one engraving, labels clear of
-their own group only, callouts may cover a mark, DECISIONS R3 revised) → sanitize (allow-list; black → currentColor) → measure-range segments (≥ 400 px,
+their own group only, callouts may cover a mark, DECISIONS R3 revised; room `'all'` keeps other places
+for the names of crowded chords, `PreparedLayout.partial`, which the views use while only some names of a
+bar show, `labels/partial.ts`, R22) → sanitize (allow-list; black → currentColor) → measure-range segments (≥ 400 px,
 a measure or two; crossing marks copied and clipped, touching neighbors not, PF6) → the full
 tree is discarded. Label boxes and
 measure-number boxes are measured once with canvas `measureText` in the strip font

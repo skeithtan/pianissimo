@@ -21,7 +21,8 @@
  * R21): split between its two sides (`chordSides`), or, when every split misleads, as one stack in
  * pitch order above or below the chord (`chordStack`). Read from the top, the names of a chord keep
  * the order of its notes across both sides.
- * Labels are never omitted or shrunk.
+ * Labels are never omitted or shrunk. Such a chord also gets other places for each name, for when only
+ * some of the bar's names show (`partialChords`, DECISIONS R22).
  *
  * With `room: 'hints'` (Labels Off: a tight engraving, DECISIONS R3 revised) only one group's
  * labels show at a time, as temporary hints: a label avoids engraved marks and the labels of its
@@ -30,7 +31,7 @@
  * noteheads it names. Tie continuations have no hint, so they never take a played note's place.
  */
 import { BoxGrid, type Obstacle, ObstacleGrid, bottom, centerX, centerY, intersects, right } from '../geom'
-import type { Box, LabelBox, LabelPlacement, LabelRoom, StaffGeometry } from '../types'
+import type { Box, LabelBox, LabelPlacement, LabelRoom, LabelSpot, PartialChord, StaffGeometry } from '../types'
 import type { Hand } from '../../core/model/score'
 
 export interface LabelUnitInput {
@@ -77,6 +78,8 @@ export interface LabelLayoutResult {
    */
   readonly spacingDemand: number
   readonly placements: Readonly<Record<LabelPlacement, number>>
+  /** Room 'all': other places for the names of crowded chords, by unit index (`PartialChord`). */
+  readonly partial: readonly PartialChord[]
 }
 
 interface Candidate {
@@ -121,6 +124,8 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
   const grid = new ObstacleGrid()
   for (const o of input.obstacles) grid.add(o)
   const heads = new BoxGrid<Head>()
+  // Room for every name at once: the labels placed so far.
+  const names = new BoxGrid<Placed>()
   for (const u of input.units) heads.add({ ...u.head, column: columnKey(u), staff: u.staff })
   const extent: [number, number] = [Infinity, -Infinity]
   for (const b of [...input.obstacles, ...input.staves.map((s) => ({ y: s.top, h: s.bottom - s.top }))]) {
@@ -142,6 +147,7 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
   const failures: number[] = []
   const ratios: number[] = []
   const placements: Record<LabelPlacement, number> = { right: 0, stagger: 0, left: 0, stack: 0, callout: 0 }
+  const crowded: CrowdedColumn[] = []
 
   for (const [key, all] of columnIndex(input.units, order)) {
     const chord = all.map((i) => input.units[i]!)
@@ -152,7 +158,7 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
       const units = column.map((i) => input.units[i]!)
       const own = hints ? groupOf(groups, units[0]!.group ?? key) : []
       const taken = (b: Box): boolean => own.some((o) => intersects(o, b))
-      const blocked = (b: Box): boolean => grid.hit(b) || taken(b)
+      const blocked = (b: Box): boolean => grid.hit(b) || !!names.hit(b) || taken(b)
       const field: Field = {
         w,
         h,
@@ -167,7 +173,14 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
         blocked,
         taken,
       }
-      placeColumn(units, field).forEach((c, k) => {
+      const placed = placeColumn(units, field)
+      // A note alone reads well right above or below too; only a leader line is worth moving it for.
+      if (!hints && placed.some((c, k) => (chord.length > 1 ? !levelWith(c.box, units[k]!.head) : c.leader))) {
+        const { occ } = units[0]!
+        const other = (b: Box): boolean => grid.hit(b) || !!names.hit(b, (o) => o.occ !== occ)
+        crowded.push({ column, occ, units, placed, field: { ...field, blocked: other } })
+      }
+      placed.forEach((c, k) => {
         const i = column[k]!
         const u = units[k]!
         if (c.placement === 'callout') {
@@ -175,11 +188,18 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
           ratios.push(widthRatio(u, columnXs, w, gap))
         }
         if (hints) own.push(c.box)
-        else grid.add(c.box)
+        else names.add({ ...c.box, occ: u.occ })
         placements[c.placement]++
         out[i] = draft(u, c, fontPx, h)
       })
     }
+  }
+
+  // The height the music and all its names take: other places never make the score any taller.
+  const reach: [number, number] = [extent[0], extent[1]]
+  for (const l of out) {
+    reach[0] = Math.min(reach[0], l!.box.y)
+    reach[1] = Math.max(reach[1], bottom(l!.box))
   }
 
   return {
@@ -187,6 +207,7 @@ export function layoutLabels(input: LabelLayoutInput): LabelLayoutResult {
     failures,
     spacingDemand: ratios.length ? Math.max(1, percentile(ratios, 0.9)) : 1,
     placements,
+    partial: partialChords(crowded, fontPx, reach),
   }
 }
 
@@ -312,6 +333,115 @@ function placeEach(units: readonly LabelUnitInput[], field: Field): Candidate[] 
     mine.push(best.box)
     return best
   })
+}
+
+/** A place taken in a bar. */
+interface Placed extends Box {
+  readonly occ: number
+}
+
+/** A chord with names away from their notes, and what its other places must avoid. */
+interface CrowdedColumn {
+  readonly column: readonly number[]
+  readonly occ: number
+  readonly units: readonly LabelUnitInput[]
+  readonly placed: readonly Candidate[]
+  readonly field: Field
+}
+
+/** How far above or below its chord a name may go, in label heights. */
+const PARTIAL_REACH = 5
+/** Other places kept for one name, besides its place among all the names. */
+const PARTIAL_SPOTS = 6
+
+function levelWith(b: Box, head: Box): boolean {
+  return Math.abs(centerY(b) - centerY(head)) <= 1
+}
+
+/**
+ * Places for the names of crowded chords when only some of them show (DECISIONS R22). A stack
+ * reads by its order, which says nothing once names are missing from it, so each name has its own
+ * places beside its note, as if the rest of the bar had no names. `partialPlaces` keeps the shown
+ * ones apart. None reaches a name or a spot of another bar, so a bar can be settled by itself.
+ */
+function partialChords(
+  crowded: readonly CrowdedColumn[],
+  fontPx: number,
+  reach: readonly [number, number],
+): PartialChord[] {
+  const reserved = new BoxGrid<Placed>()
+  const names = crowded.flatMap((c) =>
+    c.units.map((u) => ({ c, u, free: ownSpots(u, c.field, reach), kept: [] as { spot: Candidate; cost: number }[] })),
+  )
+  for (let round = 0; round < PARTIAL_SPOTS; round++) {
+    for (const n of names) {
+      const { occ } = n.c
+      for (let next = n.free.shift(); next; next = n.free.shift()) {
+        if (reserved.hit(next.spot.box, (o) => o.occ !== occ)) continue
+        reserved.add({ ...next.spot.box, occ })
+        n.kept.push(next)
+        break
+      }
+    }
+  }
+  let at = 0
+  return crowded.map(({ column, units, placed, field }) => ({
+    labels: column,
+    ys: units.map((u) => centerY(u.head)),
+    spots: units.map((u, k) => {
+      // Its place among all the names, with a leader of its own: the last resort.
+      const all = placed[k]!
+      const level = levelWith(all.box, u.head)
+      const home: Candidate = { box: all.box, placement: all.placement, anchor: all.anchor, leader: !level }
+      const away = Math.max(0, sideGap(all.box, u.head) - field.gap)
+      const cost = besideCost(all.box, u, away, field) + (level ? 0 : 20)
+      return [...names[at++]!.kept, { spot: home, cost }].map(({ spot, cost }): LabelSpot => {
+        const { box, tx, ty, anchor, leader } = draft(u, spot, fontPx, field.h)
+        return { box, tx, ty, anchor, ...(leader ? { leader } : {}), cost }
+      })
+    }),
+  }))
+}
+
+/** Free places for one name of a chord by itself, cheapest first. */
+function ownSpots(
+  u: LabelUnitInput,
+  field: Field,
+  reach: readonly [number, number],
+): { spot: Candidate; cost: number }[] {
+  const { w, h, gap, chord } = field
+  const y0 = centerY(u.head) - h / 2
+  const out: { spot: Candidate; cost: number }[] = []
+  const add = (spot: Candidate, base: number): boolean => {
+    if (u.bar && Math.max(u.bar[0] - spot.box.x, right(spot.box) - u.bar[1]) > BAR_SLACK) return false
+    if (spot.box.y < reach[0] || bottom(spot.box) > reach[1] || field.blocked(spot.box)) return false
+    const fault = faultCost(spot.box, u, field)
+    if (fault >= MISLEADING_COST) return false
+    out.push({ spot, cost: base + fault })
+    return true
+  }
+  // One per side and height: the same place a few pixels further out is no other choice.
+  const rows = new Set<number>()
+  for (const s of SPOTS) {
+    const row = s.onRight ? s.dy : s.dy + 100
+    if (rows.size === PARTIAL_SPOTS - 1) break
+    if (rows.has(row)) continue
+    const x = s.onRight ? right(u.head) + gap + s.off : u.head.x - gap - w - s.off
+    const spot = { box: { x, y: y0 + s.dy * h, w, h }, placement: s.placement }
+    const free = add({ ...spot, anchor: s.onRight ? 'start' : 'end', leader: s.placement === 'stack' }, s.cost)
+    if (free) rows.add(row)
+  }
+  // Above the top note, or below the bottom one, a name can only be that note's, even past a beam.
+  const x = centerX(u.head) - w / 2
+  const over = (yAt: (away: number) => number): void => {
+    for (let away = 0, found = false; away <= PARTIAL_REACH * h && !found; away += h / 2) {
+      const spot = { box: { x, y: yAt(away), w, h }, placement: 'stack', anchor: 'middle', leader: away > 0 } as const
+      if (add(spot, OVER_COST + away + (away ? OVER_LEADER_COST : 0))) found = true
+    }
+  }
+  if (chord.every((o) => o.head.y >= u.head.y)) over((away) => u.head.y - gap - h - away)
+  if (chord.every((o) => o.head.y <= u.head.y)) over((away) => bottom(u.head) + gap + away)
+  return out.sort((a, b) => a.cost - b.cost)
 }
 
 /** What a name at `b` would mislead about, by itself: 0 beside its own note, inside its own bar. */

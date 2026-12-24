@@ -163,6 +163,23 @@ export interface LabelBox {
   readonly placement: LabelPlacement
 }
 
+/** Another place for a name, used when only some names of its chord show. */
+export type LabelSpot = Pick<LabelBox, 'box' | 'tx' | 'ty' | 'anchor' | 'leader'> & { readonly cost: number }
+
+/**
+ * A chord, or a note alone, whose names do not all sit level with their notes when every name shows.
+ * When only some of the bar's names show, those take these places instead (`labels/partial.ts`,
+ * DECISIONS R22). Every spot is free of engraved marks and of anything another bar's names can use.
+ */
+export interface PartialChord {
+  /** Label ids, top note first. */
+  readonly labels: readonly number[]
+  /** Center y of each note, to keep pitch order. */
+  readonly ys: readonly number[]
+  /** Per label, cheapest first; the last is its place among all the names. */
+  readonly spots: readonly (readonly LabelSpot[])[]
+}
+
 export interface OttavaGeometry {
   readonly span: number
   readonly staff: number
@@ -302,6 +319,8 @@ export interface PreparedLayout {
   readonly notes: readonly (NoteGeometry | null)[]
   /** Sorted by (occ, box x); ids equal positions. */
   readonly labels: readonly LabelBox[]
+  /** Label room 'all' only: chords whose names move when only some of them show. */
+  readonly partial?: readonly PartialChord[]
   /** By `OttavaSpan.index`. */
   readonly ottavas: readonly (OttavaGeometry | null)[]
   readonly contexts: readonly ContextState[]

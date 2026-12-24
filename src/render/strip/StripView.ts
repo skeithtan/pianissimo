@@ -1478,7 +1478,7 @@ export class StripView extends ScoreView {
       for (let id = seg.data.labelStart; id < seg.data.labelEnd; id++) {
         const node = this.labelNodes.get(id)
         if (!node || node.opacity <= 0) continue
-        const b = this.layout.labels[id]!.box
+        const b = this.labelPlace(id).box
         if (b.x + b.w > x0 && b.x < x1) next.add(id)
       }
     }

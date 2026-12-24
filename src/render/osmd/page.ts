@@ -37,6 +37,7 @@ import {
   shiftNote,
   shiftOccurrence,
   shiftOttava,
+  shiftPartial,
   shiftStaves,
   stackSystems,
 } from '../page/stack'
@@ -50,6 +51,7 @@ import {
   type LayoutStats,
   type OccurrenceGeometry,
   type OttavaGeometry,
+  type PartialChord,
   type PreparedLayout,
   type PrepareOptions,
   type PrepareStage,
@@ -71,6 +73,7 @@ import {
   labelUnits,
   measureAnchors,
   noteGeometry,
+  partialGeometry,
   ottavaGeometry,
   tagElements,
 } from './adapter'
@@ -247,6 +250,7 @@ export async function preparePage(
         ty: round(l.ty),
       }))
       const labelOfUnit = new Map(order.map(({ unit }, id) => [unit, id]))
+      const engravedPartial = partialGeometry(result.partial, labelOfUnit)
       const engravedNotes = noteGeometry(input, ex, mapping, labelOfUnit)
       const systemOf = (occ: number): number => ex.systemOfOcc[Math.max(0, Math.min(ex.systemOfOcc.length - 1, occ))]!
       const ottavas = ottavaGeometry(input, ex.ottavas, occurrences, ex.staves, {
@@ -263,6 +267,7 @@ export async function preparePage(
       const startOccOfSpan = new Map(input.ottavas.map((o) => [o.index, o.startOcc]))
       const extras: Box[][] = ex.systems.map((s) => [s.content, occurrences[s.occStart]!.labelBox])
       for (const l of engravedLabels) extras[systemOf(l.occ)]!.push(l.box)
+      const occOf = (c: PartialChord): number => engravedLabels[c.labels[0]!]!.occ
       ottavas.geometry.forEach((g) => {
         if (g) extras[systemOf(startOccOfSpan.get(g.span) ?? 0)]!.push(g.box)
       })
@@ -301,6 +306,7 @@ export async function preparePage(
       const pageOccurrencesOut = occurrences.map((o) => shiftOccurrence(o, dyOf(o.occ), systemOf(o.occ)))
       const notes = engravedNotes.map((n) => (n ? shiftNote(n, dyOf(n.occ), systemOf(n.occ)) : null))
       const labels = engravedLabels.map((l) => shiftLabel(l, dyOf(l.occ)))
+      const partial = engravedPartial.map((c) => shiftPartial(c, dyOf(occOf(c))))
       const ottavaGeometryOut = ottavas.geometry.map((g): OttavaGeometry | null =>
         g ? shiftOttava(g, dyOf(startOccOfSpan.get(g.span) ?? 0)) : null,
       )
@@ -352,6 +358,7 @@ export async function preparePage(
         occurrences: pageOccurrencesOut,
         notes,
         labels,
+        partial,
         ottavas: ottavaGeometryOut,
         contexts: [],
         contextChanges: [],
@@ -451,6 +458,7 @@ function layoutSystemLabels(
   const labels: LabelLayoutResult['labels'][number][] = new Array(units.length)
   const failures: number[] = []
   const placements: Record<LabelPlacement, number> = { right: 0, stagger: 0, left: 0, stack: 0, callout: 0 }
+  const partial: PartialChord[] = []
   let spacingDemand = 1
   ex.systems.forEach((s, k) => {
     const ids = bySystem[k]!
@@ -466,8 +474,9 @@ function layoutSystemLabels(
     })
     res.labels.forEach((l, j) => (labels[ids[j]!] = l))
     for (const f of res.failures) failures.push(ids[f]!)
+    for (const c of res.partial) partial.push({ ...c, labels: c.labels.map((j) => ids[j]!) })
     for (const key of Object.keys(placements) as LabelPlacement[]) placements[key] += res.placements[key]
     spacingDemand = Math.max(spacingDemand, res.spacingDemand)
   })
-  return { labels, failures: failures.sort((a, b) => a - b), spacingDemand, placements }
+  return { labels, failures: failures.sort((a, b) => a - b), spacingDemand, placements, partial }
 }

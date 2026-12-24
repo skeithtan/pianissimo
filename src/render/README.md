@@ -141,6 +141,11 @@ OSMD 2.2.1 behind a `RendererAdapter`, a serializable `PreparedLayout`, and a fr
   (`chordStack`). Room `'hints'`: a label avoids marks and its own group's labels only
   (`LabelUnitInput.group` = bar + onset), and its callout or stack searches near the staff, then settles
   over a mark, never over the noteheads it names. `tied` units have no hint and are placed last.
+- **Partly named chords** (`labels/partial.ts`, pure, R22): room `'all'` also stores, for chords whose
+  names are not all level with their notes, up to six other places per name (`PreparedLayout.partial`),
+  free of marks and of other bars' names, never past the height the score has. When some names of a bar
+  are hidden, `partialPlaces` gives the shown ones of such chords the cheapest places that keep them
+  apart and in pitch order. The views call it for bars whose shown names changed, without engraving.
 - **Respacing** (`shared/respace.ts`): Labels Off ↔ on swaps the engraving; the old view's
   `respaceSnapshot(next)` (its layout → screen frame and, when it is the wider engraving, its
   mounted marks with `getBBox` x extents, descending into groups wider than 30 px) goes to the new

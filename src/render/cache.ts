@@ -51,6 +51,7 @@ export function approxLayoutBytes(layout: PreparedLayout): number {
   let bytes = 0
   for (const s of layout.segments) bytes += s.svg.length
   for (const c of layout.contexts) for (const st of c.staves) bytes += st.glyph.svg.length
+  for (const c of layout.partial ?? []) for (const list of c.spots) bytes += 100 * list.length
   return bytes + 64 * (layout.notes.length + layout.labels.length + layout.occurrences.length * 8)
 }
 
@@ -71,6 +72,7 @@ export function isPreparedLayout(value: unknown, key?: string): value is Prepare
     v.contexts.every((c) => Array.isArray(c?.staves) && c.staves.every(safeGlyph)) &&
     Array.isArray(v.notes) &&
     Array.isArray(v.labels) &&
+    (v.partial === undefined || Array.isArray(v.partial)) &&
     Array.isArray(v.occurrences) &&
     Array.isArray(v.staves) &&
     typeof v.width === 'number' &&

@@ -5,6 +5,7 @@ import { readMessagesWith, type Messages } from '../../i18n/messages'
 import {
   PREPARED_LAYOUT_FORMAT,
   type LabelBox,
+  type LabelSpot,
   type NoteGeometry,
   type OccurrenceGeometry,
   type PreparedLayout,
@@ -441,6 +442,33 @@ describe('StripView labels', () => {
     v.setLabels(new Map([[0, 'do4']]))
     v.flushNow()
     expect(host.querySelector('.pn-label')!.textContent).toBe('do4')
+  })
+
+  it('moves the shown names of a crowded chord beside their notes until the rest show too (R22)', () => {
+    const layout = testLayout(40)
+    const [a, b] = layout.labels as [LabelBox, LabelBox]
+    const own: LabelSpot = { ...a, box: { ...a.box, x: a.box.x + 7 }, tx: a.tx + 7, leader: [1, 2, 3, 4], cost: 0 }
+    const usual = (l: LabelBox): LabelSpot => ({ ...l, cost: 50 })
+    const partial = [{ labels: [a.id, b.id], ys: [100, 120], spots: [[own, usual(a)], [usual(b)]] }]
+    const v = new StripView(host, { ...layout, partial })
+    views.push(v)
+    const x = (): (string | null)[] => [...host.querySelectorAll('.pn-label')].map((t) => t.getAttribute('x'))
+    v.setLabels(new Map(layout.notes.map((_, i) => [i, 'C4'])))
+    v.setLabelOpacity(new Map([[0, 1]]))
+    v.flushNow()
+    expect(x()).toEqual([String(own.tx)])
+    expect(host.querySelectorAll('.pn-leader')).toHaveLength(1)
+    // A hint names the other note: the chord's usual places, which have room for both.
+    for (const opacity of [1, 0.4]) {
+      const shown = [1, opacity]
+      v.setLabelOpacity(new Map(shown.map((o, i) => [i, o])))
+      v.flushNow()
+      expect(x()).toEqual([String(a.tx), String(b.tx)])
+      expect(host.querySelectorAll('.pn-leader')).toHaveLength(0)
+    }
+    v.setLabelOpacity(new Map([[0, 1]]))
+    v.flushNow()
+    expect(x()).toEqual([String(own.tx)])
   })
 
   it('restores visible labels when a segment is mounted again', () => {

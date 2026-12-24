@@ -6,7 +6,16 @@
  * with a fixed gap, and every coordinate of that system moves by the same `dy`.
  */
 import { round } from '../geom'
-import type { Box, LabelBox, NoteGeometry, OccurrenceGeometry, OttavaGeometry, StaffGeometry } from '../types'
+import type {
+  Box,
+  LabelBox,
+  LabelSpot,
+  NoteGeometry,
+  OccurrenceGeometry,
+  OttavaGeometry,
+  PartialChord,
+  StaffGeometry,
+} from '../types'
 
 /** Space between two systems' content extents, layout px (each extent also carries 6 px padding). */
 export const PAGE_SYSTEM_GAP = 36
@@ -47,11 +56,19 @@ export function shiftNote(n: NoteGeometry, dy: number, system: number): NoteGeom
   return { ...n, head: shiftBox(n.head, dy), system }
 }
 
-export function shiftLabel(l: LabelBox, dy: number): LabelBox {
-  const out: LabelBox = { ...l, box: shiftBox(l.box, dy), ty: round(l.ty + dy) }
+export function shiftLabel<T extends LabelBox | LabelSpot>(l: T, dy: number): T {
+  const out: T = { ...l, box: shiftBox(l.box, dy), ty: round(l.ty + dy) }
   if (!l.leader) return out
   const [x1, y1, x2, y2] = l.leader
   return { ...out, leader: [x1, round(y1 + dy), x2, round(y2 + dy)] }
+}
+
+export function shiftPartial(c: PartialChord, dy: number): PartialChord {
+  return {
+    ...c,
+    ys: c.ys.map((y) => round(y + dy)),
+    spots: c.spots.map((list) => list.map((s) => shiftLabel(s, dy))),
+  }
 }
 
 export function shiftOccurrence(o: OccurrenceGeometry, dy: number, system: number): OccurrenceGeometry {

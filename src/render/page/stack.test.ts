@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { isPreparedLayout, layoutKey } from '../cache'
 import { isSafeSvgMarkup } from '../sanitize'
 import { partitionPage } from '../partition'
-import { nearestSystem, shiftLabel, shiftNote, stackSystems } from './stack'
+import { nearestSystem, shiftLabel, shiftNote, shiftPartial, stackSystems } from './stack'
 
 describe('page stacking', () => {
   it('stacks system extents from y 0 with the gap, rounding outward', () => {
@@ -43,6 +43,9 @@ describe('page stacking', () => {
       -5,
     )
     expect([l.box.y, l.ty, l.leader]).toEqual([0, 7, [0, -4, 2, -2]])
+    const spot = { box: { x: 0, y: 5, w: 10, h: 10 }, tx: 1, ty: 12, anchor: 'start', cost: 3 } as const
+    const c = shiftPartial({ labels: [0], ys: [8], spots: [[spot]] }, 100)
+    expect([c.ys, c.spots[0]![0]!.box.y, c.spots[0]![0]!.ty]).toEqual([[108], 105, 112])
   })
 
   it('finds the system nearest to an engraved y', () => {

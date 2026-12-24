@@ -10,6 +10,7 @@
 import type { Rational } from '../../core/music/rational'
 import { pianoForStaff } from '../../core/model/score'
 import { canvasMeasurer, estimateMeasurer, type TextMeasurer } from '../labels/metrics'
+import { partialBars, partialPlaces, type PartialBar } from '../labels/partial'
 import { clampRange, sameRange, type LoopRange } from '../strip/loop'
 import {
   buildLoopKnots,
@@ -20,7 +21,7 @@ import {
   type LoopKnots,
 } from '../strip/snap'
 import type { LoopSelectMode, StripOptions, StripStats } from '../strip/StripView'
-import type { LabelBox, PreparedLayout } from '../types'
+import type { LabelBox, LabelSpot, PreparedLayout } from '../types'
 import {
   CORRECTION_FONT_PX,
   CORRECTION_LEAVE_MS,
@@ -52,9 +53,11 @@ export const FOLLOW_MAX_STEP = 0.25
 
 interface LabelNode {
   readonly text: SVGTextElement
-  readonly leader: SVGLineElement | null
+  leader: SVGLineElement | null
   str: string
   opacity: number
+  /** Where it is drawn now. */
+  at: LabelSpot | LabelBox
 }
 
 const icon = {
@@ -108,6 +111,10 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
   private readonly visibleOpacityNotes = new Set<number>()
   private readonly dirtyLabels = new Set<number>()
   protected readonly labelNodes = new Map<number, LabelNode>()
+  /** Bars whose names move when only some of them show, the names shown in each, and where those are (R22). */
+  private readonly partialBars: ReadonlyMap<number, PartialBar>
+  private readonly partialShown = new Map<number, string>()
+  private readonly labelPlaces = new Map<number, LabelSpot>()
   private visibleLabelIds = new Set<number>()
   protected labelsChanged = true
 
@@ -160,6 +167,7 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
     this.opts = opts
     this.flags = new Uint8Array(layout.notes.length)
     this.noteOpacity = new Float32Array(layout.notes.length)
+    this.partialBars = partialBars(layout)
     this.loopKnots = buildLoopKnots(layout.occurrences, null)
     const doc = host.ownerDocument
 
@@ -589,6 +597,38 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
     if (label !== undefined && label >= 0) this.dirtyLabels.add(label)
   }
 
+  /** Where a label is now: its usual place, or its own when only part of its chord is named. */
+  protected labelPlace(id: number): LabelSpot | LabelBox {
+    return this.labelPlaces.get(id) ?? this.layout.labels[id]!
+  }
+
+  /** Settles the bars among `dirtyLabels` again where other names show than before (R22). */
+  private placePartial(): void {
+    if (!this.partialBars.size) return
+    const bars = new Set<number>()
+    for (const id of this.dirtyLabels) bars.add(this.layout.labels[id]!.occ)
+    for (const occ of bars) {
+      const bar = this.partialBars.get(occ)
+      if (!bar) continue
+      const shown = new Set<number>()
+      for (const label of bar.labels) {
+        const { text, opacity } = this.labelState(label)
+        if (opacity > 0 && text) shown.add(label.id)
+      }
+      const key = [...shown].join()
+      if (key === this.partialShown.get(occ)) continue
+      this.partialShown.set(occ, key)
+      const places = partialPlaces(bar, (id) => shown.has(id))
+      for (const { id } of bar.labels) {
+        const place = places.get(id)
+        if (place === this.labelPlaces.get(id)) continue
+        if (place) this.labelPlaces.set(id, place)
+        else this.labelPlaces.delete(id)
+        this.dirtyLabels.add(id)
+      }
+    }
+  }
+
   private labelState(label: LabelBox): { text: string; opacity: number } {
     let text = ''
     let opacity = 0
@@ -602,6 +642,7 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
 
   protected applyLabels(): void {
     if (!this.dirtyLabels.size) return
+    this.placePartial()
     for (const id of this.dirtyLabels) {
       const label = this.layout.labels[id]
       if (!label) continue
@@ -614,6 +655,7 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
 
   private paintLabel(seg: MountedSegment, id: number): void {
     const label = this.layout.labels[id]!
+    const at = this.labelPlace(id)
     const { text, opacity } = this.labelState(label)
     let node = this.labelNodes.get(id)
     if (opacity <= 0 || !text) {
@@ -628,27 +670,14 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
       const doc = seg.labels.ownerDocument
       const t = doc.createElementNS(SVG_NS, 'text')
       t.setAttribute('class', 'pn-label')
-      t.setAttribute('x', String(label.tx))
-      t.setAttribute('y', String(label.ty))
       t.setAttribute('font-size', String(this.layout.params.labelFontPx))
-      if (label.anchor !== 'start') t.setAttribute('text-anchor', label.anchor)
       t.setAttribute('data-h', label.hand)
       if (this.layout.staves.length === 4) t.setAttribute('data-piano', String(pianoForStaff(label.staff)))
-      let leader: SVGLineElement | null = null
-      if (label.leader) {
-        leader = doc.createElementNS(SVG_NS, 'line')
-        leader.setAttribute('class', 'pn-leader')
-        const [x1, y1, x2, y2] = label.leader
-        leader.setAttribute('x1', String(x1))
-        leader.setAttribute('y1', String(y1))
-        leader.setAttribute('x2', String(x2))
-        leader.setAttribute('y2', String(y2))
-        seg.labels.append(leader)
-      }
       seg.labels.append(t)
-      node = { text: t, leader, str: '', opacity: -1 }
+      node = { text: t, leader: null, str: '', opacity: -1, at }
       this.labelNodes.set(id, node)
-    }
+      this.drawLabelAt(node, at)
+    } else if (node.at !== at) this.drawLabelAt(node, at)
     if (node.str !== text) {
       node.text.textContent = text
       node.str = text
@@ -659,6 +688,26 @@ export abstract class ScoreView<Options extends StripOptions = StripOptions> {
       if (node.leader) node.leader.style.opacity = v
       node.opacity = opacity
     }
+  }
+
+  private drawLabelAt(node: LabelNode, at: LabelSpot | LabelBox): void {
+    node.at = at
+    node.text.setAttribute('x', String(at.tx))
+    node.text.setAttribute('y', String(at.ty))
+    if (at.anchor === 'start') node.text.removeAttribute('text-anchor')
+    else node.text.setAttribute('text-anchor', at.anchor)
+    if (!at.leader) {
+      node.leader?.remove()
+      node.leader = null
+      return
+    }
+    if (!node.leader) {
+      node.leader = node.text.ownerDocument.createElementNS(SVG_NS, 'line')
+      node.leader.setAttribute('class', 'pn-leader')
+      node.leader.style.opacity = node.text.style.opacity
+      node.text.before(node.leader)
+    }
+    at.leader.forEach((v, i) => node.leader!.setAttribute(['x1', 'y1', 'x2', 'y2'][i]!, String(v)))
   }
 
   /** `ids` are the labels in the viewport now: the ones that came in count as seen (assistance tracking). */

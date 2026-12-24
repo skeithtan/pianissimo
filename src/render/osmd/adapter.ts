@@ -49,6 +49,7 @@ import {
   type NoteGeometry,
   type OccurrenceGeometry,
   type OttavaGeometry,
+  type PartialChord,
   type PreparedLayout,
   type PrepareOptions,
   type PrepareStage,
@@ -81,7 +82,7 @@ export const OSMD_VERSION = '2.2.1'
  * Still pn-14: on-demand curve sampling (same layouts) and the combined spacing retry (PF11).
  * pn-15: duet piano identity and single-piano views.
  */
-export const ADAPTER_VERSION = 'pn-17'
+export const ADAPTER_VERSION = 'pn-18'
 export const RENDERER_NAME = 'osmd'
 export const RENDERER_VERSION = `${OSMD_VERSION}+${ADAPTER_VERSION}`
 
@@ -285,6 +286,7 @@ export class OsmdRenderer implements RendererAdapter {
           ty: round(l.ty),
         }))
         const labelOfUnit = new Map(order.map(({ unit }, id) => [unit, id]))
+        const partial = partialGeometry(result.partial, labelOfUnit)
         const notes = noteGeometry(input, ex, mapping, labelOfUnit)
         const ottavas = ottavaGeometry(input, ex.ottavas, occurrences, ex.staves)
 
@@ -381,6 +383,7 @@ export class OsmdRenderer implements RendererAdapter {
           occurrences,
           notes,
           labels,
+          partial,
           ottavas: ottavas.geometry,
           contexts,
           contextChanges: changes,
@@ -548,6 +551,20 @@ export function noteGeometry(
       graphic: g.graphic,
     }
   })
+}
+
+/** Partly named chords by label id instead of unit index, rounded like the labels. */
+export function partialGeometry(
+  partial: readonly PartialChord[],
+  labelOfUnit: ReadonlyMap<number, number>,
+): PartialChord[] {
+  return partial.map((c) => ({
+    labels: c.labels.map((unit) => labelOfUnit.get(unit)!),
+    ys: c.ys.map((y) => round(y)),
+    spots: c.spots.map((list) =>
+      list.map((s) => ({ ...s, box: roundBox(s.box), tx: round(s.tx), ty: round(s.ty), cost: round(s.cost) })),
+    ),
+  }))
 }
 
 const OTTAVA_TEXT: Record<string, string> = { '8up': '8va', '8down': '8vb', '15up': '15ma', '15down': '15mb' }
