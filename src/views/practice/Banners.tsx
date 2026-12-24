@@ -27,6 +27,7 @@ import { Icon, type IconName } from '../../ui/icons'
 import notice from '../../ui/notice.module.css'
 import { prefersReducedMotion } from '../../ui/motion'
 import { formatSpeedPercent } from '../../ui/speed'
+import { coverTopEdge } from '../../ui/TopEdge'
 import { PeekFacts } from './ResultPeek'
 import { memoryText, timingText, wrongText } from './format'
 import {
@@ -781,6 +782,9 @@ function ResultCard({
     skipClick.current = null
   }
   useEffect(() => clearSkip, [])
+  // A phone's details cover the header: the status bar takes their color (U219).
+  const covers = phone && open && unfold !== 'leaving'
+  useEffect(() => (covers ? coverTopEdge('var(--bg-elevated)') : undefined), [covers])
   // The phone header takes swipes while the details below it scroll normally.
   const swipe = {
     onPointerDown(event: PointerEvent) {

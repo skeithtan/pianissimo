@@ -4,13 +4,14 @@ import { msg } from '../i18n/messages'
  * touch target so it is comfortable from a piano bench.
  */
 import type { ButtonHTMLAttributes, ComponentChildren, RefObject } from 'preact'
-import { useEffect, useId, useRef } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { useFadePresence } from './fade'
 import { Changed } from './Changed'
 import { Icon, type IconName } from './icons'
 import { useSlidingChoice } from './glide'
 import { prefersReducedMotion } from './motion'
 import { enterSheet, sheetOverlay, topSheet } from './sheetOverlay'
+import { DialogTopEdge } from './TopEdge'
 import styles from './controls.module.css'
 import notice from './notice.module.css'
 
@@ -406,9 +407,17 @@ export function Sheet({
   useEffect(() => {
     if (open && presence.mounted && !floating && ref.current) return enterSheet(ref.current)
   }, [open, presence.mounted, floating])
+  // Only once the sheet has risen into place: until then its edge is not at the top (U219).
+  const [risen, setRisen] = useState(false)
+  useEffect(() => {
+    if (!presence.mounted) setRisen(false)
+  }, [presence.mounted])
   return (
     <dialog
       ref={ref}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget && !e.pseudoElement) setRisen(true)
+      }}
       class={[
         styles.sheet,
         wide && styles.wide,
@@ -436,6 +445,7 @@ export function Sheet({
         {presence.mounted ? contents.current : null}
       </div>
       {presence.mounted ? <SheetOverlay dialog={ref} /> : null}
+      {presence.mounted && risen ? <DialogTopEdge /> : null}
     </dialog>
   )
 }

@@ -281,6 +281,10 @@
   margin-block: 16px;
   margin-inline: auto 16px;
 }
+/* The status bar takes a sheet's color only where the sheet reaches it (below, U219). */
+.sheet > [data-top-edge] {
+  display: none;
+}
 .sheet::backdrop {
   background: var(--scrim);
   transition: opacity var(--dur-base) var(--ease-standard);
@@ -360,6 +364,9 @@
     margin: 0;
     border: 0;
     border-radius: 0;
+  }
+  .sheet:not(.floating) > [data-top-edge] {
+    display: block;
   }
   .sheet:not(.floating) .sheetHeader {
     padding-top: calc(var(--space-2) + env(safe-area-inset-top, 0px));

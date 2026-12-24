@@ -43,6 +43,7 @@
   --z-bar: 10;
   --z-flash: 50;
   --z-toast: 60;
+  --z-edge: 70;
 
   /* Olive palette (DECISIONS U49). Quiet green neutrals and a moss accent surround the score.
      Notation keeps its existing semantic colors, distinct from the accent and from wrong/red.

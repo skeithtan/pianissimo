@@ -5,6 +5,7 @@ import { msg } from '../i18n/messages'
  * view, so the selected score and passage are never lost. The URL follows all of this (`router.ts`).
  */
 import { useEffect, useRef } from 'preact/hooks'
+import { TopEdge } from '../ui/TopEdge'
 import { SettingsOverlay } from '../views/settings/SettingsOverlay'
 import { AppBar } from './AppBar'
 import { getFeatures, type FeatureReport } from './features'
@@ -68,6 +69,7 @@ export function App({ features = getFeatures() }: { features?: FeatureReport }) 
       </main>
       <NoticeArea />
       <SettingsOverlay features={features} />
+      <TopEdge ground={entry.chrome === 'bar' ? 'var(--bg)' : 'var(--practice-surface)'} />
     </div>
   )
 }

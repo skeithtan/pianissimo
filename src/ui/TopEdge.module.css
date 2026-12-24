@@ -1,0 +1,11 @@
+/* Seen by WebKit, never by the learner (TopEdge.tsx): `background-clip: text` with no text declares the color
+   and paints nothing. Over 10px tall, or WebKit reads painted pixels instead, and there are none. */
+.edge {
+  position: fixed;
+  z-index: var(--z-edge);
+  inset: 0 0 auto;
+  height: 12px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  pointer-events: none;
+}
