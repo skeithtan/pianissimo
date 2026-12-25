@@ -145,6 +145,14 @@ describe('record validators', () => {
     }
   })
 
+  it("accept a piece's color or none (older records, DECISIONS U224), and reject anything else", () => {
+    expect(pieceProblem(set(piece, { tile: 3 }))).toBeNull()
+    expect('tile' in piece).toBe(false)
+    for (const tile of ['moss', -1, 1.5, null]) {
+      expect(pieceProblem(set(piece, { tile }))).toBe('tile is missing or invalid')
+    }
+  })
+
   it('accept a strict (Keep time) attempt and reject an unknown transport', () => {
     const base = attemptRecord()
     const strict = set(base, {

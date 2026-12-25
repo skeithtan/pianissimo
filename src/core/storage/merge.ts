@@ -33,7 +33,7 @@ export function incomingPieceWins(local: PieceRecord, incoming: PieceRecord): bo
  * The more recently opened record supplies the state (resume position, last speed, hands,
  * passage, score version); a tempo or composer missing there is filled from the other side
  * only when both records are on the same score version (another version's tempo would
- * override the score's own one).
+ * override the score's own one). The piece keeps the color it has here (U224).
  */
 export function mergePiece(local: PieceRecord, incoming: PieceRecord): PieceRecord {
   const incomingNewer = incomingPieceWins(local, incoming)
@@ -42,11 +42,13 @@ export function mergePiece(local: PieceRecord, incoming: PieceRecord): PieceReco
   const sameVersion = base.scoreVersionId === other.scoreVersionId
   const tempo = base.userTempo ?? (sameVersion ? other.userTempo : undefined)
   const composer = base.composer ?? (sameVersion ? other.composer : undefined)
+  const tile = local.tile ?? incoming.tile
   return {
     ...base,
     createdAt: Math.min(local.createdAt, incoming.createdAt),
     ...(tempo !== undefined ? { userTempo: tempo } : {}),
     ...(composer !== undefined ? { composer } : {}),
+    ...(tile !== undefined ? { tile } : {}),
   }
 }
 

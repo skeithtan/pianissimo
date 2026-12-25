@@ -446,9 +446,9 @@ step carries a job token; cancel/close bump it and dispose the client, so a canc
 updates the UI. `review.ts` applies `applyHandAssignment` / `withUserTempo` and re-checks
 `summarizeImport(...).readiness`; only ready packages are stored (L1). The Continue card alone reads the
 piece's suggestions (`PieceSuggestionsModel`, one "Work on bars …" button → `openPractice` preset); no row
-reads attempts. Options → Progress… opens the piece's Progress (below). `openings.ts` (U157) keeps each row's
-ground and the opening it draws in `localStorage` and reads missing openings from their packages one at a
-time, after the list shows.
+reads attempts. Options → Progress… opens the piece's Progress (below). `openings.ts` (U157) keeps the
+opening each row draws in `localStorage` and reads missing ones from their packages one at a time, after the
+list shows; the row's ground is in the piece's record (`PieceRecord.tile`, U224).
 The Library shows compact ordinary rows, with a Continue practice feature only for a recent
 piece with a saved resume position or active Repeat. Stored ranges are normalized before
 labeling.

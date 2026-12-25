@@ -72,6 +72,8 @@ export interface PieceRecord {
   readonly rhythm?: boolean
   /** Repeat mode was on when the piece was last practiced (DECISIONS U98); absent (older records) = closed. */
   readonly repeatOpen?: boolean
+  /** Which of the Library's grounds is this piece's, for good (DECISIONS U224); absent until the Library has shown it. */
+  readonly tile?: number
 }
 
 export interface NewPieceOptions {

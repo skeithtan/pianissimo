@@ -19,7 +19,7 @@ The shell the four main views plug into. Spec: "Main user journey", "Practice sc
 | `wakeLock.ts` | Screen wake lock controller. |
 | `theme.ts` | `data-theme` from `settings.view.theme`, cached in localStorage for a correct first paint. |
 | `boot.ts` | `startShell()` from `main.tsx`: theme sync, initial MIDI status from detection, settings flush on `pagehide`/hidden, preload first view. |
-| `AppBar`, `NoticeArea` | Shell chrome, in glass (U193): the page scrolls under the bar, `<main>` has its height as padding. `ConnectionChip` lives in `views/shared` so Practice can reuse it. |
+| `AppBar`, `NoticeArea` | Shell chrome, the notices in glass (U193), the bar solid (U223): the page scrolls under it, `<main>` has its height as padding. `ConnectionChip` lives in `views/shared` so Practice can reuse it. |
 | `version.ts` | `APP_VERSION` from `package.json` (tree-shaken). |
 | `pwa.ts` | `startPwa()` from `main.tsx` (production only): registers the service worker (`workers/sw.ts`, DECISIONS U84), asks for updates at launch, on `online` and when shown again, and reloads a page left on an older build only off the Practice screen with no sheet open (`createReloader`). The installed app asks for persistent storage. |
 

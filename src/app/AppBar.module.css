@@ -1,4 +1,5 @@
-/* The page scrolls under it (App.module.css): a `glass-bar`, whose glass is there only while it does (U210). */
+/* The page scrolls under it (App.module.css). Solid, in the page's own color, and no blur (U223): it is one
+   surface with the page above it and with iOS's status bar (TopEdge.tsx). */
 .bar {
   position: absolute;
   inset: 0 0 auto;
@@ -9,42 +10,30 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: var(--header-h);
-  --glass-bar: var(--glass-page);
-  --glass-filter-bar: var(--glass-filter-page);
   padding: var(--space-3) calc(20px + var(--safe-r)) var(--space-3) calc(20px + var(--safe-l));
+  background: var(--bg);
 }
-/* No line at its edges (U222): the page's own color at the top, where iOS's status bar is that flat color,
-   thinning evenly to nothing a little below the bar. One long fade: a band of even glass with short fades
-   at its ends made a smear of a bright button and blank padding of a card. The blur is whole behind the bar
-   and fades below it, by the glass's own mask: a parent's would leave it nothing to blur. */
+/* What scrolls under it fades out just below, instead of being cut in a line; only while something does (U210). */
 .bar::before {
-  --melt: linear-gradient(
-    #000 calc(100% - var(--bar-melt)),
-    rgb(0 0 0 / 0.74) calc(100% - var(--bar-melt) * 0.75),
-    rgb(0 0 0 / 0.26) calc(100% - var(--bar-melt) * 0.33),
-    transparent
-  );
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--bar-fade);
   background-image: linear-gradient(
     var(--bg),
-    color-mix(in srgb, var(--bg) 95%, transparent) 12%,
-    color-mix(in srgb, var(--bg) 84%, transparent) 25%,
-    color-mix(in srgb, var(--bg) 68%, transparent) 40%,
-    color-mix(in srgb, var(--bg) 50%, transparent) 55%,
-    color-mix(in srgb, var(--bg) 28%, transparent) 73%,
-    color-mix(in srgb, var(--bg) 9%, transparent) 88%,
+    color-mix(in srgb, var(--bg) 88%, transparent) 18%,
+    color-mix(in srgb, var(--bg) 62%, transparent) 42%,
+    color-mix(in srgb, var(--bg) 30%, transparent) 66%,
+    color-mix(in srgb, var(--bg) 8%, transparent) 87%,
     transparent
   );
-  bottom: calc(-1 * var(--bar-melt));
   opacity: 0;
-  -webkit-mask-image: var(--melt);
-  mask-image: var(--melt);
+  pointer-events: none;
   transition: opacity var(--dur-base) var(--ease-standard);
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .bar::before {
-    bottom: 0;
-    -webkit-mask-image: none;
-    mask-image: none;
+    display: none;
   }
 }
 [data-scrolled] > .bar::before {

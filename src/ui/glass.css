@@ -1,17 +1,17 @@
 /* Glass (DECISIONS U193): one material for whatever floats over the music or a page (the Repeat
-   panel, the score's actions, the footer, popovers and menus, notices, the result pill, the app bar).
+   panel, the score's actions, the footer, popovers and menus, notices, the result pill, Practice's header).
    What is read stays on paper. No browser gives web pages the system's own material, so this is the
    part all of them draw alike: one flat tint, what is behind it blurred, and a thin lit rim. No gradients,
-   but where the app bar and `glass-top` melt into what they touch (U222).
+   but where `glass-top` melts into the status bar (U222). The Library's app bar is solid (U223).
 
    Tints are tokens in global.css, solid unless the browser can blur. A piece is one of:
    - `glass`: the element itself is the glass. It fades by its own opacity: under a parent with
      opacity, a filter or a mask there is nothing to blur.
    - `glass-under`: the glass is a layer under the content. For a piece that holds a popover: inside
      an element that blurs, the popover would see only that element. Fade its children, not it.
-   - `glass-bar`: a bar over a page that scrolls under it (the app bar, Practice's header, a sheet's
+   - `glass-bar`: a bar over a page that scrolls under it (Practice's header, a sheet's
      sticky ends): a layer too, clear, the color of that page (`--bar-ground`).
-     With `glass-top`, for one at the screen's top edge (the app bar has a longer fade of its own): solid there, glass from 36px down. iOS draws its
+     With `glass-top`, for one at the screen's top edge: solid there, glass from 36px down. iOS draws its
      status bar above in one flat color (TopEdge.tsx), and glass right under it would show a line (U222).
    `glass-panel` with either is the denser one, for a popover's controls and small print;
    `glass-neutral` has no green, for what tells you something (the result, a notice), whose own tone counts. The filters are written out:

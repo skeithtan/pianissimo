@@ -38,6 +38,13 @@ describe('mergePiece', () => {
     expect(mergePiece({ ...withTempo, lastOpenedAt: 999 }, bare)).toMatchObject({ userTempo: { beatBpm: 80 } })
   })
 
+  it('keeps the color the piece has here, whichever record is newer (U224)', () => {
+    const newer = { ...local, lastOpenedAt: 200 }
+    expect(mergePiece({ ...local, tile: 1 }, { ...newer, tile: 4 }).tile).toBe(1)
+    expect(mergePiece({ ...local, tile: 1 }, newer).tile).toBe(1)
+    expect(mergePiece(local, { ...newer, tile: 4 }).tile).toBe(4)
+  })
+
   it('does not resurrect userTempo or composer from another score version', () => {
     const old = makePiece(makePackage('v-old'), {
       id: 'p',

@@ -127,6 +127,11 @@
   z-index: 1;
 }
 
+/* The dots end where the card's words may, not the round button around them (U225). */
+.options {
+  --dots-out: calc((var(--touch) - 22px) / 2 + 2px);
+  margin-inline-end: calc(-1 * var(--dots-out));
+}
 .options[data-open] {
   z-index: 20;
 }
@@ -232,6 +237,16 @@
   border-color: transparent;
   background: color-mix(in srgb, var(--tile-note) 22%, var(--tile));
 }
+/* A strong shade of the card's own color (U225): olive is nearly the opposite of the pink ground. */
+.card[data-featured] .stretched {
+  --fill: color-mix(in srgb, var(--tile-note) 60%, var(--tile-fill-base));
+  background: var(--fill);
+  border-color: transparent;
+  color: var(--tile-fill-fg);
+}
+.card[data-featured] .stretched:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fill) 88%, var(--fg));
+}
 .card[data-featured] .options {
   margin-inline-start: auto;
 }
@@ -246,6 +261,7 @@
 /* The card is the target. The button keeps a sliver of a box (not zero): tools that act on the
    element's own frame (Voice Control, a screen reader's focus, automated clicks) still find it. */
 .card .row {
+  order: -1; /* Clear of Options, which reaches into the card's edge. */
   min-width: 0;
   width: var(--space-1);
   padding: 0;
@@ -255,7 +271,7 @@
   position: absolute;
   z-index: 20;
   top: calc(100% + var(--space-1));
-  right: 0;
+  right: var(--dots-out);
   width: min(320px, calc(100vw - 64px));
   padding: var(--space-2);
   border-radius: var(--radius-m);
@@ -355,8 +371,9 @@
     font-size: var(--text-s);
     white-space: nowrap;
   }
+  /* As wide as its words (U225): the whole card opens the piece anyway. */
   .card[data-featured] .stretched {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
   }
   .card[data-featured] .workOn {
     order: 1;

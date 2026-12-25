@@ -13,7 +13,7 @@ accent as text `--accent` versus fill `--accent-fill` + `--accent-fg`; `--scrim`
 light. `--hand-control-left/right` brighten enabled hand fills and glyphs in dark mode without
 changing the semantic note colors or darker L/R badge fills. `--lid` tints a chosen
 option and `--lid-chosen` the one in a `quiet` control; `--lid-note*` / `--lid-played*` are the notes drawn in the overview (U154, U192), `--fill` a filled control on the score's
-surface (U155), `--tile-*` the Library's rows (U157), `--font-title` the face of titles. Pinned light paper scopes the existing light
+surface (U155), `--tile-*` the Library's rows (U157) and `--tile-fill-*` a button in a row's color (U225), `--font-title` the face of titles. Pinned light paper scopes the existing light
 semantic inks to `.pn-strip` (including portrait), leaving the surrounding UI theme unchanged.
 **Glass** (`glass.css`, U193): give whatever floats over the score or a page the class `glass`, with `glass-panel` when it
 holds controls and small print, or `glass-neutral` when it tells something (the result, a notice); `glass-under` when it holds a

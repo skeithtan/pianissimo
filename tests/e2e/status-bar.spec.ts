@@ -69,7 +69,7 @@ test('the status bar is the color of the header under it, on every screen and th
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   await expectOneSurface(page, 'Library, dark')
-  // Glass over a row, but not at its top edge (U222). One piece alone does not fill the page: room to scroll.
+  // A row under the app bar, which stays solid (U223). One piece alone does not fill the page: room to scroll.
   const room = await page.addStyleTag({ content: 'main { padding-bottom: 100vh !important }' })
   await page
     .getByText('Two Hands', { exact: true })
