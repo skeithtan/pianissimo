@@ -13,13 +13,25 @@
   --glass-filter-bar: var(--glass-filter-page);
   padding: var(--space-3) calc(20px + var(--safe-r)) var(--space-3) calc(20px + var(--safe-l));
 }
-/* No line at its foot either (U222): whole behind the buttons, then blur and tint fade out together, a
-   little below the bar. The mask is the glass's own: a parent's would leave it nothing to blur. */
+/* No line at its edges (U222): the page's own color at the top, where iOS's status bar is that flat color,
+   thinning evenly to nothing a little below the bar. One long fade: a band of even glass with short fades
+   at its ends made a smear of a bright button and blank padding of a card. The blur is whole behind the bar
+   and fades below it, by the glass's own mask: a parent's would leave it nothing to blur. */
 .bar::before {
   --melt: linear-gradient(
-    #000 calc(100% - var(--bar-melt) - 12px),
-    rgb(0 0 0 / 0.74) calc(100% - var(--bar-melt)),
-    rgb(0 0 0 / 0.26) calc(100% - var(--bar-melt) / 2),
+    #000 calc(100% - var(--bar-melt)),
+    rgb(0 0 0 / 0.74) calc(100% - var(--bar-melt) * 0.75),
+    rgb(0 0 0 / 0.26) calc(100% - var(--bar-melt) * 0.33),
+    transparent
+  );
+  background-image: linear-gradient(
+    var(--bg),
+    color-mix(in srgb, var(--bg) 95%, transparent) 12%,
+    color-mix(in srgb, var(--bg) 84%, transparent) 25%,
+    color-mix(in srgb, var(--bg) 68%, transparent) 40%,
+    color-mix(in srgb, var(--bg) 50%, transparent) 55%,
+    color-mix(in srgb, var(--bg) 28%, transparent) 73%,
+    color-mix(in srgb, var(--bg) 9%, transparent) 88%,
     transparent
   );
   bottom: calc(-1 * var(--bar-melt));

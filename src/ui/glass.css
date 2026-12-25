@@ -11,7 +11,7 @@
      an element that blurs, the popover would see only that element. Fade its children, not it.
    - `glass-bar`: a bar over a page that scrolls under it (the app bar, Practice's header, a sheet's
      sticky ends): a layer too, clear, the color of that page (`--bar-ground`).
-     With `glass-top`, for one at the screen's top edge: solid there, glass from 36px down. iOS draws its
+     With `glass-top`, for one at the screen's top edge (the app bar has a longer fade of its own): solid there, glass from 36px down. iOS draws its
      status bar above in one flat color (TopEdge.tsx), and glass right under it would show a line (U222).
    `glass-panel` with either is the denser one, for a popover's controls and small print;
    `glass-neutral` has no green, for what tells you something (the result, a notice), whose own tone counts. The filters are written out:

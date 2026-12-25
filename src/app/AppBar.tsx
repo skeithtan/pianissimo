@@ -8,7 +8,7 @@ import styles from './AppBar.module.css'
 
 export function AppBar() {
   return (
-    <header class={`glass-bar glass-top ${styles.bar}`} data-app-header>
+    <header class={`glass-bar ${styles.bar}`} data-app-header>
       <button
         type="button"
         class={styles.brand}

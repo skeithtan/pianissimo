@@ -389,9 +389,9 @@
     --glass-repeat: rgb(184 210 142 / 0.45);
     --glass-clear: rgb(233 240 245 / 0.54);
     --glass-bar: 60%;
-    /* It keeps the color of what is behind: a gray with no edge looks like a smudge. */
-    --glass-page: 72%;
-    --glass-filter-page: blur(16px) contrast(0.22) brightness(1.64) saturate(2.2);
+    /* What is behind keeps its color, or it looks like blank page; a wider blur runs out past a dark card. */
+    --glass-page: 0%;
+    --glass-filter-page: blur(16px) saturate(1.3);
     --glass-dense: rgb(255 255 255 / 0.5);
     --glass-result: rgb(255 255 255 / 0.7);
     --glass-neutral: rgb(255 255 255 / 0.48);
