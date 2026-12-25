@@ -9,11 +9,31 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: var(--header-h);
+  --glass-bar: var(--glass-page);
+  --glass-filter-bar: var(--glass-filter-page);
   padding: var(--space-3) calc(20px + var(--safe-r)) var(--space-3) calc(20px + var(--safe-l));
 }
+/* No line at its foot either (U222): whole behind the buttons, then blur and tint fade out together, a
+   little below the bar. The mask is the glass's own: a parent's would leave it nothing to blur. */
 .bar::before {
+  --melt: linear-gradient(
+    #000 calc(100% - var(--bar-melt) - 12px),
+    rgb(0 0 0 / 0.74) calc(100% - var(--bar-melt)),
+    rgb(0 0 0 / 0.26) calc(100% - var(--bar-melt) / 2),
+    transparent
+  );
+  bottom: calc(-1 * var(--bar-melt));
   opacity: 0;
+  -webkit-mask-image: var(--melt);
+  mask-image: var(--melt);
   transition: opacity var(--dur-base) var(--ease-standard);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .bar::before {
+    bottom: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 [data-scrolled] > .bar::before {
   opacity: 1;

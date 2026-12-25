@@ -142,6 +142,9 @@
   --glass: var(--glass-solid);
   --glass-clear: var(--glass-clear-solid);
   --glass-bar: 100%;
+  /* The app bar's, whose edges fade into the page (U222): as the other bars, but on light. */
+  --glass-page: var(--glass-bar);
+  --glass-filter-page: var(--glass-filter-bar);
   --glass-repeat: var(--glass-solid);
   --glass-dense: var(--bg-elevated);
   --glass-result: var(--bg-elevated);
@@ -386,6 +389,9 @@
     --glass-repeat: rgb(184 210 142 / 0.45);
     --glass-clear: rgb(233 240 245 / 0.54);
     --glass-bar: 60%;
+    /* It keeps the color of what is behind: a gray with no edge looks like a smudge. */
+    --glass-page: 72%;
+    --glass-filter-page: blur(16px) contrast(0.22) brightness(1.64) saturate(2.2);
     --glass-dense: rgb(255 255 255 / 0.5);
     --glass-result: rgb(255 255 255 / 0.7);
     --glass-neutral: rgb(255 255 255 / 0.48);
@@ -408,6 +414,8 @@
       --glass-repeat: rgb(57 69 45 / 0.54);
       --glass-clear: rgb(44 52 58 / 0.45);
       --glass-bar: 30%;
+      --glass-page: var(--glass-bar);
+      --glass-filter-page: var(--glass-filter-bar);
       --glass-dense: rgb(32 35 32 / 0.39);
       --glass-result: rgb(32 35 32 / 0.5);
       --glass-neutral: rgb(36 39 37 / 0.5);
@@ -449,6 +457,8 @@
     --glass-repeat: rgb(57 69 45 / 0.54);
     --glass-clear: rgb(44 52 58 / 0.45);
     --glass-bar: 30%;
+    --glass-page: var(--glass-bar);
+    --glass-filter-page: var(--glass-filter-bar);
     --glass-dense: rgb(32 35 32 / 0.39);
     --glass-result: rgb(32 35 32 / 0.5);
     --glass-neutral: rgb(36 39 37 / 0.5);
@@ -483,6 +493,7 @@
       --glass-repeat: var(--glass-solid);
       --glass-clear: var(--glass-clear-solid);
       --glass-bar: 100%;
+      --glass-page: 100%;
       --glass-dense: var(--bg-elevated);
       --glass-result: var(--bg-elevated);
       --glass-neutral: var(--bg-elevated);

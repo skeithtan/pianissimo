@@ -1,7 +1,8 @@
 /* Glass (DECISIONS U193): one material for whatever floats over the music or a page (the Repeat
    panel, the score's actions, the footer, popovers and menus, notices, the result pill, the app bar).
    What is read stays on paper. No browser gives web pages the system's own material, so this is the
-   part all of them draw alike: one flat tint, what is behind it blurred, and a thin lit rim. No gradients.
+   part all of them draw alike: one flat tint, what is behind it blurred, and a thin lit rim. No gradients,
+   but where the app bar and `glass-top` melt into what they touch (U222).
 
    Tints are tokens in global.css, solid unless the browser can blur. A piece is one of:
    - `glass`: the element itself is the glass. It fades by its own opacity: under a parent with
@@ -10,6 +11,8 @@
      an element that blurs, the popover would see only that element. Fade its children, not it.
    - `glass-bar`: a bar over a page that scrolls under it (the app bar, Practice's header, a sheet's
      sticky ends): a layer too, clear, the color of that page (`--bar-ground`).
+     With `glass-top`, for one at the screen's top edge: solid there, glass from 36px down. iOS draws its
+     status bar above in one flat color (TopEdge.tsx), and glass right under it would show a line (U222).
    `glass-panel` with either is the denser one, for a popover's controls and small print;
    `glass-neutral` has no green, for what tells you something (the result, a notice), whose own tone counts. The filters are written out:
    WebKit's prefixed property ignores custom properties. `:where` lets any component rule win. */
@@ -46,6 +49,16 @@
   inset: 0;
   background: color-mix(in srgb, var(--bar-ground, var(--bg)) var(--glass-bar), transparent);
   pointer-events: none;
+}
+/* Steps, not a straight ramp, which shows where it ends. */
+:where(.glass-top)::before {
+  --ground: var(--bar-ground, var(--bg));
+  background-image: linear-gradient(
+    var(--ground),
+    color-mix(in srgb, var(--ground) 78%, transparent) 10px,
+    color-mix(in srgb, var(--ground) 30%, transparent) 23px,
+    transparent 36px
+  );
 }
 :where(.glass-under)::before {
   content: '';

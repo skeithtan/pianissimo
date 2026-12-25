@@ -4,6 +4,8 @@
   position: relative;
   height: 100%;
   background: var(--bg);
+  /* How far below the app bar its glass has faded away (AppBar.module.css). */
+  --bar-melt: 48px;
 }
 
 /* Views with the app bar scroll inside <main>; a view with chrome "none" (Practice) owns the
@@ -25,7 +27,7 @@
   overflow-y: auto;
   /* Under the app bar's glass (U193): the page starts, and stops for a focused control, below it. */
   padding-top: var(--header-h);
-  scroll-padding-top: var(--header-h);
+  scroll-padding-top: calc(var(--header-h) + var(--bar-melt));
   padding-left: var(--safe-l);
   padding-right: var(--safe-r);
   padding-bottom: var(--safe-b);

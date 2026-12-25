@@ -924,7 +924,7 @@ function ResultCard({
           data-phase={unfold}
         >
           {phone ? (
-            <header class={`glass-bar ${styles.screenHeader}`} data-testid="result-screen-header" {...swipe}>
+            <header class={`glass-bar glass-top ${styles.screenHeader}`} data-testid="result-screen-header" {...swipe}>
               <button
                 ref={hide}
                 type="button"

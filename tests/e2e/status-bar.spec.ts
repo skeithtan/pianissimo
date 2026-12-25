@@ -7,9 +7,10 @@ import { DEFAULT_SETTINGS } from '../../src/core/model/settings'
 import { expect, test, type Page } from '../browser-test'
 import { openSeededPractice, seedPiece } from './practice-helpers'
 
-/** The color WebKit would find, whether from a new element since the last call, and the page's own color beside it. */
+/** The color WebKit would find, whether from a new element since the last call, and the page's own color there. */
 async function statusBar(page: Page) {
-  const corner = await page.screenshot({ clip: { x: 0, y: 0, width: 4, height: 4 } })
+  const middle = page.viewportSize()!.width / 2
+  const top = await page.screenshot({ clip: { x: middle - 2, y: 0, width: 4, height: 4 }, animations: 'disabled' })
   return page.evaluate(async (png) => {
     const all = document.createElement('style')
     all.textContent = '* { pointer-events: auto !important }'
@@ -40,7 +41,7 @@ async function statusBar(page: Page) {
       apart: Math.max(...bar.map((value, i) => Math.abs(value - painted[i]!))),
       bar,
     }
-  }, corner.toString('base64'))
+  }, top.toString('base64'))
 }
 
 async function expectOneSurface(page: Page, where: string): Promise<void> {
@@ -68,6 +69,17 @@ test('the status bar is the color of the header under it, on every screen and th
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   await expectOneSurface(page, 'Library, dark')
+  // Glass over a row, but not at its top edge (U222). One piece alone does not fill the page: room to scroll.
+  const room = await page.addStyleTag({ content: 'main { padding-bottom: 100vh !important }' })
+  await page
+    .getByText('Two Hands', { exact: true })
+    .last()
+    .evaluate((title) => {
+      document.querySelector('main')!.scrollTop += title.getBoundingClientRect().top - 12
+    })
+  await expect(page.locator('[data-scrolled]')).toBeVisible()
+  await expectOneSurface(page, 'Library, scrolled')
+  await room.evaluate((style) => style.parentNode!.removeChild(style))
 
   await openSeededPractice(page)
   await expectOneSurface(page, 'Practice, dark')

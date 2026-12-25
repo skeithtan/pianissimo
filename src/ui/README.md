@@ -17,7 +17,7 @@ surface (U155), `--tile-*` the Library's rows (U157), `--font-title` the face of
 semantic inks to `.pn-strip` (including portrait), leaving the surrounding UI theme unchanged.
 **Glass** (`glass.css`, U193): give whatever floats over the score or a page the class `glass`, with `glass-panel` when it
 holds controls and small print, or `glass-neutral` when it tells something (the result, a notice); `glass-under` when it holds a
-popover (the file says why); `glass-bar` for a bar a page scrolls under (`--bar-ground` is that page's color). `--glass*` are
+popover (the file says why); `glass-bar` for a bar a page scrolls under (`--bar-ground` is that page's color), with `glass-top` at the screen's top edge (U222). `--glass*` are
 its flat tints and rim, `--glass-clear` the one for a piece with a hue of its own, `--glass-accent` the strong one, `--glass-filter` what the
 blur does to what is behind (on light it also grays and fades it), `--glass-filter-broad` the one for menus; bars, the open result, the Repeat panel and the loop's handles each have
 their own (`-bar`, `-result`, `-repeat`, `-handle`), all tuned by the user (U193),
