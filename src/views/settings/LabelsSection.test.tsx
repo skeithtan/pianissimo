@@ -147,6 +147,23 @@ describe('Cover the notes you know (U201)', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a touch on a handle from scrolling, and leaves the rest of the staff to scroll', () => {
+    const touch = (panel: HTMLElement, x: number) => {
+      const event = new Event('touchstart', { bubbles: true, cancelable: true })
+      Object.assign(event, { touches: [{ clientX: x }] })
+      $(staff(panel, 'G2'), 'svg')!.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const panel = openConditional()
+    const upper = 42 + 11 * STEP
+    expect(touch(panel, upper + 15)).toBe(true)
+    expect(touch(panel, upper - 4 * STEP)).toBe(false)
+    slide(panel, 'G2', 'Upper', 6)
+    expect(touch(panel, upper - 4 * STEP)).toBe(true)
+    click(radio(panel, 'Note names on the score', 'All'))
+    expect(touch(panel, upper - 4 * STEP)).toBe(false)
+  })
+
   it('shows a staff for any other clef in settings, starting with no names', () => {
     updateSettings({ labels: { rules: { C3: DISABLED_RULE } } })
     const panel = openConditional()

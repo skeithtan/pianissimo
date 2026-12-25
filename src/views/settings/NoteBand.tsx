@@ -5,7 +5,7 @@
  * seen, for the keyboard and screen readers. A drag applies when it ends, as applying interrupts a
  * scored attempt.
  */
-import { useId, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import type { ClefKey } from '../../core/model/score'
 import type { ClefLabelRule, NamingSettings, PersistentLabelMode } from '../../core/model/settings'
 import {
@@ -40,6 +40,8 @@ const LEAST_STEP = 21
 export const HEAD_WIDTH = 12
 /** Movement before a press is a drag and no longer a tap or a scroll. */
 const SLOP = 4
+/** How far from an end a finger still holds its handle: a full touch target across. */
+const HOLD = 22
 
 /** A note's name without its octave, in the chosen naming. */
 export const plainName = (note: Spelling, naming: NamingSettings): string =>
@@ -60,6 +62,7 @@ export function NoteBand({
   onRule: (rule: ClefLabelRule) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const staff = useRef<SVGSVGElement>(null)
   const press = useRef<{ x: number; end: BandEnd; moved: boolean } | null>(null)
   const [dragged, setDragged] = useState<ClefLabelRule | null>(null)
   const id = useId()
@@ -90,9 +93,23 @@ export function NoteBand({
           : msg('No names')
   const words = wording(...pitches)
 
-  const at = (event: PointerEvent) => event.clientX - box.current!.getBoundingClientRect().left
+  const at = (point: { clientX: number }) => point.clientX - box.current!.getBoundingClientRect().left
   const moveTo = (x: number, end: BandEnd) =>
     moveBandEnd(applied, notes, end, Math.round((x - START) / step) - (end === 'high' ? 1 : 0))
+
+  // A finger on a handle drags it, whichever way it moves: Safari must not start a scroll, which would
+  // cancel the drag. Only a listener that is not passive can say so.
+  const holds = useRef<(touch: Touch) => boolean>(() => false)
+  holds.current = (touch) => banded && Math.min(Math.abs(at(touch) - low), Math.abs(at(touch) - high)) <= HOLD
+  useEffect(() => {
+    const el = staff.current!
+    const start = (e: TouchEvent) => {
+      const [touch] = e.touches
+      if (touch && e.touches.length === 1 && holds.current(touch)) e.preventDefault()
+    }
+    el.addEventListener('touchstart', start, { passive: false })
+    return () => el.removeEventListener('touchstart', start)
+  }, [])
 
   const input = (end: BandEnd, label: string) => (
     <input
@@ -126,6 +143,7 @@ export function NoteBand({
       {banded ? input('low', msg('Lower end of the green band')) : null}
       {banded ? input('high', msg('Upper end of the green band')) : null}
       <svg
+        ref={staff}
         class={styles.staff}
         data-banded={banded}
         viewBox={`0 0 ${width} ${HEIGHT}`}

@@ -81,7 +81,8 @@
 .content {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+  /* Never sideways: Safari would take a drag across a staff for a scroll. */
+  overflow: hidden auto;
   padding: 12px 24px 32px 16px;
   scroll-behavior: smooth;
   /* Holds the visually hidden text, which would otherwise make the sheet itself taller. */
@@ -428,6 +429,8 @@
 }
 .clef {
   position: relative;
+  /* A finger moving up or down still scrolls the settings. Not on the drawing: WebKit may ignore it on an SVG. */
+  touch-action: pan-y;
 }
 /* Quiet words, and the notes they name in the voice of the staff's own names. */
 .bandWords {
@@ -448,8 +451,6 @@
   width: 100%;
   overflow: visible;
   fill: var(--fg);
-  /* A finger moving up or down still scrolls the settings. */
-  touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -529,5 +530,10 @@
   }
   .part {
     gap: var(--space-5);
+  }
+  .foldAbove.foldAbove > div {
+    /* As far as the page's margin, and no further: the page would scroll sideways. */
+    margin-inline: -16px;
+    padding-inline: 16px;
   }
 }
