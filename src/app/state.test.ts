@@ -17,6 +17,7 @@ import {
   setSettingsPersistence,
   settings,
   settingsLoading,
+  settingsReady,
   updateSettings,
   type SettingsPersistence,
 } from './state'
@@ -147,6 +148,24 @@ describe('settings persistence', () => {
     finishLoad(null)
     await ready
     expect(settingsLoading.value).toBe(false)
+  })
+
+  it('lets a first render wait for the stored settings, but not for long', async () => {
+    expect(settingsReady(300)).toBeNull()
+    beginSettingsLoad()
+    let seen: string | undefined
+    void settingsReady(300)!.then(() => (seen = settings.value.view.theme))
+    await setSettingsPersistence(memoryStore({ view: { theme: 'dark' } }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(seen).toBe('dark')
+
+    beginSettingsLoad()
+    let waited = false
+    void settingsReady(300)!.then(() => (waited = true))
+    await vi.advanceTimersByTimeAsync(299)
+    expect(waited).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(waited).toBe(true)
   })
 
   it('does not save while the load is still pending', async () => {

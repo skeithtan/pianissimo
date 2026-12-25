@@ -64,8 +64,8 @@
   transition: opacity var(--dur-fast) var(--ease-standard);
 }
 .tab:focus-visible {
-  /* The strip would clip a ring around it. */
-  outline-offset: -2px;
+  /* The strip would clip what is outside it: the whole ring is inside. */
+  outline-offset: -3px;
 }
 .tab:hover {
   background: var(--hover);
@@ -523,6 +523,9 @@
 }
 /* A phone is narrow (U209): the settings stand on the page itself, no card inside its margins. */
 @media (max-width: 720px) {
+  .dialog {
+    --sheet-gutter: var(--space-4);
+  }
   .group {
     padding: 0;
     border-radius: 0;

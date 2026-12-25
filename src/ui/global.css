@@ -582,6 +582,9 @@ select:not([multiple]):disabled {
 :focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+}
+/* Only for what has no corners of its own: a pill stays a pill. */
+:where(:focus-visible) {
   border-radius: var(--radius-s);
 }
 

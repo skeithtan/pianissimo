@@ -331,7 +331,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  /* The title starts where the body does: a sheet with margins of its own says so. */
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--sheet-gutter, var(--space-5));
 }
 /* The close button sits in the sheet's corner: concentric with it, the sheet's radius less the
    header's padding and the sheet's border. */
@@ -370,7 +371,7 @@
   }
   .sheet:not(.floating) .sheetHeader {
     padding-top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
-    padding-left: calc(var(--space-5) + var(--safe-l));
+    padding-left: calc(var(--sheet-gutter, var(--space-5)) + var(--safe-l));
     padding-right: calc(var(--space-2) + var(--safe-r));
   }
   .sheet:not(.floating) .untitled {

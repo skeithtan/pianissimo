@@ -61,6 +61,23 @@ export function beginSettingsLoad(): void {
   settingsLoading.value = true
 }
 
+/**
+ * Wait, at most `timeoutMs`, for the stored settings, so that a first render which shows them does not
+ * start from the defaults and move to them. Null when none are loading.
+ */
+export function settingsReady(timeoutMs: number): Promise<void> | null {
+  if (!settingsLoading.peek()) return null
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs)
+    const stop = settingsLoading.subscribe((loading) => {
+      if (loading) return
+      clearTimeout(timer)
+      queueMicrotask(() => stop())
+      resolve()
+    })
+  })
+}
+
 function scheduleSave(): void {
   if (!persistence) return
   if (saveTimer !== null) clearTimeout(saveTimer)

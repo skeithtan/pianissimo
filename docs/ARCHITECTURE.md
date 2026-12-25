@@ -825,7 +825,8 @@ plays), and any other key stops it before being handled as usual.
   `ContextInput.xAt` places mid-bar clef changes; `ADAPTER_VERSION` pn-7.
 - MIDI/app: `rememberRoute` resets the echo result when the input changes; `selectedInfo` falls
   back to a lost port only while it is lost; the hint-pedal learner takes a baseline snapshot at
-  start; `startShell` sets `settingsLoading` before the theme sync.
+  start; `startShell` sets `settingsLoading` before the theme sync. A page that starts with Settings open waits up to
+  300 ms for them before its first render (`settingsReady`), so that nothing moves from the defaults to what is stored.
 
 ### Installed app and offline (U84)
 - `public/manifest.webmanifest` + `public/icons/` (rendered from the favicon by
