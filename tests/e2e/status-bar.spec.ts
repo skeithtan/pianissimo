@@ -4,7 +4,7 @@
  * goes. No browser here draws a status bar, so this checks what WebKit would find.
  */
 import { DEFAULT_SETTINGS } from '../../src/core/model/settings'
-import { expect, test, type Page } from '../browser-test'
+import { expect, test, type Locator, type Page } from '../browser-test'
 import { openSeededPractice, seedPiece } from './practice-helpers'
 
 /** The color WebKit would find, whether from a new element since the last call, and the page's own color there. */
@@ -80,6 +80,21 @@ test('the status bar is the color of the header under it, on every screen and th
   await expect(page.locator('[data-scrolled]')).toBeVisible()
   await expectOneSurface(page, 'Library, scrolled')
   await room.evaluate((style) => style.parentNode!.removeChild(style))
+
+  // A sheet with panels of other colors, each at the top edge as it passes.
+  await page.getByRole('button', { name: 'Find scores' }).first().click()
+  await expectOneSurface(page, 'Find scores')
+  const guide = page.getByRole('dialog', { name: 'Find scores' })
+  const past = (panel: Locator, edge: 'top' | 'bottom') =>
+    panel.evaluate((el, edge) => {
+      el.parentElement!.scrollTop += el.getBoundingClientRect()[edge] + 10
+    }, edge)
+  await past(guide.locator('[data-ground]').first(), 'bottom')
+  await expectOneSurface(page, 'Find scores, past its first panel')
+  await past(guide.locator('[data-ground]').last(), 'top')
+  await expectOneSurface(page, 'Find scores, on the PDF panel')
+  await guide.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
 
   await openSeededPractice(page)
   await expectOneSurface(page, 'Practice, dark')

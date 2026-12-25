@@ -5,6 +5,7 @@ import { msg } from '../../i18n/messages'
  * it; the words are a headline and a line each. Only sites that were checked and offer MusicXML are
  * listed; no prices, counts or limits, which go stale.
  */
+import { useEffect, useState } from 'preact/hooks'
 import { Sheet } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
 import { notePaths, openingNotes, type Opening } from '../../ui/noteDrawing'
@@ -13,6 +14,21 @@ import { FileButton } from './FileButton'
 import { ENGRAVED_NOTES, ENGRAVING, OPENINGS } from './guideDrawings'
 import type { Tile } from './openings'
 import styles from './findScores.module.css'
+
+/** The panels as wide as a phone's screen: each colors its status bar while it is at the top (U219). */
+const HERO = 'var(--lid)'
+const PDF = 'var(--tile-moss)'
+
+/** The color of the panel at the top edge, or undefined where the sheet's own is. */
+function groundAtTop(scroll: HTMLElement): string | undefined {
+  // Pulled down past its start, it is still the first one's.
+  const edge = scroll.getBoundingClientRect().top - Math.min(0, scroll.scrollTop)
+  for (const panel of scroll.querySelectorAll<HTMLElement>('[data-ground]')) {
+    const { top, bottom } = panel.getBoundingClientRect()
+    if (top <= edge && bottom > edge) return panel.dataset['ground']
+  }
+  return undefined
+}
 
 export function FindScoresSheet({
   open,
@@ -27,10 +43,24 @@ export function FindScoresSheet({
   onClose: () => void
   onFile: (file: File) => void
 }) {
+  const [ground, setGround] = useState<string | undefined>(HERO)
+  // It opens at its start, wherever it was left.
+  useEffect(() => {
+    if (open) setGround(HERO)
+  }, [open])
   return (
-    <Sheet title={msg('Find scores')} open={open} onClose={onClose} tall flush untitled className={styles.dialog}>
-      <div class={styles.scroll}>
-        <header class={styles.hero}>
+    <Sheet
+      title={msg('Find scores')}
+      open={open}
+      onClose={onClose}
+      tall
+      flush
+      untitled
+      topGround={ground}
+      className={styles.dialog}
+    >
+      <div class={styles.scroll} onScroll={(e) => setGround(groundAtTop(e.currentTarget))}>
+        <header class={styles.hero} data-ground={HERO}>
           <h2>{msg('Find your next piece')}</h2>
           <p>{msg('Thousands of scores are one download away.')}</p>
           <div class={styles.heroMusic} aria-hidden="true">
@@ -78,7 +108,7 @@ export function FindScoresSheet({
           <p class={styles.tip}>{msg('Choose MusicXML when you download, not PDF.')}</p>
         </section>
 
-        <section class={styles.pdf} aria-labelledby="find-scores-pdf">
+        <section class={styles.pdf} data-ground={PDF} aria-labelledby="find-scores-pdf">
           <div class={styles.pdfText}>
             <h3 id="find-scores-pdf">{msg('Only have a PDF?')}</h3>
             <p>{msg('Ask an AI assistant to turn it into MusicXML. Use a frontier model:')}</p>

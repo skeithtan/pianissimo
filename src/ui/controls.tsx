@@ -359,6 +359,7 @@ export function Sheet({
   flush,
   untitled,
   floating,
+  topGround,
   className,
 }: {
   title: string
@@ -379,6 +380,8 @@ export function Sheet({
   untitled?: boolean
   /** Stay a window on a phone too (the phone menus); other sheets fill a phone's screen. */
   floating?: boolean
+  /** The color at its top edge, for a phone's status bar (U219), while that is not the sheet's own. */
+  topGround?: string | undefined
   /** Style the dialog itself, including its width cap via --sheet-width. */
   className?: string | undefined
 }) {
@@ -445,7 +448,7 @@ export function Sheet({
         {presence.mounted ? contents.current : null}
       </div>
       {presence.mounted ? <SheetOverlay dialog={ref} /> : null}
-      {presence.mounted && risen ? <DialogTopEdge /> : null}
+      {presence.mounted && risen ? <DialogTopEdge ground={topGround} /> : null}
     </dialog>
   )
 }

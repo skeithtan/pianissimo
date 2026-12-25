@@ -57,7 +57,7 @@ export function TopEdge({ ground }: { ground: string }) {
   return <Edge ground={cover.value ?? ground} />
 }
 
-/** A dialog's own, in the dialog's color: it is over the page, and the page's edge with it. */
-export function DialogTopEdge() {
-  return <Edge ground="inherit" />
+/** A dialog's own, in the dialog's color or that of what is at its top: it is over the page, and the page's edge with it. */
+export function DialogTopEdge({ ground = 'inherit' }: { ground?: string | undefined }) {
+  return <Edge ground={ground} />
 }

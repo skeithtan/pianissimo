@@ -25,7 +25,7 @@ their own (`-bar`, `-result`, `-repeat`, `-handle`), all tuned by the user (U193
 sets `background-color` only. Fade a glass piece by its own opacity, never its parent's: there it would have nothing to blur.
 
 **The status bar** (`TopEdge.tsx`, U219): what covers a phone's screen to its top edge names its ground there, or iOS blurs the header.
-`Sheet` does it by itself; something in the page calls `coverTopEdge` while it is open.
+`Sheet` does it by itself (`topGround` while something in it has another color there); something in the page calls `coverTopEdge` while it is open.
 
 Other tokens include **type scale** (`--text-xs`
 … `--text-2xl`), **spacing** (`--space-1` … `--space-7`), **elevation** (`--shadow`,
