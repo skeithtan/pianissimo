@@ -1,9 +1,12 @@
+/* A column, not a grid: a grid row is never less than nothing, so what folds away could not give its gap back. */
 .page {
+  position: relative;
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
   padding: var(--space-6) 40px var(--space-7);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-5);
 }
 
@@ -22,14 +25,35 @@
   letter-spacing: -0.015em;
 }
 
-.loading {
-  color: var(--fg-muted);
+/* Copies of what a search took away, fading under the rows that take their place. */
+.leaving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  list-style: none;
 }
 
+/* Wider while it is used, in the room the header has left: its line breaks count only the 18rem. Where the
+   longest language does not fit on one line with it, it has a line of its own. */
 .search {
   position: relative;
-  flex: 0 1 18rem;
+  flex: 1 1 18rem;
+  max-width: 18rem;
+  transition: max-width var(--dur-slow) var(--ease-out);
   margin-left: auto;
+}
+
+@media (min-width: 1101px) {
+  .search:is(:focus-within, :has(input:not(:placeholder-shown))) {
+    max-width: 25rem;
+  }
+}
+@media (max-width: 1100px) {
+  .search {
+    order: 1;
+    flex: 1 0 100%;
+    max-width: none;
+  }
 }
 
 .search input {
@@ -53,20 +77,18 @@
   inset: 0 0 0 auto;
 }
 
-.noMatch {
-  color: var(--fg-muted);
-  overflow-wrap: anywhere;
-}
-
-/* Empty, the live region takes no row (and no gap) of the page. */
-.connectSlot {
+/* What folds away over the list: a browser notice, the piano card. Empty, it takes no row (and no gap) of
+   the page. */
+.foldSlot {
   transition: margin-bottom var(--dur-slow) var(--ease-standard);
 }
-.connectSlot:empty {
+.foldSlot:empty {
   position: absolute;
+  /* Where it opens from: with 0 here, the gap would open at once and close again. */
+  margin-bottom: calc(-1 * var(--space-5));
 }
-/* The page's gap opens and folds with the card. */
-.connectSlot:has(> :is([data-phase='entering'], [data-phase='leaving'])) {
+/* The page's gap opens and folds with it. */
+.foldSlot:has(> :is([data-phase='entering'], [data-phase='leaving'])) {
   margin-bottom: calc(-1 * var(--space-5));
 }
 
@@ -113,7 +135,7 @@
 .group + .group {
   margin-top: var(--space-4);
 }
-.group > h2 {
+.groupTitle {
   font-size: 1.1875rem;
 }
 .list {
@@ -161,12 +183,6 @@
 
   .connect {
     padding: var(--space-4);
-  }
-
-  /* A line of its own under the buttons. */
-  .search {
-    order: 1;
-    flex: 1 0 100%;
   }
 
   .empty {

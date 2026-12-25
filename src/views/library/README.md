@@ -14,6 +14,10 @@ import `core/import/{client,hands,rolls,summary,limits,errors}` directly, never 
 - **Header**: Library, with secondary Find scores and Add score actions when pieces exist (no
   piece count, no caption). The empty state gives Add score the primary emphasis, with Find
   scores beside it, and points to Settings → Data.
+- **Search** (L13, U220): with more than six pieces, in the header (its own line up to 1100 px). `searchMotion.ts` moves
+  whatever is marked `data-moves`: call what it returns before the query changes. Meanwhile the browser notice and the piano
+  card are `folded`. Nothing found: `NoMatch`.
+- **Opening** (`LibrarySkeleton`, U221): the whole header at once, and skeleton rows if it takes over 120 ms.
 - **Find scores** (`FindScoresSheet`, L14): where to get MusicXML, how to ask an AI assistant to make
   it from a PDF (a request to copy), what it is and why it is the only format, and Add score at the
   end. A failed import offers it too. Before listing a site, check that it offers MusicXML. Pictures

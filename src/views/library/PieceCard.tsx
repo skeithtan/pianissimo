@@ -78,12 +78,13 @@ const DRAWINGS = {
 } as const
 
 /** The opening bars, drawn from their notes: a picture to know the piece by (U157). */
-function OpeningDrawing({ opening, size }: { opening: Opening; size: keyof typeof DRAWINGS }) {
+function OpeningDrawing({ opening, size, late }: { opening: Opening; size: keyof typeof DRAWINGS; late: boolean }) {
   const d = DRAWINGS[size]
   const paths = useMemo(() => notePaths(openingNotes(opening, d.notes), d), [opening, d])
   return (
     <svg
       class={cardStyles.drawing}
+      data-late={late || undefined}
       viewBox={`0 0 ${d.width} ${d.height}`}
       preserveAspectRatio="xMinYMid slice"
       aria-hidden="true"
@@ -140,6 +141,8 @@ export function PieceCard({
   const [optionsOpen, setOptionsOpen] = useState(false)
   // Only the menu leads to the sheets, so a row makes them when its menu first opens.
   const [sheets, setSheets] = useState(false)
+  // Read from the score after the row was drawn (a new piece, a first launch): it fades in.
+  const late = useRef(opening === undefined).current
   const options = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const optionsMenu = useFadePresence(optionsOpen, 160)
@@ -238,7 +241,7 @@ export function PieceCard({
       ? suggested.selection.active[0]
       : undefined
   return (
-    <li class={cardStyles.card} data-featured={card ? '' : undefined} data-tile={tile} hidden={hidden}>
+    <li class={cardStyles.card} data-featured={card ? '' : undefined} data-tile={tile} data-moves="" hidden={hidden}>
       <article aria-labelledby={`piece-${piece.id}-title`}>
         <div class={cardStyles.main}>
           <div class={cardStyles.text}>
@@ -255,6 +258,7 @@ export function PieceCard({
           {opening && opening.notes.length > 0 ? (
             <OpeningDrawing
               opening={opening}
+              late={late}
               size={card ? (narrow ? 'narrowCard' : 'card') : narrow ? 'narrowRow' : 'row'}
             />
           ) : null}

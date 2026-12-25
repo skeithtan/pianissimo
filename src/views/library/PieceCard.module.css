@@ -59,6 +59,14 @@
   -webkit-mask-image: var(--fade);
   mask-image: var(--fade);
 }
+.drawing[data-late] {
+  animation: drawing-in 420ms var(--ease-standard) backwards;
+}
+@keyframes drawing-in {
+  from {
+    opacity: 0;
+  }
+}
 .rightHand {
   fill: var(--tile-note);
 }

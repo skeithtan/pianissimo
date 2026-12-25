@@ -6,10 +6,11 @@ import { msg, messageLanguage } from '../../i18n/messages'
 import { signal } from '@preact/signals'
 import { getFeatures, type FeatureId, type FeatureStatus } from '../../app/features'
 import { isSafari, pianoBrowsers } from '../../app/pianoBrowsers'
-import { Fade } from '../../ui/fade'
 import { Icon } from '../../ui/icons'
+import { Reveal } from '../../ui/Reveal'
 import { PianoBrowserLinks } from '../shared/PianoBrowserLinks'
 import styles from './BrowserNotices.module.css'
+import pageStyles from './LibraryPage.module.css'
 
 /** Closed for this visit only; the limitation is still there on the next launch. */
 const closed = signal<ReadonlySet<FeatureId>>(new Set())
@@ -18,15 +19,18 @@ export function resetBrowserNoticesForTests(): void {
   closed.value = new Set()
 }
 
-export function BrowserNotices() {
+/** `folded`: out of the way for now, not closed. */
+export function BrowserNotices({ folded = false }: { folded?: boolean }) {
   return (
     <>
       {getFeatures()
         .missing.filter((f) => f.severity !== 'optional')
         .map((f) => (
-          <Fade key={f.id} show={!closed.value.has(f.id)} ms={250}>
-            <BrowserNotice feature={f} />
-          </Fade>
+          <div key={f.id} class={pageStyles.foldSlot}>
+            <Reveal show={!folded && !closed.value.has(f.id)}>
+              <BrowserNotice feature={f} />
+            </Reveal>
+          </div>
         ))}
     </>
   )

@@ -1641,5 +1641,6 @@
   "6236": "OLED black",
   "6237": "Purong itim ang background kapag madilim ang tema. Pinapatay ng OLED screen ang mga itim na pixel, kaya mas mataas ang contrast at mas tumatagal ang baterya. Walang nagbabago kapag maliwanag ang tema.",
   "6238": "{0}, {1}",
-  "6239": "{0} → {1}. {2}"
+  "6239": "{0} → {1}. {2}",
+  "6240": "Sa pamagat at compositor naghahanap ang app."
 }

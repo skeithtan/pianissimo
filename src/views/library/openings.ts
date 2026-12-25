@@ -47,6 +47,8 @@ function read(): { openings: Openings; tiles: Map<string, number> } {
 
 export class LibraryOpenings {
   readonly all: Signal<Openings>
+  /** How many pieces the Library had here last time; none on a first launch. */
+  readonly known: number
   #tiles: Map<string, number>
   #deps: Pick<LibraryDeps, 'getStorage'>
   #run = 0
@@ -54,6 +56,7 @@ export class LibraryOpenings {
   constructor(deps: Pick<LibraryDeps, 'getStorage'>) {
     const { openings, tiles } = read()
     this.all = signal(openings)
+    this.known = tiles.size
     this.#tiles = tiles
     this.#deps = deps
   }

@@ -1,0 +1,67 @@
+/* No height, and the page's gap taken back: the list begins where these rows do. */
+.slot {
+  position: relative;
+  z-index: 1;
+  height: 0;
+  margin-bottom: calc(-1 * var(--space-5));
+  pointer-events: none;
+}
+
+/* Fainter down the page: how many there will be is not known yet. */
+.rows {
+  position: absolute;
+  inset: 0 0 auto;
+  --down: linear-gradient(#000 30%, transparent);
+  -webkit-mask-image: var(--down);
+  mask-image: var(--down);
+}
+
+/* As tall as a row with its Options button. */
+.main {
+  min-height: var(--touch);
+}
+
+/* A bar as tall as the small letters of the words it stands for, on their line. */
+.title,
+.composer {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.62em;
+  border-radius: 1em;
+  background: var(--tile-note);
+}
+.composer {
+  background: var(--tile-left);
+}
+
+/* The light of the blank staves (scoreSkeleton.module.css): a veil of the row's own ground with wide soft
+   gaps, seen only where it pales a bar. It slides by one wave and starts over, a little later in each row. */
+.light {
+  --wave: max(32vw, 300px);
+  --veil: color-mix(in srgb, var(--tile) 62%, transparent);
+  position: absolute;
+  inset-block: 0;
+  left: calc(-1 * var(--wave));
+  right: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--veil) 0 calc(0.13 * var(--wave)),
+    transparent calc(0.33 * var(--wave)) calc(0.67 * var(--wave)),
+    var(--veil) calc(0.87 * var(--wave)) var(--wave)
+  );
+  animation: shine 1.2s linear calc(var(--row) * 70ms - 1.2s) infinite;
+}
+@keyframes shine {
+  to {
+    transform: translateX(var(--wave));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title,
+  .composer {
+    opacity: 0.6;
+  }
+  .light {
+    display: none;
+  }
+}

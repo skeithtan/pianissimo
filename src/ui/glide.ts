@@ -8,11 +8,11 @@ import { useLayoutEffect, useRef } from 'preact/hooks'
 import { prefersReducedMotion } from './motion'
 
 /** Quick off the mark, soft at the end: most of the way in a third of the time. */
-const GLIDE: KeyframeAnimationOptions = { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+export const GLIDE: KeyframeAnimationOptions = { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
 const CHOSEN = ':is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"])'
 
 /** Runs an animation that the next change may cancel: that is no error. */
-function play(element: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions): Animation {
+export function play(element: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions): Animation {
   const animation = element.animate(frames, options)
   animation.finished.catch(() => undefined)
   return animation

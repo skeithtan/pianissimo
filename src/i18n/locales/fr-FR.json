@@ -1641,5 +1641,6 @@
   "6236": "Noir OLED",
   "6237": "Fond noir pur en mode sombre. Un écran OLED éteint les pixels noirs, ce qui renforce le contraste et économise la batterie. Le mode clair ne change pas.",
   "6238": "{0}, {1}",
-  "6239": "{0} → {1}. {2}"
+  "6239": "{0} → {1}. {2}",
+  "6240": "La recherche porte sur les titres et les compositeurs."
 }

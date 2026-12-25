@@ -1641,5 +1641,6 @@
   "6236": "Negro OLED",
   "6237": "Fondo negro puro en modo oscuro. Una pantalla OLED apaga los píxeles negros, así que hay más contraste y la batería dura más. El modo claro no cambia.",
   "6238": "{0}, {1}",
-  "6239": "{0} → {1}. {2}"
+  "6239": "{0} → {1}. {2}",
+  "6240": "Se busca en los títulos y los compositores."
 }

@@ -1,0 +1,104 @@
+.noMatch {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-6) var(--space-4) var(--space-7);
+  text-align: center;
+}
+
+/* Fading at both sides, like the rows' drawings: the phrase goes on. */
+.drawing {
+  width: min(394px, 100%);
+  height: auto;
+  --fade: linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
+.right,
+.left {
+  --note: var(--tile-moss-note);
+  --note-left: var(--tile-moss-left);
+  fill: var(--note);
+  animation: note-in 340ms var(--ease-out) calc(90ms + var(--at) * 22ms) backwards;
+}
+.left {
+  fill: var(--note-left);
+}
+[data-tile='sand'] {
+  --note: var(--tile-sand-note);
+  --note-left: var(--tile-sand-left);
+}
+[data-tile='clay'] {
+  --note: var(--tile-clay-note);
+  --note-left: var(--tile-clay-left);
+}
+[data-tile='fern'] {
+  --note: var(--tile-fern-note);
+  --note-left: var(--tile-fern-left);
+}
+[data-tile='wheat'] {
+  --note: var(--tile-wheat-note);
+  --note-left: var(--tile-wheat-left);
+}
+
+/* The one that is not there, last. */
+.missing {
+  fill: none;
+  stroke: var(--fg-muted);
+  stroke-width: 1.75;
+  /* Ten even dashes around it (its `pathLength` is 20). */
+  stroke-dasharray: 1.2 0.8;
+  animation: note-in 420ms var(--ease-out) 380ms backwards;
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.noMatch h2 {
+  max-width: 22em;
+  margin-top: var(--space-5);
+  font-family: var(--font-title);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.noMatch p {
+  margin: var(--space-2) 0 0;
+  color: var(--fg-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.actions button {
+  padding-inline: 22px;
+  border-radius: 999px;
+}
+.actions button + button {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+@media (max-width: 640px) {
+  .noMatch {
+    padding: var(--space-5) 0 var(--space-6);
+  }
+  .drawing {
+    width: min(320px, 100%);
+  }
+  .noMatch h2 {
+    font-size: 1.375rem;
+  }
+}

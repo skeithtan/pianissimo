@@ -20,11 +20,12 @@ const READY_MS = 2500
 type Step = 'offer' | 'looking' | 'none' | 'several' | 'blocked' | 'check' | 'ready' | 'done'
 
 /** Nothing without Web MIDI: BrowserNotices says where to go. */
-export function ConnectPianoCard() {
-  return getFeatures().features.webMidi.supported ? <ConnectPiano service={getMidiService()} /> : null
+export function ConnectPianoCard({ folded = false }: { folded?: boolean }) {
+  return getFeatures().features.webMidi.supported ? <ConnectPiano service={getMidiService()} folded={folded} /> : null
 }
 
-export function ConnectPiano({ service }: { service: MidiService }) {
+/** `folded`: out of the way for now, wherever its steps are. */
+export function ConnectPiano({ service, folded = false }: { service: MidiService; folded?: boolean }) {
   const [snap, setSnap] = useState(service.snapshot)
   const [step, setStep] = useState<Step>('offer')
   const mounted = useRef(true)
@@ -88,8 +89,8 @@ export function ConnectPiano({ service }: { service: MidiService }) {
   }
   return (
     // The live region stays in the page, so what appears in it is announced.
-    <div class={styles.connectSlot} aria-live="polite">
-      <Reveal show={show}>
+    <div class={styles.foldSlot} aria-live="polite">
+      <Reveal show={show && !folded}>
         <section class={styles.connect} data-testid="connect-piano" aria-labelledby="connect-piano">
           <div>
             <h2 id="connect-piano">{step === 'ready' ? msg('Your piano is ready.') : msg('Connect your piano')}</h2>

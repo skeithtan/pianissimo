@@ -1641,5 +1641,6 @@
   "6236": "OLED black",
   "6237": "Pure black background in dark mode. An OLED screen turns black pixels off, so contrast is stronger and the battery lasts longer. Light mode stays as it is.",
   "6238": "{0}, {1}",
-  "6239": "{0} → {1}. {2}"
+  "6239": "{0} → {1}. {2}",
+  "6240": "Search looks at titles and composers."
 }

@@ -312,7 +312,11 @@ describe('Library list', () => {
     const field = byLabel(root, 'Search pieces') as HTMLInputElement
     expect(field.type).toBe('search')
     expect(document.activeElement).not.toBe(field)
+    // The way to a piano folds away while a search is on, and comes back after it (U220).
+    const notice = () => $(root, '[data-testid="browser-notice-webMidi"]')
+    expect(notice()).not.toBeNull()
     type(field, 'e')
+    await until(() => notice() === null, 'the notice to fold')
     expect(shown()).toEqual(['Etude', 'Nocturne', 'Für Elise', 'Prelude', 'Ode'])
     type(field, 'fur elise')
     expect(shown()).toEqual(['Für Elise'])
@@ -322,12 +326,35 @@ describe('Library list', () => {
     type(field, 'zzz')
     expect(shown()).toEqual([])
     expect(root.textContent).toContain('No pieces match “zzz”.')
+    click(button($(root, '[data-testid="no-match"]')!, 'Find scores'))
+    expect($(root, 'dialog[open]')?.textContent).toContain('MusicXML')
     click(byLabel(root, 'Clear search'))
     expect(shown()).toHaveLength(7)
+    expect($(root, '[data-testid="no-match"]')).toBeNull()
+    await until(() => notice() !== null, 'the notice to return')
     type(field, 'ode')
     act(() => void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     expect(field.value).toBe('')
     expect(button(root, 'Continue practice')).toBeDefined()
+  })
+
+  it('shows its header and a skeleton while it opens, and keeps a search typed meanwhile (U221)', async () => {
+    for (const [i, title] of ['Etude', 'Nocturne', 'Canon', 'Prelude', 'Ode', 'Waltz', 'Gigue'].entries())
+      await importPiece(deps.storage, `v${i}`, { title })
+    let ready = () => {}
+    const opened = new Promise<void>((resolve) => (ready = resolve))
+    deps = { ...deps, getStorage: () => opened.then(() => deps.storage) }
+    const root = await open()
+    const skeleton = () => $(root, '[data-testid="library-skeleton"]')
+    expect(skeleton()).toBeNull()
+    expect(root.textContent).toContain('Opening your library…')
+    await until(() => skeleton() !== null, 'the skeleton')
+    type(byLabel(root, 'Search pieces') as HTMLInputElement, 'waltz')
+    expect($(root, '[data-testid="no-match"]')).toBeNull()
+    ready()
+    await until(() => $(root, 'article') !== null && skeleton() === null, 'the list')
+    expect($$(root, 'article').filter((a) => !a.closest('[hidden]'))).toHaveLength(1)
+    expect(root.textContent).not.toContain('Opening your library…')
   })
 
   it('explains when storage cannot be opened', async () => {
