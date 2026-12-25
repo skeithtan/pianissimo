@@ -9,10 +9,21 @@ export const HINT_FADE_MS = 300
 /** Reduced-motion users keep the fade (it conveys state) but it is short and carries no movement. */
 export const REDUCED_FADE_MS = 90
 
-/** True when the user asked the system to minimize motion. Safe where `matchMedia` is missing. */
+let asked: typeof matchMedia | undefined
+let reducedMotion: MediaQueryList | undefined
+
+/**
+ * True when the user asked the system to minimize motion. Safe where `matchMedia` is missing. The query is
+ * made once and follows the setting by itself: every row of the Library asks, at each drawing.
+ */
 export function prefersReducedMotion(): boolean {
   try {
-    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (typeof matchMedia !== 'function') return false
+    if (asked !== matchMedia) {
+      asked = matchMedia
+      reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+    }
+    return reducedMotion!.matches
   } catch {
     return false
   }

@@ -138,6 +138,8 @@ export function PieceCard({
   const deps = useLibraryDeps()
   const [confirm, setConfirm] = useState<PieceSheet | null>(null)
   const [optionsOpen, setOptionsOpen] = useState(false)
+  // Only the menu leads to the sheets, so a row makes them when its menu first opens.
+  const [sheets, setSheets] = useState(false)
   const options = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const optionsMenu = useFadePresence(optionsOpen, 160)
@@ -286,7 +288,10 @@ export function PieceCard({
                 aria-label={msg('Options for {0}', piece.title)}
                 aria-expanded={optionsOpen}
                 aria-controls={menuId}
-                onClick={() => setOptionsOpen((open) => !open)}
+                onClick={() => {
+                  setSheets(true)
+                  setOptionsOpen((open) => !open)
+                }}
               />
               {optionsMenu.mounted ? (
                 <div
@@ -331,37 +336,41 @@ export function PieceCard({
           </div>
         </div>
       </article>
-      <RenameSheet piece={piece} model={model} open={confirm === 'rename'} onClose={() => setConfirm(null)} />
-      <ProgressSheet
-        open={confirm === 'progress'}
-        onClose={() => {
-          setConfirm(null)
-          // Not now, or the switch, may have changed the Continue card's suggestion.
-          void suggestions?.load()
-        }}
-        pieceId={piece.id}
-        storage={deps.getStorage}
-        onPractice={(s) => void practiceSuggestion(s)}
-        onOpenSettings={() => {
-          setConfirm(null)
-          openSettings()
-        }}
-      />
-      <RecordingsSheet
-        open={confirm === 'recordings'}
-        onClose={() => setConfirm(null)}
-        pieceId={piece.id}
-        storage={deps.getStorage}
-      />
-      <ReviewSheet piece={piece} model={model} open={confirm === 'review'} onClose={() => setConfirm(null)} />
-      <DeleteSheet piece={piece} model={model} open={confirm === 'delete'} onClose={() => setConfirm(null)} />
-      <ClearSheet
-        piece={piece}
-        model={model}
-        open={confirm === 'clear'}
-        onClose={() => setConfirm(null)}
-        onCleared={() => void suggestions?.load()}
-      />
+      {sheets ? (
+        <>
+          <RenameSheet piece={piece} model={model} open={confirm === 'rename'} onClose={() => setConfirm(null)} />
+          <ProgressSheet
+            open={confirm === 'progress'}
+            onClose={() => {
+              setConfirm(null)
+              // Not now, or the switch, may have changed the Continue card's suggestion.
+              void suggestions?.load()
+            }}
+            pieceId={piece.id}
+            storage={deps.getStorage}
+            onPractice={(s) => void practiceSuggestion(s)}
+            onOpenSettings={() => {
+              setConfirm(null)
+              openSettings()
+            }}
+          />
+          <RecordingsSheet
+            open={confirm === 'recordings'}
+            onClose={() => setConfirm(null)}
+            pieceId={piece.id}
+            storage={deps.getStorage}
+          />
+          <ReviewSheet piece={piece} model={model} open={confirm === 'review'} onClose={() => setConfirm(null)} />
+          <DeleteSheet piece={piece} model={model} open={confirm === 'delete'} onClose={() => setConfirm(null)} />
+          <ClearSheet
+            piece={piece}
+            model={model}
+            open={confirm === 'clear'}
+            onClose={() => setConfirm(null)}
+            onCleared={() => void suggestions?.load()}
+          />
+        </>
+      ) : null}
     </li>
   )
 }
