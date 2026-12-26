@@ -293,14 +293,6 @@
   color: var(--fg);
   border-radius: var(--radius-m);
 }
-.checks [data-tone='warning'] {
-  --tint: var(--warning);
-  --surface: color-mix(in srgb, var(--warning-bg) 62%, var(--bg-elevated));
-}
-.checks [data-tone='danger'] {
-  --tint: var(--danger);
-  --surface: var(--danger-bg);
-}
 .check {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

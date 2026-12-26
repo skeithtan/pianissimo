@@ -584,6 +584,23 @@ describe('the result of a Wait run while the learner goes on', () => {
   })
 })
 
+it('going to a marked place from the overview keeps the marks until it is played again (U227)', async () => {
+  const h = open()
+  await start(h)
+  read(h, 0, LAST, { 8: [WRONG], 9: [WRONG] })
+  tail(h)
+  const places = result(h)!.mistakePlaces!
+  expect(places.map((p) => p.occ)).toEqual([4])
+  h.session.seek(places[0]!.occ, { keepMarks: true })
+  h.frames.flush()
+  expect(groupNow(h)).toBe(8)
+  expect(ui(h).corrections).toBe(2)
+  await start(h)
+  h.play(pitch(8))
+  h.frames.flush()
+  expect(ui(h).corrections).toBe(0)
+})
+
 describe('the Loop button (U142)', () => {
   const rough: PassageRange = { fromOcc: 3, toOcc: 5 }
 
@@ -602,7 +619,7 @@ describe('the Loop button (U142)', () => {
     expect(h.strip.loop).toEqual(rough)
     expect(h.session.progress.get()).toEqual({ position: 3, occ: 3 })
     expect(h.strip.cursor).toBe(3)
-    expect(h.saves.map((s) => s.patch).at(-1)).toMatchObject({ lastPassage: rough, repeatOpen: true })
+    expect(Object.assign({}, ...h.saves.map((s) => s.patch))).toMatchObject({ lastPassage: rough, repeatOpen: true })
   }
 
   it('from Wait: Repeat over the rough bars, paused at their start', async () => {

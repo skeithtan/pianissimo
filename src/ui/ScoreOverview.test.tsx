@@ -258,6 +258,32 @@ describe('<ScoreOverview>', () => {
     expect(onScrub).toHaveBeenLastCalledWith(9)
   })
 
+  it('marks the places that went wrong; a press near one goes to it, a drag from it scrubs (U227)', async () => {
+    const onMark = vi.fn()
+    const marks = [
+      { occ: 2, position: MEASURES[2]!.start },
+      { occ: 5, position: MEASURES[5]!.start },
+    ]
+    const { root, onScrub } = setup({ marks, marksText: 'Mistakes in bars 3, 6', onMark })
+    const dots = [...root.querySelectorAll<HTMLElement>('[data-testid="overview-mark"]')]
+    expect(dots).toHaveLength(2)
+    expect(root.getAttribute('aria-valuetext')).toBe('Bar 1 of 10. Mistakes in bars 3, 6')
+    const x = (parseFloat(dots[1]!.style.left) / 100) * 950
+    // Just before its barline: the bar under the finger is the one before.
+    act(() => {
+      root.dispatchEvent(pointer('pointerdown', x - 12))
+      root.dispatchEvent(pointer('pointerup', x - 12))
+    })
+    expect(onMark.mock.calls).toEqual([[5]])
+    expect(onScrub).not.toHaveBeenCalled()
+    act(() => {
+      root.dispatchEvent(pointer('pointerdown', x))
+      root.dispatchEvent(pointer('pointermove', 940))
+    })
+    await nextFrame()
+    expect(onScrub).toHaveBeenLastCalledWith(9)
+  })
+
   it('throttles drag moves to one emission per animation frame', async () => {
     const { root, onScrub } = setup()
     act(() => {

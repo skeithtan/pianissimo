@@ -11,6 +11,8 @@ export interface KeyLayerProps {
   /** Top edge of the keys in px (`keysTop`). */
   readonly top: number
   readonly black: boolean
+  /** Its `data-part`; default `white-keys` or `black-keys`. */
+  readonly part?: string
 }
 
 /**
@@ -18,10 +20,10 @@ export interface KeyLayerProps {
  * guide passes the same element on every update, so Preact skips it). White keys go under the
  * white-key highlights, black keys over them, so a white key's bar never tints a black key.
  */
-export function KeyLayer({ layout, height, top, black }: KeyLayerProps) {
+export function KeyLayer({ layout, height, top, black, part = black ? 'black-keys' : 'white-keys' }: KeyLayerProps) {
   const h = black ? Math.round(height * BLACK_KEY_RATIO) : height
   return (
-    <g data-part={black ? 'black-keys' : 'white-keys'}>
+    <g data-part={part}>
       {layout.keys
         .filter((key) => key.black === black)
         .map((key) => (

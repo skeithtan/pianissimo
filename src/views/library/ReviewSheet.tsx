@@ -1,16 +1,16 @@
 import { importMessage } from '../../i18n/importMessage'
 import { msg, messageLanguage } from '../../i18n/messages'
 /**
- * "Review hands and tempo" for a stored piece (DECISIONS L5): the import summary again, with the
- * hand of every voice editable and, when the user entered the tempo at import, that practice
- * tempo. Same gate as at import (L1); saving keeps the score version, so resume, passages and
+ * "Review hands and tempo" for a stored piece (DECISIONS L5): the hand of every voice, editable, and
+ * the tempo, which can change when the user entered it at import. Nothing else of the import summary
+ * shows: the piece is already here (U226). Same gate as at import (L1); saving keeps the score version, so resume, passages and
  * results stay, while the new assignment or tempo starts a separate practice history.
  */
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { pushNotice } from '../../app/state'
 import type { PieceRecord } from '../../core/storage/records'
 import { Button, Notice, Sheet } from '../../ui/controls'
-import { ImportSummaryView } from './ImportSummary'
+import { StoredReviewView } from './ImportSummary'
 import type { LibraryModel, StoredReview } from './libraryModel'
 import { finalizeStoredReview, reviewGate, storedDraft, storedReviewChanges, type ReviewDraft } from './review'
 import styles from './library.module.css'
@@ -125,20 +125,19 @@ function ReviewForm({
   return (
     <div class={styles.flow}>
       <Notice tone="info">
-        {msg('Changing which hand plays a voice')}
-        {tempoEntry ? msg(', or your practice tempo,') : ''}{' '}
-        {msg(
-          'starts a separate practice history and separate results for the new setting. Earlier results stay as they are and are never mixed with the new ones. Your resume position is kept.',
-        )}
+        {tempoEntry
+          ? msg(
+              'Moving a voice to the other hand, or changing the practice tempo, starts a separate practice history. Your earlier results stay.',
+            )
+          : msg('Moving a voice to the other hand starts a separate practice history. Your earlier results stay.')}
       </Notice>
-      <ImportSummaryView
+      <StoredReviewView
         model={pkg.model}
         summary={summary}
         draft={draft}
         gate={gate}
         onDraft={setDraft}
         tempoEntry={tempoEntry}
-        editHands
       />
       <div class={`glass-bar ${styles.footer}`}>
         {error ? <Notice tone="danger">{error}</Notice> : null}

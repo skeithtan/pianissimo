@@ -1735,9 +1735,9 @@ dialog .repeatOptions {
 .guide {
   padding: var(--space-2) calc(var(--space-3) + var(--safe-r)) 0 calc(var(--space-3) + var(--safe-l));
 }
-/* A phone shows the keys alone (U75): no room above them but the roll arrow's strip. */
+/* A phone shows the keys alone (U75), from side to side: they go on past the screen (U228). */
 .guide[data-compact='true'] {
-  padding-top: 0;
+  padding: 0;
 }
 
 /* ── Footer ─────────────────────────────────────────────────────────────── */
@@ -2303,6 +2303,10 @@ dialog .repeatOptions {
 }
 .menuToggle {
   flex-wrap: nowrap;
+}
+.menuToggle > span {
+  font-size: var(--text-s);
+  font-weight: 550;
 }
 .menuActions {
   display: flex;

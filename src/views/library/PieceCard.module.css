@@ -309,6 +309,15 @@
   justify-content: flex-start;
   text-align: left;
 }
+/* What erases something stands apart, in the red of the dialogs that ask about it. */
+.menu > hr {
+  margin: 0 var(--space-3);
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.menu > [data-erases] {
+  color: var(--danger);
+}
 
 @media (max-width: 760px) {
   .main {

@@ -386,8 +386,8 @@ Full API: `src/render/README.md`. Browser tests:
 `<KeyboardGuide targets held wrong rollDirection showFingering visible opacity fadeMs naming/>`
 (Preact, display-only; `index.ts`). Targets are `{midi, hand, label?, accepted, fingering?}`;
 feed it the engine's accepted pitches / held keys / held wrong keys per onset group, and pass
-`label` only when note names should show. Enlarged window = targets snapped to whole octaves
-(≥ 2, never cropped) + an 88-key locator; bars wait on a playing line; chips carry an L/R
+`label` only when note names should show. The whole piano (U15); on a phone (`windowed`) about
+three octaves around the targets, never cropped, + an 88-key locator (U228); bars wait on a playing line; chips carry an L/R
 letter, the caller's name and score fingering. Key states are shape-coded: accepted = tint +
 green outline + ✓; held = pressed shadow + dot; wrong = red + ✕ (edge badge if off-window).
 Fixed height, width from its container. Hide with `visible=false` and keep it mounted for

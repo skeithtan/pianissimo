@@ -4,8 +4,7 @@
  */
 import { useMemo, useRef, useState } from 'preact/hooks'
 import { createBarLabeler, withContextBars } from '../../core/history'
-import { progressMap, type MapBar } from '../../core/history/progressMap'
-import type { PieceHistory } from '../../core/history'
+import type { MapBar } from '../../core/history/progressMap'
 import type { ScoreModel } from '../../core/model/score'
 import { toNumber } from '../../core/music/rational'
 import { msg } from '../../i18n/messages'
@@ -19,16 +18,23 @@ const HEIGHT = 26
 
 export interface ProgressMapProps {
   readonly model: ScoreModel
-  readonly scoreVersionId: string
-  readonly history: PieceHistory
+  /** The piece's bars (`progressMap`). */
+  readonly bars: readonly MapBar[]
   readonly onPractice: (target: PracticeTarget) => void
 }
 
-export function ProgressMap({ model, scoreVersionId, history, onPractice }: ProgressMapProps) {
-  const bars = useMemo(
-    () => progressMap(history, scoreVersionId, model.occurrences),
-    [history, scoreVersionId, model.occurrences],
-  )
+/** A bar with its neighbors, as it was last played; a bar without a pass, as any other bar was. */
+export function barTarget(bar: MapBar, model: ScoreModel, bars: readonly MapBar[]): PracticeTarget {
+  const context = bar.context ?? bars.find((b) => b.context)?.context
+  return {
+    passage: withContextBars({ fromOcc: bar.occ, toOcc: bar.occ }, model.occurrences.length),
+    hands: context?.hands ?? 'both',
+    multiplier: context?.multiplier ?? 1,
+    context: context?.duet ? { duet: context.duet } : {},
+  }
+}
+
+export function ProgressMap({ model, bars, onPractice }: ProgressMapProps) {
   const drawings = useMemo(() => barDrawings(model), [model])
   const [chosen, setChosen] = useState<number | null>(null)
   const [focus, setFocus] = useState(0)
@@ -112,23 +118,11 @@ function Practice({
   bars: readonly MapBar[]
   onPractice: ProgressMapProps['onPractice']
 }) {
-  const passage = withContextBars({ fromOcc: bar.occ, toOcc: bar.occ }, model.occurrences.length)
+  const target = barTarget(bar, model, bars)
+  const { passage } = target
   const { label } = createBarLabeler(model.occurrences)
-  // As the bar was last played; a bar without a pass, as any other bar was.
-  const context = bar.context ?? bars.find((b) => b.context)?.context
   return (
-    <Button
-      variant="primary"
-      icon="target"
-      onClick={() =>
-        onPractice({
-          passage,
-          hands: context?.hands ?? 'both',
-          multiplier: context?.multiplier ?? 1,
-          context: context?.duet ? { duet: context.duet } : {},
-        })
-      }
-    >
+    <Button variant="primary" icon="target" onClick={() => onPractice(target)}>
       {passage.fromOcc === passage.toOcc
         ? msg('Work on bar {0}', label(passage.fromOcc))
         : msg('Work on bars {0}–{1}', label(passage.fromOcc), label(passage.toOcc))}

@@ -11,8 +11,8 @@ monitor runs only then. All MIDI state comes from `app/services.ts`
 
 ## Layout
 
-A short introduction and remembered route, then the steps as cards. The duplicate checklist
-and the descriptive Connection type selector are removed (U55). DECISIONS C11 still applies:
+The steps as cards, nothing before them (U226): no introduction, remembered route, checklist or
+Connection type selector (U55). A connected piano's step says only "Remembered on this device.", without a pill. DECISIONS C11 still applies:
 access and input are one step, playback / echo / options are one step, and the
 hint pedal is the third. One column, with **Live input** right after the Input step. Every step works on its own; status is
 an icon/ring plus text (never color alone). Theme tokens only (test-checked), so light, dark
@@ -20,7 +20,7 @@ and `data-theme` all follow; mini-keyboard keys stay `--paper`/`--ink`.
 
 | Step | File | What it does |
 | --- | --- | --- |
-| 1 Your piano | `PianoStep.tsx` | Until granted: MIDI access — unsupported (MIDIWeb on iPad / Chrome on a computer), prompt (explicit Allow button), denied (how to re-allow, Try again), error. Then: input radio cards, remembered tag, "remembered piano not connected", disconnected warning. Pairing guide: USB, 5-pin wiring, BLE paired by OS/MIDIWeb, BT audio insufficient. |
+| 1 Your piano | `PianoStep.tsx` | Until granted: MIDI access — unsupported (MIDIWeb on iPad / Chrome on a computer), prompt (explicit Allow button), denied (how to re-allow, Try again), error. Then: input radio cards, a Remembered tag on one that is not chosen, "remembered piano not connected", disconnected warning. Pairing guide: USB, 5-pin wiring, BLE paired by OS/MIDIWeb, BT audio insufficient. |
 | Live input | `LivePanel.tsx`, `MiniKeyboard.tsx`, `Meter.tsx`, `liveMonitor.ts` | 88-key strip (held = fill by velocity + dot, sustained = dashed), Note on/off/pedal counters with Reset (fidelity checks), a meter per controller seen (value, range, continuous vs on/off, threshold), last 12 events. Re-render ≤ once per frame; new pedal controllers → `pedal.observedControllers` from the frame. |
 | 2 Playback to the piano | `PlaybackStep.tsx` | Output radio cards + "No output", receive channel 1–16, **Play test notes** = the echo probe (`playTestNotes` in `testNotes.ts`, shared with Practice's first one-hand Start, U149: `runEchoTest` on the app channel) → "Did the piano itself play three short notes?" Yes/No → `route.outputVerified`; the probe's verdict none / echo detected / inconclusive (kept previous) → `route.echo` (`echoSetting`), stored only when the piano input was connected during the test. No → channel / cable direction / port-is-not-proof guidance; echo detected → what it disables and how to fix it; echo unchecked → play again with the input connected. Browser sound is a separate explicit choice (Sound, below in Settings, which also has the accompaniment level). With an output: "Send score pedals in one-hand practice" (default off), Stop sound (`service.stopSound()`). Without MIDI access, only the title, a line and the status (U206). |
 | 3 Hint pedal | `HintPedalStep.tsx`, `hintPedalFlow.ts` | Listen → detect (middle pedal preferred, also when pressed after another) → test press (one trigger per press; counter shows holding never retriggers) → Save → `pedal.hintPedal`. Missing middle pedal and sustain-pedal cautions. With a pedal: sound caveat, action Note names / Show keys (set only here), advanced inversion + threshold (needs a new test). |

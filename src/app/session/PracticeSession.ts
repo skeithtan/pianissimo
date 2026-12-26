@@ -136,7 +136,7 @@ import type { ReminderMark } from '../../render/strip/StripView'
 import type { CountInShown } from '../../render/shared/countIn'
 import { REPEATED_MISTAKE_HISTORY, repeatedMistakes } from './mistakes'
 import { pausedGroups } from './pauses'
-import { roughPassage } from './rough'
+import { mistakePlaces, roughPassage } from './rough'
 import { addTraversal, runRecord, type PassRecord, type ReadingRun, type RunRecord } from './run'
 import {
   PassCapture,
@@ -1114,7 +1114,7 @@ export class PracticeSession {
   }
 
   /** Move the reading position to a bar (overview scrub, tap on the strip). */
-  seek(occ: number): void {
+  seek(occ: number, options: { readonly keepMarks?: boolean } = {}): void {
     const i = Math.max(0, Math.min(this.#model.occurrences.length - 1, occ))
     const o = this.#model.occurrences[i]
     if (!o) return
@@ -1125,7 +1125,7 @@ export class PracticeSession {
       const start = passageRange(this.#model, range).start
       if (lt(position, start)) position = start
     }
-    this.seekPosition(position)
+    this.seekPosition(position, options)
   }
 
   /**
@@ -1137,12 +1137,14 @@ export class PracticeSession {
    * a running attempt is interrupted, P6); the loop start itself keeps the attempt at the loop
    * start. Seeking while Repeat plays keeps it playing from there (U70); reading, Listen and
    * Follow also play on from the new position. A browse released while something played
-   * (U95) arrives here through Start (`#followBrowsedCursor`). Returns false when nothing moved (a
+   * (U95) arrives here through Start (`#followBrowsedCursor`). `keepMarks`: going to one of the last
+   * pass's mistakes keeps its marks on the score (U227). Returns false when nothing moved (a
    * scored attempt keeps its passage start, P6).
    */
-  seekPosition(position: Rational): boolean {
+  seekPosition(position: Rational, { keepMarks = false }: { readonly keepMarks?: boolean } = {}): boolean {
     const now = this.#deps.clock()
-    this.#clearCorrections()
+    if (keepMarks) this.#stopSnippet()
+    else this.#clearCorrections()
     // Memorize: a seek in free reading keeps what was played shown when it lands inside it (a step
     // back to find one's place, U175); any other covers the score again from the new cursor.
     if (this.#sel.range === null && this.#engine.mode === 'reading') this.#memoryAnchor.seek()
@@ -3975,6 +3977,8 @@ export class PracticeSession {
   #onRecord(record: AttemptRecord): void {
     // A lead-in only leads into the attempt: nothing read in it is recorded.
     if (record.kind === 'reading' && this.#leadInKeys.has(passageKey(record.context.passage))) return
+    // O(1): merged into the next debounced write of the piece.
+    this.#deps.piece.save({ practicedAt: Math.round((this.#deps.timeOrigin ?? 0) + this.#deps.clock()) })
     // Memorize: bars replayed while shown, after a step back (U175), are no evidence of memory.
     const replayed = this.#replayedTraversals
     if (record.context.memory && record.measures.some((t) => replayed.has(t))) {
@@ -4229,20 +4233,18 @@ export class PracticeSession {
           if (this.#correctionsVisible) this.#strip?.setCorrections?.(this.#corrections)
         }
       }
+      const strict = record.context.transport === 'strict'
+      const outcomes = record.groups ?? []
       const rough = pending.repeat
         ? null
-        : roughPassage(
-            record.groups ?? [],
-            pending.timeline,
-            this.#model.occurrences.length,
-            record.context.transport === 'strict',
-            peekedGroups(record),
-          )
-      if (found.length > 0 || rough) {
+        : roughPassage(outcomes, pending.timeline, this.#model.occurrences.length, strict, peekedGroups(record))
+      const places = mistakePlaces(outcomes, pending.timeline, strict)
+      if (found.length > 0 || rough || places.length > 0) {
         this.#lastResult = {
           ...result,
           ...(found.length > 0 ? { repeatedMistakes: found } : {}),
           ...(rough ? { rough } : {}),
+          ...(places.length > 0 ? { mistakePlaces: places } : {}),
         }
       }
     }

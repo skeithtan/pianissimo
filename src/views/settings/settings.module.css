@@ -392,13 +392,7 @@
   padding-left: var(--space-5);
 }
 
-.language {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-  font-weight: 600;
-}
-.language select {
+.select {
   max-width: 100%;
   width: fit-content;
   min-height: var(--touch);
@@ -408,6 +402,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
   font: inherit;
+  font-weight: 600;
 }
 
 /* Cover the notes you know (U201): a staff per clef, and the band over the notes left plain. */
@@ -514,8 +509,11 @@
     flex-wrap: wrap;
   }
   .setting > .settingHead {
-    flex: 1 1 240px;
+    flex: 1 1 200px;
     min-width: 0;
+  }
+  .setting > .settingHead:not(:has(.settingHelp)) {
+    flex-basis: auto;
   }
   .setting > :not(.settingHead) {
     flex: none;

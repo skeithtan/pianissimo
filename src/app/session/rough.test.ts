@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_CORE_BARS } from '../../core/history'
 import type { GroupOutcome } from '../../core/model/practice'
-import { roughPassage } from './rough'
+import { rat } from '../../core/music/rational'
+import { mistakePlaces, roughPassage } from './rough'
 
 const PIECE = 30
 /** Two groups per bar. */
@@ -30,6 +31,32 @@ function run(
   return out
 }
 const rough = (outcomes: readonly GroupOutcome[], strict = false) => roughPassage(outcomes, timeline, PIECE, strict)
+
+describe('mistakePlaces (U227)', () => {
+  const placed = {
+    groups: Array.from({ length: 8 }, (_, i) => ({ occ: i >> 1, position: rat(i, 2) })),
+  } as unknown as Parameters<typeof mistakePlaces>[1]
+
+  it('is the first wrong or missed group of each bar', () => {
+    const outcomes = [
+      outcome(1, { wrongAttacks: 1 }),
+      outcome(4, { missed: true }),
+      outcome(5, { wrongAttacks: 2 }),
+      outcome(6, { lateMs: 900 }),
+      outcome(99, { wrongAttacks: 1 }),
+    ]
+    expect(mistakePlaces(outcomes, placed, false)).toEqual([
+      { occ: 0, position: 0.5 },
+      { occ: 2, position: 2 },
+    ])
+  })
+
+  it('in Keep time leaves out a right key pressed too early', () => {
+    const early = [outcome(2, { wrongAttacks: 1, earlyAttacks: 1 })]
+    expect(mistakePlaces(early, placed, true)).toEqual([])
+    expect(mistakePlaces(early, placed, false)).toHaveLength(1)
+  })
+})
 
 describe('roughPassage (U142)', () => {
   it('is the heaviest run of adjacent rough bars, with a context bar on each side', () => {

@@ -46,7 +46,8 @@ validated on restore: finite, goal in [0.05, 10], step in (0, 1]; `newPieceRecor
 `rhythm?` (older records only: Keep time was on; never written, validated on restore),
 `repeatOpen?` (Repeat mode was on when the piece was last practiced, DECISIONS U98: Practice
 reopens it over `lastPassage`; a boolean, absent on older records = closed, validated on restore;
-`newPieceRecord` leaves it absent), `tile?` (which of the Library's grounds is the piece's, DECISIONS
+`newPieceRecord` leaves it absent), `practicedAt?` (when bars were last recorded as played, DECISIONS
+U226: the Library's Continue card is the latest; a merge keeps the later one), `tile?` (which of the Library's grounds is the piece's, DECISIONS
 U224: an integer from 0, saved once the Library has shown the piece, kept by a restore). Attempt
 records with `context.transport` 'strict' (Keep time) restore like any other. A `savedPassages`
 key left by records written before 2026-10-31 is ignored.

@@ -25,6 +25,25 @@ describe('Library continuation', () => {
     expect(continuingPiece([unopened, resume, loop])).toBe(resume)
   })
 
+  it('features the piece played last, also once it was finished (U226)', () => {
+    const pkg = makePackage()
+    const resume = makePiece(pkg, {
+      id: 'resume',
+      practicedAt: 100,
+      resume: { occ: 2, position: rat(2), hands: 'both', multiplier: 1, savedAt: 10 },
+    })
+    const finished = makePiece(pkg, { id: 'finished', practicedAt: 200, resume: null })
+    expect(continuingPiece([resume, finished])).toBe(finished)
+    expect(continuationContext(finished, pkg.model)).toBe('From the start · both hands')
+  })
+
+  it('does not take the place saved by opening a piece for practice', () => {
+    const opened = makePiece(makePackage(), {
+      resume: { occ: 0, position: rat(0), hands: 'both', multiplier: 1, savedAt: 10 },
+    })
+    expect(continuingPiece([opened])).toBeUndefined()
+  })
+
   it('uses printed bar numbers and pass numbers for a repeated passage', () => {
     const pkg = makePackage()
     const score = {

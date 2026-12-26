@@ -84,9 +84,7 @@ export function LabelsSection() {
         />
       </Reveal>
       <Help>
-        {msg(
-          'Visible note names count as assistance in your practice results. Changing them during a scored attempt interrupts that attempt.',
-        )}
+        {msg('Note names never keep a pass from being clean. Changing them during a scored pass interrupts it.')}
       </Help>
     </Group>
   )

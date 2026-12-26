@@ -2,7 +2,8 @@ import { msg } from '../../i18n/messages'
 /**
  * First-time piano setup in the Library (DECISIONS U149): one card while no piano is connected and
  * none is remembered. Connect asks for access and takes the only piano, lists several, or says
- * plainly what is missing; the first key ends it. The piano setup stays behind More help.
+ * plainly what is missing; the first key ends it. Where the browser already refuses, Connect could
+ * only fail: the card says so from the start (U226). The piano setup stays behind More help.
  */
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { getFeatures } from '../../app/features'
@@ -40,6 +41,8 @@ export function ConnectPiano({ service, folded = false }: { service: MidiService
 
   const pianos = snap.inputs.filter((p) => p.state === 'connected')
   const connected = snap.input?.connected === true
+  // Known without asking: a refusal is remembered by the browser, and so is a failed start.
+  const refused = snap.access === 'denied' || snap.access === 'error' || snap.permission === 'denied'
   const look = async () => {
     setStep('looking')
     const granted = await service.connectOnBoot()
@@ -53,6 +56,7 @@ export function ConnectPiano({ service, folded = false }: { service: MidiService
   // A piano plugged in, or access given in the piano setup, answers the card where it is.
   useEffect(() => {
     if (step === 'several' && pianos.length === 0) setStep('none')
+    if (step === 'offer' && refused) setStep('blocked')
     if ((step === 'none' && pianos.length > 0) || (step === 'blocked' && snap.access === 'granted')) void look()
   }, [step, snap])
 
@@ -82,18 +86,24 @@ export function ConnectPiano({ service, folded = false }: { service: MidiService
     blocked:
       snap.access === 'error'
         ? msg('The browser could not look for a piano. Reload the page and try again.')
-        : msg('The browser is blocking your piano. Allow it for this site in the browser’s settings.'),
+        : msg('Allow it in the browser’s settings, or open any piece to listen and read.'),
     check: msg('Play any key to check it.'),
     ready: '',
     done: '',
   }
+  const title =
+    step === 'ready'
+      ? msg('Your piano is ready.')
+      : step === 'blocked' && snap.access !== 'error'
+        ? msg('MIDI is blocked for this site')
+        : msg('Connect your piano')
   return (
     // The live region stays in the page, so what appears in it is announced.
     <div class={styles.foldSlot} aria-live="polite">
       <Reveal show={show && !folded}>
         <section class={styles.connect} data-testid="connect-piano" aria-labelledby="connect-piano">
           <div>
-            <h2 id="connect-piano">{step === 'ready' ? msg('Your piano is ready.') : msg('Connect your piano')}</h2>
+            <h2 id="connect-piano">{title}</h2>
             {text[step] ? <p>{text[step]}</p> : null}
           </div>
           <div class={styles.connectActions}>
@@ -118,7 +128,11 @@ export function ConnectPiano({ service, folded = false }: { service: MidiService
                 </Button>
               ))
             ) : step === 'blocked' ? (
-              help
+              snap.access === 'error' ? (
+                help
+              ) : (
+                <Button onClick={openConnection}>{msg('Show me how')}</Button>
+              )
             ) : null}
           </div>
         </section>

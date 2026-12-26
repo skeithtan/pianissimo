@@ -2,7 +2,7 @@ import type { Hand } from '../../core/model/score'
 import { MIDI_MAX_PIANO, MIDI_MIN_PIANO } from '../../core/music/pitch'
 import type { KeyRange } from './layout'
 
-/** The whole 88-key piano, A0–C8 (DECISIONS U15): the guide never shows a sub-range. */
+/** The whole 88-key piano, A0–C8 (DECISIONS U15). A phone has a window on it (U228, `keyWindow.ts`). */
 export const PIANO: KeyRange = { low: MIDI_MIN_PIANO, high: MIDI_MAX_PIANO }
 
 /** Note-name labels stack in up to this many lanes above the keys; the area is always reserved. */
@@ -27,6 +27,10 @@ export function keysTop(labels: boolean): number {
 export const MIN_KEYS_HEIGHT = 52
 export const MAX_KEYS_HEIGHT = 96
 export const BLACK_KEY_RATIO = 0.62
+
+/** The small whole piano over a phone's window, and its distance from the screen's sides (px). */
+export const LOCATOR_HEIGHT = 9
+export const LOCATOR_INSET = 12
 
 /** White keys narrower than this show only middle C as a landmark (C1…C8 would collide). */
 export const ALL_LANDMARKS_MIN_WHITE = 14

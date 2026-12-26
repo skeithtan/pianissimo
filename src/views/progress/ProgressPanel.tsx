@@ -7,8 +7,9 @@ import { messageLanguage, msg } from '../../i18n/messages'
  * have their own sheet (U164). It starts nothing and opens no screen: what a suggestion's button does is
  * its caller's.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { PieceHistory, Suggestion } from '../../core/history'
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
+import type { Suggestion } from '../../core/history'
+import { progressMap, type MapBar } from '../../core/history/progressMap'
 import type { PianissimoStorage } from '../../core/storage'
 import { Button } from '../../ui/controls'
 import { Icon } from '../../ui/icons'
@@ -22,11 +23,13 @@ import { PieceSuggestionsModel, SuggestionList } from '../shared/suggestions'
 import type { PracticeTarget } from '../shared/suggestions/pieceSuggestions'
 import { PassageDrawing } from '../shared/suggestions/PassageDrawing'
 import type { ScoreModel } from '../../core/model/score'
-import { ProgressMap } from './ProgressMap'
+import { ProgressMap, barTarget } from './ProgressMap'
 import styles from './progress.module.css'
 
 /** Contexts listed before "Show all". */
 const INITIAL_GROUPS = 5
+/** Bars offered while no suggestion is active. */
+const SHAKY_BARS = 3
 
 export interface ProgressPanelProps {
   readonly pieceId: string
@@ -44,7 +47,18 @@ export function ProgressPanel({ pieceId, storage, onPractice, onOpenSettings }: 
       const s = await storage()
       const [piece, history] = await Promise.all([s.getPiece(pieceId), s.loadPieceHistory(pieceId)])
       const pkg = piece ? await s.getPackage(piece.scoreVersionId) : undefined
-      return piece && pkg ? { model: pkg.model, scoreVersionId: piece.scoreVersionId, history } : null
+      if (!piece || !pkg) return null
+      const { occurrences } = pkg.model
+      const flagged = history.suggestions.filter(
+        (s) => s.status === 'active' && s.context.scoreVersionId === piece.scoreVersionId,
+      )
+      return {
+        model: pkg.model,
+        bars: progressMap(history, piece.scoreVersionId, occurrences),
+        flagged: new Set(
+          flagged.flatMap((s) => occurrences.slice(s.coreFrom, s.coreTo + 1).map((o) => o.sourceMeasure)),
+        ),
+      }
     }
     // Without it the panel is as it is for a piece whose score is missing: suggestions and passes.
     void load().then(
@@ -55,12 +69,13 @@ export function ProgressPanel({ pieceId, storage, onPractice, onOpenSettings }: 
       live = false
     }
   }, [pieceId, storage])
+  const loaded = score === 'loading' ? null : score
   return (
     <div class={styles.panel}>
       <WorkOnNext
         pieceId={pieceId}
         storage={storage}
-        model={score === 'loading' ? null : (score?.model ?? null)}
+        score={loaded}
         onPractice={onPractice}
         onOpenSettings={onOpenSettings}
       />
@@ -74,24 +89,25 @@ export function ProgressPanel({ pieceId, storage, onPractice, onOpenSettings }: 
           )}
         </section>
       ) : null}
-      <PastPasses pieceId={pieceId} storage={storage} />
+      <PastPasses pieceId={pieceId} storage={storage} mapped={loaded?.bars.some((bar) => bar.passes > 0) ?? false} />
     </div>
   )
 }
 
 interface Score {
   readonly model: ScoreModel
-  readonly scoreVersionId: string
-  readonly history: PieceHistory
+  readonly bars: readonly MapBar[]
+  /** Printed bars a stored suggestion is about: with no suggestion in the list, all put off with Not now. */
+  readonly flagged: ReadonlySet<number>
 }
 
 function WorkOnNext({
   pieceId,
   storage,
-  model,
+  score,
   onPractice,
   onOpenSettings,
-}: ProgressPanelProps & { model: ScoreModel | null }) {
+}: ProgressPanelProps & { score: Score | null }) {
   const suggestions = useMemo(
     () => new PieceSuggestionsModel({ getStorage: storage }, pieceId),
     [pieceId, storage, messageLanguage()],
@@ -119,6 +135,7 @@ function WorkOnNext({
       </section>
     )
   const off = state.globallyDisabled
+  const shaky = score?.bars.filter((bar) => bar.mistakes > 0 && !score.flagged.has(bar.sourceMeasure)) ?? []
   const turn = (disabled: boolean) => {
     setError(false)
     suggestions.setDisabled(disabled).catch(() => setError(true))
@@ -137,7 +154,10 @@ function WorkOnNext({
         onDisableSuggestions={() => turn(true)}
         {...(off ? {} : { onEnableSuggestions: () => turn(false) })}
         disableLabel={msg('Turn off suggestions for this piece')}
-        {...(model ? { renderPreview: (s: Suggestion) => <PassageDrawing suggestion={s} model={model} /> } : {})}
+        {...(score ? { renderPreview: (s: Suggestion) => <PassageDrawing suggestion={s} model={score.model} /> } : {})}
+        {...(score && shaky.length > 0
+          ? { nothing: <ShakyBars {...score} shaky={shaky} onPractice={onPractice} /> }
+          : {})}
       />
       {off ? (
         <p class={styles.muted}>
@@ -152,7 +172,47 @@ function WorkOnNext({
   )
 }
 
-function PastPasses({ pieceId, storage }: Pick<ProgressPanelProps, 'pieceId' | 'storage'>) {
+/**
+ * With no suggestion to show, the bars the map marks with a mistake (U226): up to three, those wrong
+ * most often, in the piece's order. Each is practiced as from the map.
+ */
+function ShakyBars({
+  model,
+  bars,
+  flagged,
+  shaky,
+  onPractice,
+}: Score & { shaky: readonly MapBar[] } & Pick<ProgressPanelProps, 'onPractice'>) {
+  const id = useId()
+  const shown = new Set([...shaky].sort((a, b) => b.mistakes - a.mistakes).slice(0, SHAKY_BARS))
+  return (
+    <>
+      <p class={styles.muted} id={id}>
+        {flagged.size > 0 || shaky.some((bar) => bar.mistakes > 1)
+          ? msg('The latest mistakes were here:')
+          : msg('No mistake has repeated yet. The latest ones were here:')}
+      </p>
+      <div class={styles.shaky} role="group" aria-labelledby={id}>
+        {shaky
+          .filter((bar) => shown.has(bar))
+          .map((bar) => (
+            <Button key={bar.sourceMeasure} onClick={() => onPractice(barTarget(bar, model, bars))}>
+              {msg('Bar {0}', model.occurrences[bar.occ]!.number)}
+            </Button>
+          ))}
+      </div>
+    </>
+  )
+}
+
+function PastPasses({
+  pieceId,
+  storage,
+  mapped,
+}: Pick<ProgressPanelProps, 'pieceId' | 'storage'> & {
+  /** The map above shows passes, which this list may not have (U142). */
+  mapped: boolean
+}) {
   const [data, setData] = useState<ResultsData | 'loading' | 'error'>('loading')
   const [reload, setReload] = useState(0)
   const [all, setAll] = useState(false)
@@ -203,7 +263,13 @@ function PastPasses({ pieceId, storage }: Pick<ProgressPanelProps, 'pieceId' | '
           </div>
         </>
       ) : groups.length === 0 ? (
-        <p class={styles.muted}>{msg('No passes yet.')}</p>
+        <p class={styles.muted}>
+          {mapped
+            ? msg(
+                'Full passes count in the map above. Repeat a few bars, and each pass of them is listed here to compare.',
+              )
+            : msg('No passes yet.')}
+        </p>
       ) : (
         <Reveal show={unfolded}>
           <ul class={styles.groups}>

@@ -34,6 +34,7 @@ export function Step({
   status,
   lead,
   problem,
+  settled,
   children,
 }: {
   id: StepId
@@ -43,6 +44,8 @@ export function Step({
   lead?: ComponentChildren
   /** The body says what is wrong: the number, the edge and a status pill do not repeat it (U198). */
   problem?: boolean
+  /** The tick and the body already say how it stands: no status pill (U226). */
+  settled?: boolean
   children: ComponentChildren
 }) {
   const tone = problem ? 'todo' : status.tone
@@ -62,7 +65,7 @@ export function Step({
           </h4>
           {lead && !problem ? <p class={styles.lead}>{lead}</p> : null}
         </div>
-        {problem ? null : <StatusPill status={status} />}
+        {problem || settled ? null : <StatusPill status={status} />}
       </header>
       <div class={styles.stepBody}>{children}</div>
     </section>
@@ -106,8 +109,9 @@ export function Callout({
 }
 
 /**
- * Inputs or outputs as a radio list of large cards. A remembered port is tagged; a selected port
- * that disconnected stays listed so the learner sees what went away.
+ * Inputs or outputs as a radio list of large cards. The remembered port is tagged while another one is
+ * chosen (choosing a port remembers it); a selected port that disconnected stays listed so the learner
+ * sees what went away.
  */
 export function PortList({
   label,
@@ -132,9 +136,7 @@ export function PortList({
   const rows: { id: string | null; title: string; meta: string; connected: boolean }[] = ports.map((p) => ({
     id: p.id,
     title: p.name,
-    meta: [p.manufacturer, p.state === 'connected' ? msg('Connected') : msg('Disconnected')]
-      .filter(Boolean)
-      .join(' · '),
+    meta: [p.manufacturer, p.state === 'connected' ? null : msg('Disconnected')].filter(Boolean).join(' · '),
     connected: p.state === 'connected',
   }))
   if (selected && !ports.some((p) => p.id === selected.id)) {
@@ -159,7 +161,7 @@ export function PortList({
               <span class={styles.portName}>{row.title}</span>
               {row.meta ? <span class={styles.portMeta}>{row.meta}</span> : null}
             </span>
-            {row.id !== null && row.title === rememberedName ? (
+            {row.id !== null && !checked && row.title === rememberedName ? (
               <span class={styles.tag}>{msg('Remembered')}</span>
             ) : null}
           </label>

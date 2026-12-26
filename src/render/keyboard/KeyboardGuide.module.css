@@ -27,6 +27,42 @@
   overflow: visible;
 }
 
+/* A phone's window (U228): the whole piano slides behind it. */
+.measure[data-windowed] {
+  overflow: hidden;
+}
+.measure[data-windowed] > .board {
+  max-width: none;
+  will-change: transform;
+  transition: transform var(--dur-slow) var(--ease-standard);
+}
+.locator {
+  display: block;
+  margin: 8px auto 0;
+  overflow: visible;
+}
+.locatorKeys {
+  opacity: 0.45;
+}
+.locatorMark {
+  fill: var(--kb-hand);
+}
+.locatorMark[data-state='accepted'] {
+  fill: var(--color-accepted);
+}
+.locatorMark[data-state='held'] {
+  fill: var(--kb-neutral);
+}
+.locatorMark[data-state='wrong'] {
+  fill: var(--color-wrong);
+}
+.locatorView {
+  fill: none;
+  stroke: var(--fg-muted);
+  stroke-width: 1.5;
+  transition: transform var(--dur-slow) var(--ease-standard);
+}
+
 .root [data-hand='R'] {
   --kb-hand: var(--color-right-hand);
 }
@@ -157,7 +193,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar {
+  .bar,
+  .measure[data-windowed] > .board,
+  .locatorView {
     transition: none;
   }
 }

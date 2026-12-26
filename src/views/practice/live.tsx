@@ -46,6 +46,9 @@ export function OverviewBar({
   const measures = useMemo(() => overviewMeasures(model), [model, messageLanguage()])
   const notes = useMemo(() => overviewNotes(model, measures), [model, measures])
   const memorize = useStoreValue(session.ui, (u) => u.mode === 'memorize')
+  // As long as the marks on the score, whose counterpart they are (U227); Memorize has its map alone.
+  const places = useStoreValue(session.ui, (u) => (u.corrections > 0 && !memorize ? u.lastResult?.mistakePlaces : null))
+  const bars = places?.map((place) => barLabel(model, place.occ)) ?? []
   const map = useMemo<OverviewMapSource>(
     () => ({ get: () => session.memoryMap.get(), subscribe: (fn) => session.memoryMap.subscribe(fn) }),
     [session],
@@ -73,6 +76,17 @@ export function OverviewBar({
           session.seek(occ)
           view.current?.returnToCurrent()
         }}
+        {...(places
+          ? {
+              marks: places,
+              marksText:
+                bars.length === 1 ? msg('Mistakes in bar {0}', bars[0]!) : msg('Mistakes in bars {0}', bars.join(', ')),
+              onMark: (occ: number) => {
+                session.seek(occ, { keepMarks: true })
+                view.current?.returnToCurrent()
+              },
+            }
+          : {})}
         onLoopChange={(next) => session.setSelection({ range: next })}
         describe={(occ, count) => msg('Bar {0} of {1}', barLabel(model, occ), count)}
       />
@@ -162,7 +176,7 @@ export function StageCue({ session }: { session: PracticeSession }) {
  * The keyboard guide in a slot that slides open and closed (its grid row animates 0fr ↔ 1fr), so
  * the stage above follows smoothly. The guide stays mounted while the slot closes and fades out
  * at the same time (`useFadePresence`); a closed slot holds nothing. On a phone-size screen the
- * guide is the keys and their highlights alone, no note names (DECISIONS U75); a phone on its
+ * guide is about three octaves of keys and their highlights, no note names (DECISIONS U75, U228); a phone on its
  * side has no guide at all, whatever the setting: the score gets every pixel of height (U80).
  */
 export function GuidePanel({
@@ -192,6 +206,7 @@ export function GuidePanel({
               fadeMs={fadeMs}
               naming={naming}
               labels={!phone}
+              windowed={phone}
             />
           </section>
         ) : null}

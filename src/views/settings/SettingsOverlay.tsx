@@ -125,11 +125,7 @@ function Panel({ features }: { features: FeatureReport }) {
   const body: Readonly<Record<SettingsTab, ComponentChildren>> = {
     reading: <ReadingPanel />,
     piano: <PianoPanel shown={active === 'piano'} features={features} />,
-    app: (
-      <div class={styles.part}>
-        <AppSection />
-      </div>
-    ),
+    app: <AppSection />,
     data: <DataPanel features={features} />,
   }
 

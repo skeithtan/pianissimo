@@ -80,7 +80,7 @@ test.describe('practice', () => {
   test('wrong note flash, scored completion and the result card', async ({ page, browserName }, info) => {
     await seedPiece(page)
     await openSeededPractice(page)
-    await expect(page.getByText('Connected', { exact: false }).first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: /^MIDI status: Connected/ })).toBeVisible({ timeout: 15_000 })
 
     await loopWholePiece(page)
     await page.getByRole('button', { name: 'Start', exact: true }).click()

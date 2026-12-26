@@ -100,6 +100,7 @@ export function pieceProblem(v: unknown): string | null {
     ['mode', v['mode'] === undefined || isOneOf(v['mode'], PRACTICE_MODES)],
     ['rhythm', v['rhythm'] === undefined || isBool(v['rhythm'])],
     ['repeatOpen', v['repeatOpen'] === undefined || isBool(v['repeatOpen'])],
+    ['practicedAt', v['practicedAt'] === undefined || isNum(v['practicedAt'])],
     ['tile', v['tile'] === undefined || (isInt(v['tile']) && (v['tile'] as number) >= 0)],
   ])
 }

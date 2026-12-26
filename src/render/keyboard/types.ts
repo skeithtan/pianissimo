@@ -40,5 +40,10 @@ export interface KeyboardGuideProps {
    * phone-size screen, DECISIONS U75): highlights only, and the panel is just the keys.
    */
   readonly labels?: boolean | undefined
+  /**
+   * About three octaves around the keys to play instead of the whole piano, with a small whole one
+   * over them (a phone, DECISIONS U228). Default false.
+   */
+  readonly windowed?: boolean | undefined
   readonly class?: string | undefined
 }

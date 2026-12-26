@@ -408,10 +408,6 @@
   container-type: inline-size;
   gap: var(--space-4);
 }
-.summaryHead h3 {
-  font-size: var(--text-xl);
-  overflow-wrap: anywhere;
-}
 .section {
   display: grid;
   gap: var(--space-3);

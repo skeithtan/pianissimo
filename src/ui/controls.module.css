@@ -158,9 +158,11 @@
   min-height: var(--touch);
   cursor: pointer;
 }
+/* A setting's name weighs the same beside a switch as beside any other control (U226). */
 .toggleText {
   display: flex;
   flex-direction: column;
+  font-weight: 600;
 }
 /* A picture has its own row, under the words and the switch. */
 .toggleRow:has(> .toggleExample) {
@@ -178,6 +180,7 @@
 .toggleText small {
   color: var(--fg-muted);
   font-size: var(--text-xs);
+  font-weight: 400;
 }
 .toggle {
   appearance: none;

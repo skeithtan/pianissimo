@@ -145,6 +145,14 @@ describe('record validators', () => {
     }
   })
 
+  it('accept when a piece was last played or nothing (older records, DECISIONS U226)', () => {
+    expect(pieceProblem(set(piece, { practicedAt: 1_000 }))).toBeNull()
+    expect('practicedAt' in piece).toBe(false)
+    for (const practicedAt of ['today', null]) {
+      expect(pieceProblem(set(piece, { practicedAt }))).toBe('practicedAt is missing or invalid')
+    }
+  })
+
   it("accept a piece's color or none (older records, DECISIONS U224), and reject anything else", () => {
     expect(pieceProblem(set(piece, { tile: 3 }))).toBeNull()
     expect('tile' in piece).toBe(false)

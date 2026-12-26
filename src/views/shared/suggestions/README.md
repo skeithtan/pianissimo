@@ -22,9 +22,10 @@ what Practice these bars opens from the Library.
 | `title?: string` | Section title (default "Suggested practice"). |
 | `onPractice(s)` | **Practice these bars.** Repeat over `s.passage` with `s.hands` and `s.multiplier`; never start automatically (spec). |
 | `onDismiss?(s)` | "Not now": dismiss for this session (`sessionDismissals.dismiss(s.id)`, then reload). Button hidden when omitted. |
-| `onDisableSuggestions?()` | "Turn off suggestions" footer button (hidden when omitted or while disabled). |
+| `onDisableSuggestions?()` | "Turn off suggestions" footer button (hidden when omitted, while disabled and with no suggestion in the list, U226). |
 | `onEnableSuggestions?()` | "Turn on suggestions" in the disabled state. Omit when the switch is the global Settings one (the caller can show a link to Settings instead). |
 | `disableLabel?` | Wording of the disable button, e.g. "Turn off suggestions for this piece". |
+| `nothing?` | What stands where the list would while there is no suggestion (default "Nothing to work on right now."). Progress offers the map's bars with a mistake lately (U226). |
 | `renderPreview?(s)` | Optional slot for the small notation preview the spec asks for. Rendered on `--score-paper`; Progress does not use it yet (a preview needs a cached `PreparedLayout`, see WP9 item 2). |
 
 `SuggestionCard` is exported too (one `<li>` with the same props per suggestion) for callers that

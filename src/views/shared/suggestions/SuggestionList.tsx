@@ -32,12 +32,14 @@ export interface SuggestionListProps {
   readonly onPractice: (suggestion: Suggestion) => void
   /** "Dismiss for this session". Omit to hide the button. */
   readonly onDismiss?: (suggestion: Suggestion) => void
-  /** "Turn off suggestions". Omit to hide the button. */
+  /** "Turn off suggestions", under the suggestions it would hide. Omit to hide the button. */
   readonly onDisableSuggestions?: () => void
   /** Shown instead of the list while `disabled`. Omit to hide the button. */
   readonly onEnableSuggestions?: () => void
   /** Wording of the disable button, e.g. "Turn off suggestions for this piece". */
   readonly disableLabel?: string
+  /** What stands where the list would while there is no suggestion (default: a line saying so). */
+  readonly nothing?: ComponentChildren
   /** Optional small notation preview for a suggestion (spec: "a small notation preview"). */
   readonly renderPreview?: (suggestion: Suggestion) => ComponentChildren
 }
@@ -202,6 +204,7 @@ export function SuggestionList({
   onDisableSuggestions,
   onEnableSuggestions,
   disableLabel,
+  nothing,
   renderPreview,
 }: SuggestionListProps) {
   const titleId = useId()
@@ -223,9 +226,11 @@ export function SuggestionList({
           {onEnableSuggestions ? <Button onClick={onEnableSuggestions}>{msg('Turn on suggestions')}</Button> : null}
         </div>
       ) : suggestions.length === 0 ? (
-        <p class={styles.none} data-state="none">
-          {msg('Nothing to work on right now.')}
-        </p>
+        (nothing ?? (
+          <p class={styles.none} data-state="none">
+            {msg('Nothing to work on right now.')}
+          </p>
+        ))
       ) : (
         <ul class={styles.cards}>
           {suggestions.map((s) => (
@@ -256,7 +261,7 @@ export function SuggestionList({
         </details>
       ) : null}
 
-      {!disabled && onDisableSuggestions ? (
+      {!disabled && suggestions.length > 0 && onDisableSuggestions ? (
         <div class={styles.footer}>
           <Button variant="ghost" onClick={onDisableSuggestions}>
             {disableLabel ?? msg('Turn off suggestions')}

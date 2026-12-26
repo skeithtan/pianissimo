@@ -42,41 +42,46 @@ const HAND_OPTIONS = [
   { value: 'R', label: 'Right hand' },
 ] as const
 
+interface SummaryProps {
+  readonly model: ScoreModel
+  readonly summary: Summary
+  readonly draft: ReviewDraft
+  readonly gate: ReviewGate
+  readonly onDraft: (next: ReviewDraft) => void
+}
+
+/** A stored piece's hands and tempo (L5): only what can change, every voice's hand control open. */
+export function StoredReviewView({ tempoEntry, ...props }: SummaryProps & { readonly tempoEntry: boolean }) {
+  return (
+    <div class={styles.summary}>
+      <HandsSection summary={props.summary} draft={props.draft} onDraft={props.onDraft} editHands />
+      <TempoSection {...props} tempoEntry={tempoEntry} />
+    </div>
+  )
+}
+
+/** The import's summary: the useful facts first, the full report on demand. */
 export function ImportSummaryView({
   model,
   summary,
   draft,
   gate,
   onDraft,
-  tempoEntry = !summary.tempo.present,
-  editHands = false,
-  compact = false,
   children,
-}: {
-  model: ScoreModel
-  summary: Summary
-  draft: ReviewDraft
-  gate: ReviewGate
-  onDraft: (next: ReviewDraft) => void
-  /** The practice tempo is typed here (no tempo in the score; also when reviewing a stored piece). */
-  tempoEntry?: boolean
-  /** Show every voice's hand control from the start (reviewing a stored piece, L5). */
-  editHands?: boolean
-  /** Import starts with the useful facts; the full report remains available on demand. */
-  compact?: boolean
-  children?: ComponentChildren
-}) {
+}: SummaryProps & { readonly children?: ComponentChildren }) {
+  // The practice tempo is typed here: the score has none.
+  const tempoEntry = !summary.tempo.present
   const c = summary.counts
   const needsHands = !summary.handsConfirmed
   const assignedHands = handLines(summary.voices, draft.hands).filter((line) => line.notes > 0)
   const facts = <ScoreContents counts={c} />
-  const hands = <HandsSection summary={summary} draft={draft} onDraft={onDraft} editHands={editHands} />
+  const hands = <HandsSection summary={summary} draft={draft} onDraft={onDraft} />
   const tempo = (
     <TempoSection model={model} summary={summary} draft={draft} gate={gate} onDraft={onDraft} tempoEntry={tempoEntry} />
   )
   return (
-    <div class={styles.summary} data-compact={compact || undefined}>
-      <header class={compact ? importStyles.masthead : styles.summaryHead}>
+    <div class={styles.summary} data-compact>
+      <header class={importStyles.masthead}>
         <div>
           <h3>{summary.title}</h3>
           {summary.composer ? <p class={styles.composer}>{summary.composer}</p> : null}
@@ -88,113 +93,100 @@ export function ImportSummaryView({
             </p>
           )}
         </div>
-        {compact ? (
-          <dl class={importStyles.overview}>
-            {!needsHands ? (
-              <div>
-                <dt>{msg('Hands')}</dt>
-                <dd>
-                  {draft.duet ? (
-                    <svg
-                      width="26"
-                      height="22"
-                      viewBox="0 0 28 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="10" cy="8" r="3.6" />
-                      <path d="M3 20v-1a7 5 0 0 1 14 0v1M18 5a3.5 3.5 0 0 1 0 7m2 2c3 .5 5 2 5 5v1" />
-                    </svg>
-                  ) : (
-                    <Icon name="hand" size={20} />
-                  )}
-                  {draft.duet
-                    ? msg('Four hands')
-                    : assignedHands.length === 2
-                      ? msg('Both hands assigned')
-                      : assignedHands[0]?.hand === 'R'
-                        ? msg('Right hand assigned')
-                        : msg('Left hand assigned')}
-                </dd>
-              </div>
-            ) : null}
+        <dl class={importStyles.overview}>
+          {!needsHands ? (
             <div>
-              <dt>{msg('Bars')}</dt>
+              <dt>{msg('Hands')}</dt>
               <dd>
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3 5v14M21 5v14M18 5v14M3 5h18M3 19h18" />
-                  <path d="M3 8.5h15M3 12h15M3 15.5h15" stroke-width="1" />
-                </svg>
-                {c.measures === 1 ? msg('1 bar') : msg('{0} bars', c.measures)}
+                {draft.duet ? (
+                  <svg
+                    width="26"
+                    height="22"
+                    viewBox="0 0 28 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="10" cy="8" r="3.6" />
+                    <path d="M3 20v-1a7 5 0 0 1 14 0v1M18 5a3.5 3.5 0 0 1 0 7m2 2c3 .5 5 2 5 5v1" />
+                  </svg>
+                ) : (
+                  <Icon name="hand" size={20} />
+                )}
+                {draft.duet
+                  ? msg('Four hands')
+                  : assignedHands.length === 2
+                    ? msg('Both hands assigned')
+                    : assignedHands[0]?.hand === 'R'
+                      ? msg('Right hand assigned')
+                      : msg('Left hand assigned')}
               </dd>
             </div>
-            {!tempoEntry && summary.tempo.initial ? (
-              <div title={msg('Tempo from the score')}>
-                <dt>{msg('Tempo from the score')}</dt>
-                <dd
-                  class={importStyles.tempo}
-                  aria-label={`${msg(summary.tempo.initial.beatUnitName)} = ${formatBpm(summary.tempo.initial.beatBpm)}`}
-                >
-                  <BeatUnitIcon unit={summary.tempo.initial.beatUnit} />
-                  <span>= {formatBpm(summary.tempo.initial.beatBpm)}</span>
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : null}
+          ) : null}
+          <div>
+            <dt>{msg('Bars')}</dt>
+            <dd>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M3 5v14M21 5v14M18 5v14M3 5h18M3 19h18" />
+                <path d="M3 8.5h15M3 12h15M3 15.5h15" stroke-width="1" />
+              </svg>
+              {c.measures === 1 ? msg('1 bar') : msg('{0} bars', c.measures)}
+            </dd>
+          </div>
+          {!tempoEntry && summary.tempo.initial ? (
+            <div title={msg('Tempo from the score')}>
+              <dt>{msg('Tempo from the score')}</dt>
+              <dd
+                class={importStyles.tempo}
+                aria-label={`${msg(summary.tempo.initial.beatUnitName)} = ${formatBpm(summary.tempo.initial.beatBpm)}`}
+              >
+                <BeatUnitIcon unit={summary.tempo.initial.beatUnit} />
+                <span>= {formatBpm(summary.tempo.initial.beatBpm)}</span>
+              </dd>
+            </div>
+          ) : null}
+        </dl>
       </header>
       {children}
 
-      {compact ? (
-        <>
-          {summary.diagnostics.errors > 0 ? (
-            <ImportNotice blocking title={msg('This score needs a correction before it can be added.')}>
-              <ul>
-                {summary.diagnostics.list
-                  .filter((d) => d.severity === 'error')
-                  .map((d, i) => (
-                    <li key={i}>{formatDiagnostic(d, settings.value.naming)}</li>
-                  ))}
-              </ul>
-            </ImportNotice>
-          ) : null}
-          {needsHands ? hands : null}
-          {tempoEntry ? tempo : null}
-          {gate.canSave && !children ? (
-            <p class={importStyles.ready}>
-              <Icon name="check" size={18} />
-              {msg('Ready to open')}
-            </p>
-          ) : null}
-          <ImportIssues summary={summary} />
-          <ImportDetails>
-            {!needsHands ? hands : null}
-            {/* The header already gives a single tempo. */}
-            {!tempoEntry && summary.tempo.segments > 1 ? tempo : null}
-            {facts}
-            <ScoreChecks summary={summary} compact />
-          </ImportDetails>
-        </>
-      ) : (
-        <>
-          {facts}
-          {hands}
-          {tempo}
-          <ScoreChecks summary={summary} />
-        </>
-      )}
+      {summary.diagnostics.errors > 0 ? (
+        <ImportNotice blocking title={msg('This score needs a correction before it can be added.')}>
+          <ul>
+            {summary.diagnostics.list
+              .filter((d) => d.severity === 'error')
+              .map((d, i) => (
+                <li key={i}>{formatDiagnostic(d, settings.value.naming)}</li>
+              ))}
+          </ul>
+        </ImportNotice>
+      ) : null}
+      {needsHands ? hands : null}
+      {tempoEntry ? tempo : null}
+      {gate.canSave && !children ? (
+        <p class={importStyles.ready}>
+          <Icon name="check" size={18} />
+          {msg('Ready to open')}
+        </p>
+      ) : null}
+      <ImportIssues summary={summary} />
+      <ImportDetails>
+        {!needsHands ? hands : null}
+        {/* The header already gives a single tempo. */}
+        {!tempoEntry && summary.tempo.segments > 1 ? tempo : null}
+        {facts}
+        <ScoreChecks summary={summary} />
+      </ImportDetails>
     </div>
   )
 }
@@ -329,12 +321,13 @@ function HandsSection({
   summary,
   draft,
   onDraft,
-  editHands,
+  editHands = false,
 }: {
   summary: Summary
   draft: ReviewDraft
   onDraft: (d: ReviewDraft) => void
-  editHands: boolean
+  /** Every voice's control from the start, which says alone which hand plays it. */
+  editHands?: boolean
 }) {
   const ambiguous = summary.voices.filter((v) => v.ambiguous)
   const multiPart = summary.parts.length > 1
@@ -383,25 +376,27 @@ function HandsSection({
               )}
         </p>
       ) : null}
-      <ul class={review.handPair} aria-label={msg('Hands')}>
-        {handLines(summary.voices, draft.hands).map((line) => (
-          <li key={line.hand} data-hand={line.hand}>
-            <div class={review.handTitle}>
-              <Icon name={line.hand === 'R' ? 'hand' : 'handLeft'} size={22} />
-              <strong>{line.hand === 'R' ? msg('Right hand') : msg('Left hand')}</strong>
-              <span>{msg(line.notes === 1 ? '{0} note' : '{0} notes', number.format(line.notes))}</span>
-            </div>
-            <span class={review.assigned} aria-live="polite">
-              {line.voices ? line.voices[0]!.toUpperCase() + line.voices.slice(1) : msg('No voices')}
-            </span>
-            {crossStaff
-              .filter((v) => (draft.hands[v.key] ?? v.hand) === line.hand)
-              .map((v) => (
-                <StaffCrossing key={v.key} voice={v} staffCount={staffCount} multiPart={multiPart} />
-              ))}
-          </li>
-        ))}
-      </ul>
+      {editHands ? null : (
+        <ul class={review.handPair} aria-label={msg('Hands')}>
+          {handLines(summary.voices, draft.hands).map((line) => (
+            <li key={line.hand} data-hand={line.hand}>
+              <div class={review.handTitle}>
+                <Icon name={line.hand === 'R' ? 'hand' : 'handLeft'} size={22} />
+                <strong>{line.hand === 'R' ? msg('Right hand') : msg('Left hand')}</strong>
+                <span>{msg(line.notes === 1 ? '{0} note' : '{0} notes', number.format(line.notes))}</span>
+              </div>
+              <span class={review.assigned} aria-live="polite">
+                {line.voices ? line.voices[0]!.toUpperCase() + line.voices.slice(1) : msg('No voices')}
+              </span>
+              {crossStaff
+                .filter((v) => (draft.hands[v.key] ?? v.hand) === line.hand)
+                .map((v) => (
+                  <StaffCrossing key={v.key} voice={v} staffCount={staffCount} multiPart={multiPart} />
+                ))}
+            </li>
+          ))}
+        </ul>
+      )}
       <Reveal open={expanded} id={id}>
         {expanded || presence.mounted ? (
           <ul class={review.voices}>

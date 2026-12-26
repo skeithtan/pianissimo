@@ -215,7 +215,7 @@ Visible persistent labels count as note-name assistance, including labels expose
 
 Show a Synthesia-like keyboard with highlighted target keys and vertical bars aligned above them. In reading mode the bars wait at the playing line until the required keys are pressed. The guide follows score progress rather than moving past an unresolved note on a wall clock. Its note-name labels use the same accidental and enharmonic-simplification preferences as the score hints.
 
-Provide an enlarged view of the relevant pitch range and a small full-keyboard locator so distant octaves remain unambiguous. Distinguish left and right parts using both labels and color. Distinguish targets already played correctly from keys currently physically held. Keep an accepted target visibly completed after release until the group advances. Mark an incorrect played key visibly and preserve any marked roll direction.
+On a phone, provide an enlarged view of the relevant pitch range and a small full-keyboard locator so distant octaves remain unambiguous; larger screens show the whole keyboard. Distinguish left and right parts using both labels and color. Distinguish targets already played correctly from keys currently physically held. Keep an accepted target visibly completed after release until the group advances. Mark an incorrect played key visibly and preserve any marked roll direction.
 
 The panel must accommodate wide chords and low or high notes without hiding a required key. It must not introduce finger numbers unless the score supplies fingering or the user explicitly adds it.
 

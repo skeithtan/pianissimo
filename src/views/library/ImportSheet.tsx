@@ -282,7 +282,7 @@ function Review({
   }
   return (
     <div class={styles.flow}>
-      <ImportSummaryView model={pkg.model} summary={summary} draft={draft} gate={gate} onDraft={setDraft} compact>
+      <ImportSummaryView model={pkg.model} summary={summary} draft={draft} gate={gate} onDraft={setDraft}>
         {draft.duet ? (
           <DuetPicker
             importing

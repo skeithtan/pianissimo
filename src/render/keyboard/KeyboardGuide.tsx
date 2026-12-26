@@ -4,8 +4,10 @@ import { describeGuide } from './describe'
 import { KeyBars, KeyLabels, RollArrow } from './Highlights'
 import { KeyLayer, Landmarks } from './Keys'
 import { placeGuideLabels } from './labels'
+import { followKeys, NEAR_WHITES, PIANO_WHITES, type KeyWindow } from './keyWindow'
 import { buildLayout } from './layout'
-import { PIANO, boardHeight, keysHeight, keysTop } from './metrics'
+import { Locator } from './Locator'
+import { LOCATOR_INSET, PIANO, boardHeight, keysHeight, keysTop } from './metrics'
 import type { KeyboardGuideProps } from './types'
 import { useElementWidth } from './useElementWidth'
 import styles from './KeyboardGuide.module.css'
@@ -20,6 +22,10 @@ const FALLBACK_WIDTH = 640
  * letter. A marked roll shows as an arrow above the keys. With `labels` false (a phone-size
  * screen, DECISIONS U75) there are no names and no room reserved for them: the keys and their
  * bars alone, under the roll arrow's strip.
+ *
+ * With `windowed` (a phone, DECISIONS U228) the whole piano is still drawn, at the size that puts about
+ * three octaves in the panel, and slides behind it to the keys to play (`followKeys`): a transform,
+ * so the plain keys stay as they are. The keys' height is the same at every width of the window.
  *
  * Cheap to update on the iPad: the plain keys and landmarks are built once per width and passed
  * as the same elements on every update (Preact skips them), so an update only diffs the few
@@ -36,12 +42,18 @@ export function KeyboardGuide(props: KeyboardGuideProps) {
     fadeMs = DEFAULT_SETTINGS.hints.fadeMs,
     naming = DEFAULT_SETTINGS.naming,
     labels: showLabels = true,
+    windowed = false,
   } = props
 
   const measureRef = useRef<HTMLDivElement>(null)
   const width = Math.max(1, useElementWidth(measureRef, FALLBACK_WIDTH))
-  const layout = useMemo(() => buildLayout(PIANO, width), [width])
-  const height = keysHeight(layout.whiteWidth)
+  const followed = useRef<KeyWindow | null>(null)
+  followed.current = windowed ? followKeys(followed.current, keys) : null
+  const view = followed.current
+  const boardWidth = view ? (width * PIANO_WHITES) / view.count : width
+  const layout = useMemo(() => buildLayout(PIANO, boardWidth), [boardWidth])
+  const sizing = view ? width / NEAR_WHITES : layout.whiteWidth
+  const height = keysHeight(sizing)
   const top = keysTop(showLabels)
   const whites = useMemo(
     () => <KeyLayer layout={layout} height={height} top={top} black={false} />,
@@ -58,7 +70,7 @@ export function KeyboardGuide(props: KeyboardGuideProps) {
     () => keys.filter((k) => k.state === 'target' || k.state === 'accepted').map((k) => layout.centerX(k.midi)),
     [keys, layout],
   )
-  const board = boardHeight(layout.whiteWidth, showLabels)
+  const board = boardHeight(sizing, showLabels)
   const fade = `opacity ${fadeMs}ms ease`
 
   return (
@@ -76,13 +88,17 @@ export function KeyboardGuide(props: KeyboardGuideProps) {
         transition: visible ? fade : `${fade}, visibility 0s linear ${fadeMs}ms`,
       }}
     >
-      <div ref={measureRef} class={styles.measure}>
+      {view ? <Locator keys={keys} view={view} width={Math.max(1, width - 2 * LOCATOR_INSET)} /> : null}
+      <div ref={measureRef} class={styles.measure} data-windowed={view ? 'true' : undefined}>
         <svg
+          // A wider window is a new drawing, in place at once: only a move glides.
+          key={view?.count}
           class={styles.board}
           data-part="board"
-          width={width}
+          width={boardWidth}
           height={board}
-          viewBox={`0 0 ${width} ${board}`}
+          viewBox={`0 0 ${boardWidth} ${board}`}
+          style={view ? { transform: `translateX(${-view.start * layout.whiteWidth}px)` } : undefined}
           aria-hidden="true"
           focusable="false"
         >

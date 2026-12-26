@@ -177,8 +177,9 @@ describe('Piano step: input and live test (spec "MIDI input, output, and pedal c
     await settle()
     expect(settings.value.route).toMatchObject({ inputId: 'in-1', inputName: 'Digital Piano' })
     expect(connectionStatus.value).toMatchObject({ state: 'connected', inputName: 'Digital Piano' })
-    expect(rig.root.textContent).toContain('Listening to Digital Piano')
-    expect(rig.root.textContent).toContain('Remembered:')
+    expect(rig.root.textContent).toContain('Listening')
+    expect(section(rig.root, 'piano').textContent).toContain('Remembered on this device.')
+    expect(rig.root.textContent).not.toMatch(/\bConnected\b/u)
   })
 
   it('shows held keys with velocity, counts every event once and lists the last events', async () => {

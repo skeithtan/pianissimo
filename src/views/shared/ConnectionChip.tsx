@@ -1,8 +1,9 @@
 import { msg } from '../../i18n/messages'
 /**
- * MIDI connection status chip, driven by the `connectionStatus` signal. A dot, a short label and
- * the text itself carry the state (color is never the only cue). Tapping it opens Settings on Piano
- * and sound over the current view. Used by the app bar and by the Practice header.
+ * MIDI connection status chip, driven by the `connectionStatus` signal. A connected piano shows its
+ * dot and its name alone (U226); every other state is said in words, so color is never the only cue,
+ * and assistive technology always hears the state. Tapping it opens Settings on Piano and sound over
+ * the current view. Used by the app bar and by the Practice header.
  */
 import { connectionStatus, type ConnectionState, type ConnectionStatus } from '../../app/state'
 import { getFeatures } from '../../app/features'
@@ -21,7 +22,7 @@ const TONE: Readonly<Record<ConnectionState, Tone>> = {
   connected: 'good',
 }
 
-/** Short chip text for a status. */
+/** A status in a few words, as assistive technology hears it. */
 export function connectionLabel(status: ConnectionStatus): string {
   switch (status.state) {
     case 'unsupported':
@@ -48,6 +49,7 @@ export interface ConnectionChipProps {
 export function ConnectionChip({ onOpen = openConnection, dot = false, plain = false }: ConnectionChipProps) {
   const status = connectionStatus.value
   const label = connectionLabel(status)
+  const shown = status.state === 'connected' && status.inputName ? status.inputName : label
   return (
     <button
       type="button"
@@ -60,13 +62,13 @@ export function ConnectionChip({ onOpen = openConnection, dot = false, plain = f
       title={
         status.state === 'unsupported'
           ? (getFeatures().features.webMidi.explanation ?? label)
-          : msg(status.detail ?? label)
+          : msg(status.detail ?? shown)
       }
       aria-label={msg('MIDI status: {0}. Open Piano and sound', label)}
       onClick={onOpen}
     >
       <span class={pill.dot} data-status-dot aria-hidden="true" />
-      <span class={styles.text}>{label}</span>
+      <span class={styles.text}>{shown}</span>
     </button>
   )
 }

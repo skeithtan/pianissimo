@@ -78,14 +78,17 @@ describe('<ProgressPanel>', () => {
     click($(root, '[data-testid="past-passes"]'))
     expect($$(root, '[data-context]')).toHaveLength(1)
 
-    click(button(root, 'Not now'))
-    await until(() => $(root, '[data-suggestion]') === null)
-    expect($(root, '[data-state="none"]')).not.toBeNull()
     click(button(root, 'Turn off suggestions for this piece'))
     await until(() => $(root, '[data-state="disabled"]') !== null)
     expect((await storage.loadPieceHistory(piece.id)).disabled).toBe(true)
     click(button(root, 'Turn on suggestions'))
-    await until(() => $(root, '[data-state="disabled"]') === null)
+    await until(() => $(root, '[data-suggestion]') !== null)
+    click(button(root, 'Not now'))
+    await until(() => $(root, '[data-suggestion]') === null)
+    // Its bar is not offered again, and there is nothing to turn off (U226).
+    expect(byText(root, 'Nothing to work on right now.')).not.toBeNull()
+    expect(button(root, 'Bar 2')).toBeUndefined()
+    expect(button(root, 'Turn off suggestions for this piece')).toBeUndefined()
   })
 
   it('Work on next: points to Settings when suggestions are off there', async () => {
@@ -115,6 +118,10 @@ describe('<ProgressPanel>', () => {
     expect(bar.getAttribute('data-state')).toBe('shaky')
     expect(byLabel(root, 'Bar 3: Clean in its only pass')!.getAttribute('data-state')).toBe('clean')
     expect(byLabel(root, 'Bar 1: No full pass yet')!.getAttribute('data-state')).toBe('none')
+    // No suggestion yet: Work on next offers the bar itself (U226).
+    expect(root.textContent).toContain('No mistake has repeated yet. The latest ones were here:')
+    click(button(root, 'Bar 2'))
+    expect(onPractice.mock.calls[0]![0]).toMatchObject({ passage: { fromOcc: 0, toOcc: 2 }, hands: 'right' })
     click(bar)
     expect(bar.getAttribute('aria-pressed')).toBe('true')
     click(button(root, 'Work on bars 1–3'))

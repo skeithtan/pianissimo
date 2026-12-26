@@ -63,8 +63,9 @@ import `core/import/{client,hands,rolls,summary,limits,errors}` directly, never 
   Backup restore resolves a piece by `lastOpenedAt` (`mergePiece`), which a rename does not
   change: on a tie the local record, and its name, stay; a composer the rename removed is
   filled back in from the backup's record of the same score version.
-- **Continue practice**: the most recently opened piece with a saved resume position or active
-  Repeat receives the primary action (its stretched target; no chevron) and one context line,
+- **Continue practice**: the piece played last (`practicedAt`, U226; a finished one starts over "From
+  the start"), or while none has been since that is kept, the most recently opened piece with active
+  Repeat or a saved position past the start, receives the primary action (its stretched target; no chevron) and one context line,
   its status (`continuationContext`, no "Opened …" line): the mode unless it is Wait ("Listen", "Keep
   time", "Follow", U141), where it resumes ("From the start"
   at position 0, "From bar 9", "From bar 9, beat 3" off the first beat, "Repeat bars 5–8"),
@@ -102,12 +103,12 @@ import `core/import/{client,hands,rolls,summary,limits,errors}` directly, never 
 | `search.ts`, `SearchField.tsx` | Pure `searchWords` / `matchesSearch` (title and composer, no case or diacritics) and the header's field (L13). |
 | `selection.ts` | Pure: when to ask for the score/parts (`needsChoice`), `selectionProblem` (mirror of I8), `togglePart`. |
 | `review.ts` | Pure: `ReviewDraft` (hands per voice, confirmation, typed tempo + beat unit), `reviewGate` (what blocks saving; `tempoEntry` when the tempo is typed), `finalizeImport` (`applyHandAssignment` + `withUserTempo`, re-checked with `summarizeImport`), `defaultBeatUnit` from the meter. Stored pieces: `storedDraft`, `storedReviewChanges`, `finalizeStoredReview`. |
-| `ImportSummary.tsx` | Score and part names, hand assignments with staff-crossing diagrams, and required tempo entry. Change hands edits entire voices. Ambiguous voices require confirmation. Stored reviews show the controls immediately. |
+| `ImportSummary.tsx` | Score and part names, hand assignments with staff-crossing diagrams, and required tempo entry. Change hands edits entire voices. Ambiguous voices require confirmation. `StoredReviewView`: only the hands, editable at once, and the tempo, for a stored piece (U226). |
 | `ReviewPanels.tsx` | Reversible disclosures, aligned score counts, repeat totals and a chart of quarter-note tempo against unfolded position. |
 | `ScoreChecks.tsx` | Expandable findings for errors, unsupported passages, timing, octave lines, rolled chords, repeats, signature changes, warnings and importer notes. |
 | `ImportSheet.tsx` | Phase rendering; `StorageStatusLine`. |
-| `ConnectPianoCard.tsx` | `ConnectPianoCard` (nothing without Web MIDI) around `ConnectPiano({ service })`, the first-time piano card (U149). |
-| `ReviewSheet.tsx` | "Hands and tempo of “title”" for a stored piece (L5): loads the package, shows `ImportSummaryView` with every voice's hand editable and, when the user entered the tempo at import, that practice tempo; Save changes only when something changed and the L1 gate passes. |
+| `ConnectPianoCard.tsx` | `ConnectPianoCard` (nothing without Web MIDI) around `ConnectPiano({ service })`, the first-time piano card (U149); it says at once when the browser blocks MIDI (U226). |
+| `ReviewSheet.tsx` | "Hands and tempo of “title”" for a stored piece (L5): loads the package, shows `StoredReviewView` with every voice's hand editable and, when the user entered the tempo at import, that practice tempo; Save changes only when something changed and the L1 gate passes. |
 | `openings.ts` | What the rows look like (U157): each piece's ground, saved in its record (`PieceRecord.tile`, U224), and the opening its row draws, kept in `localStorage`; missing openings are read from their packages after the list shows. |
 | `PieceCard.tsx` | Card (ground, opening drawing, stretched Practice target, status line, icon-only Options) + delete and clear-history confirmation sheets. |
 | `continuation.ts` | Pure: which piece is featured (`continuingPiece`), its context line (`continuationContext`), and an ordinary row's status (`neverOpened`, `openedStatus`). |

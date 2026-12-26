@@ -151,6 +151,8 @@ export interface PiecePatch {
   readonly ladder?: LadderSettings | null
   /** Repeat mode is on (DECISIONS U98): Practice reopens it over `lastPassage`. */
   readonly repeatOpen?: boolean
+  /** The last bars recorded as played (DECISIONS U226). */
+  readonly practicedAt?: number
 }
 
 export interface PieceSink {
@@ -282,11 +284,19 @@ export interface AttemptSummary {
    * whole run.
    */
   readonly rough?: PassageRange
+  /** Where each bar with a wrong or missed note went wrong first (U227); absent when none did. */
+  readonly mistakePlaces?: readonly MistakePlace[]
   /**
    * A pass from memory (Memorize): bars played from memory (no wrong attack, no peek at any group
    * of the bar) of the bars played, and the places a peek showed. Absent for any other pass.
    */
   readonly memory?: MemoryTally
+}
+
+/** A bar (occurrence) with a mistake, and its first wrong or missed note's position in whole notes. */
+export interface MistakePlace {
+  readonly occ: number
+  readonly position: number
 }
 
 /**

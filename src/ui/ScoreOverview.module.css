@@ -199,6 +199,29 @@
   transition: opacity var(--dur-base) var(--ease-standard);
 }
 
+/* ── Places that went wrong in the last pass (U227) ─────────────────────── */
+/* Right under the notes, over the section names' line. */
+.marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: marks-in var(--dur-slow) var(--ease-standard);
+}
+@keyframes marks-in {
+  from {
+    opacity: 0;
+  }
+}
+.mark {
+  position: absolute;
+  bottom: calc(var(--overview-below, 0px) - 9px);
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
 /* ── Sections (I12) ─────────────────────────────────────────────────────── */
 /* An upward triangle on the section's first barline and its label, clipped with an ellipsis before
    the next section. */

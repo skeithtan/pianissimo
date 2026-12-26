@@ -8,14 +8,23 @@ import { formatSpeedPercent } from '../../ui/speed'
 import { modeLabel } from '../shared/modes'
 import { formatLastSpeed, formatRelativeTime } from './format'
 
-/** An import alone is not a practice session, even though it receives a last-opened time. */
+/**
+ * Something to go on with: a loop, or a place past the start. Opening a piece saves a place at the very
+ * start, and an import has a last-opened time: neither is practice.
+ */
 export function hasPracticeContext(piece: PieceRecord): boolean {
-  return piece.resume !== null || piece.repeatOpen === true
+  return piece.repeatOpen === true || (piece.resume !== null && !isZero(piece.resume.position))
 }
 
-/** The list is ordered by last opened; listening also changes that order, so never call it last practiced. */
+/**
+ * The Continue card's piece (U226): the one played last, also when it was finished (which clears its
+ * place). While none has a `practicedAt` (older records), the first in the last-opened order with
+ * something to go on with.
+ */
 export function continuingPiece(pieces: readonly PieceRecord[]): PieceRecord | undefined {
-  return pieces.find(hasPracticeContext)
+  let last: PieceRecord | undefined
+  for (const piece of pieces) if ((piece.practicedAt ?? 0) > (last?.practicedAt ?? 0)) last = piece
+  return last ?? pieces.find(hasPracticeContext)
 }
 
 /**
@@ -78,13 +87,9 @@ export function continuationContext(piece: PieceRecord, score: ScoreModel | null
   } else {
     const resume = piece.resume?.position
     position =
-      resume && isZero(resume)
+      !resume || isZero(resume)
         ? msg('From the start')
-        : score &&
-            score.occurrences.length > 0 &&
-            resume &&
-            cmp(resume, ZERO) > 0 &&
-            cmp(resume, score.totalDuration) < 0
+        : score && score.occurrences.length > 0 && cmp(resume, ZERO) > 0 && cmp(resume, score.totalDuration) < 0
           ? msg('From {0}', lowerFirst(resumeText(score, resume)))
           : msg('Saved position')
   }

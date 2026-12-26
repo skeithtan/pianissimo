@@ -12,6 +12,9 @@ import { msg } from '../i18n/messages'
  * With `onLoopChange`, the shown loop gets two edge handles that drag (or arrow-key) its start and
  * end a whole bar at a time; note-level edges stay a stage affair (U21).
  *
+ * With `marks`, a red dot stands under each place that went wrong in the last pass (U227). A press on or
+ * near one goes to it (`onMark`) instead of to the bar under the pointer.
+ *
  * With `map` (Memorize), each bar shows how it went from memory: nothing while not yet tried, a calm
  * filled bar when its latest complete traversal was from memory, an open outline when it needed a
  * peek or had a wrong note. Drawn imperatively, only the bars that changed.
@@ -58,6 +61,8 @@ const NARROW_DRAWING = { height: 28, thickness: 3.4 }
 const NARROW_PX = 560
 /** The drawing's width before it is measured. */
 const UNMEASURED_WIDTH = 1000
+/** A press this close to a mark's middle is on it (px): a finger's width around it. */
+const MARK_REACH_PX = 20
 /** Past this many bars the divisions would be a fence under the drawing. */
 const TICKED_BARS = 70
 
@@ -87,8 +92,20 @@ export interface ScoreOverviewProps {
   /** Spoken position, e.g. "Bar 12 of 61". Default counts occurrences. */
   readonly describe?: (occ: number, count: number) => string
   readonly disabled?: boolean
+  /** Places that went wrong in the last pass. Keep the array stable. */
+  readonly marks?: readonly OverviewMark[]
+  /** The marks in words, spoken after the position. */
+  readonly marksText?: string
+  /** A press on a mark, with its bar. */
+  readonly onMark?: (occ: number) => void
   /** Memorize's map: a state per bar (0 not tried, 1 from memory, 2 needed help), followed live. */
   readonly map?: OverviewMapSource
+}
+
+/** A marked place: its bar (occurrence index) and position in whole notes. */
+export interface OverviewMark {
+  readonly occ: number
+  readonly position: number
 }
 
 /** Per-bar states and the bars that changed in the last update (null: any may have). */
@@ -183,6 +200,9 @@ export function ScoreOverview({
   onLoopChange,
   describe = defaultDescribe,
   disabled,
+  marks,
+  marksText,
+  onMark,
   map,
 }: ScoreOverviewProps) {
   const root = useRef<HTMLDivElement>(null)
@@ -220,6 +240,22 @@ export function ScoreOverview({
       </div>
     )
   }, [measures])
+  const markLayer = useMemo(
+    () =>
+      marks && marks.length > 0 ? (
+        <div class={styles.marks} aria-hidden="true">
+          {marks.map((mark) => (
+            <span
+              key={mark.occ}
+              class={styles.mark}
+              data-testid="overview-mark"
+              style={{ left: `${progressAt(measures, mark.position) * 100}%` }}
+            />
+          ))}
+        </div>
+      ) : null,
+    [marks, measures],
+  )
   const played = useRef<HTMLDivElement>(null)
   const mapLayer = useMapLayer(map, measures)
   const playedNotes = useRef<HTMLDivElement>(null)
@@ -261,6 +297,8 @@ export function ScoreOverview({
     pending: number | null
     emitted: number | null
     moved: boolean
+    /** It began on a mark: without a drag, only the mark counts. */
+    onMark: boolean
     frame: number
   } | null>(null)
 
@@ -306,6 +344,22 @@ export function ScoreOverview({
     return occAtFraction(scrub.current.measures, fractionAt(event.clientX, rect.left, rect.width))
   }
 
+  /** The nearest mark within reach of the pointer. */
+  const markAt = (event: PointerEvent): OverviewMark | undefined => {
+    if (!marks || !onMark) return undefined
+    const rect = (root.current as HTMLDivElement).getBoundingClientRect()
+    const x = event.clientX - rect.left
+    let nearest: OverviewMark | undefined
+    let reach = MARK_REACH_PX
+    for (const mark of marks) {
+      const away = Math.abs(progressAt(measures, mark.position) * rect.width - x)
+      if (away > reach) continue
+      nearest = mark
+      reach = away
+    }
+    return nearest
+  }
+
   /** Emits the bar under the pointer: a seek, or the loop with the dragged edge on that bar (once per edge bar). */
   const emit = (occ: number): void => {
     const d = drag.current
@@ -326,16 +380,20 @@ export function ScoreOverview({
   const onPointerDown = (event: PointerEvent): void => {
     if (inactive || event.button !== 0 || !root.current) return
     root.current.setPointerCapture?.(event.pointerId)
+    const mark = markAt(event)
     drag.current = {
       pointer: event.pointerId,
       edge: null,
       base: null,
       pending: null,
-      emitted: null,
+      emitted: mark?.occ ?? null,
       moved: false,
+      onMark: mark !== undefined,
       frame: 0,
     }
-    emit(occAt(event)) // a tap seeks at once; the drag is throttled below
+    // A tap seeks at once; the drag is throttled below.
+    if (mark) onMark?.(mark.occ)
+    else emit(occAt(event))
   }
 
   /** A pointer down on a loop handle starts an edge drag instead of a scrub (and never seeks). */
@@ -346,7 +404,16 @@ export function ScoreOverview({
     // A whole-bar edge already sits on its bar: dragging within it emits nothing. A note-level
     // edge snaps to its bar's barline as soon as the drag moves.
     const at = edge === 'start' ? (loop.start ? null : loop.fromOcc) : loop.end ? null : loop.toOcc
-    drag.current = { pointer: event.pointerId, edge, base: loop, pending: null, emitted: at, moved: false, frame: 0 }
+    drag.current = {
+      pointer: event.pointerId,
+      edge,
+      base: loop,
+      pending: null,
+      emitted: at,
+      moved: false,
+      onMark: false,
+      frame: 0,
+    }
   }
 
   const onHandleKey = (edge: LoopEdge, event: KeyboardEvent): void => {
@@ -377,7 +444,7 @@ export function ScoreOverview({
     const d = drag.current
     if (!d || d.pointer !== event.pointerId) return
     if (d.frame !== 0) cancelAnimationFrame(d.frame)
-    if (event.type === 'pointerup' && (!d.edge || d.moved)) emit(occAt(event))
+    if (event.type === 'pointerup' && (d.moved || (!d.edge && !d.onMark))) emit(occAt(event))
     drag.current = null
   }
 
@@ -399,6 +466,7 @@ export function ScoreOverview({
     if (target !== current) onScrub(target)
   }
 
+  const spoken = count === 0 ? '' : [describe(current, count), section].filter(Boolean).join(', ')
   return (
     <div
       ref={root}
@@ -411,9 +479,7 @@ export function ScoreOverview({
       aria-valuemin={1}
       aria-valuemax={Math.max(1, count)}
       aria-valuenow={count === 0 ? 0 : current + 1}
-      aria-valuetext={
-        count === 0 ? msg('No score') : section ? `${describe(current, count)}, ${section}` : describe(current, count)
-      }
+      aria-valuetext={count === 0 ? msg('No score') : marksText ? `${spoken}. ${marksText}` : spoken}
       aria-disabled={inactive || undefined}
       data-disabled={inactive || undefined}
       onPointerDown={onPointerDown}
@@ -440,6 +506,7 @@ export function ScoreOverview({
         ) : null}
       </div>
       {sectionLayer}
+      {markLayer}
       {loopPresence.mounted && shownExtent ? (
         <div
           class={styles.loop}

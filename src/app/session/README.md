@@ -357,7 +357,8 @@ Stores (subscribe from the view):
   step (from the MIDI path) and the periodic resume position are debounced. `resume` in Wait and Keep
   time only (`#saveResume`; U72: looking at a piece never moves the practice place), on
   pause/seek/hide/dispose and every ≥ 5 s of reading (from the frame, never per event); cleared at the
-  end of the piece. Attempts, traversals and abandon events come from those two modes only. The last
+  end of the piece. `practicedAt` (debounced) with every attempt or traversal recorded (U226: the
+  Library's Continue card). Attempts, traversals and abandon events come from those two modes only. The last
   result, corrections and streak are never saved: a session opened with
   `repeat: true` from the stored loop (`PracticeScreen`) starts paused at the loop start with no
   result, the ladder restarting from the stored speed.

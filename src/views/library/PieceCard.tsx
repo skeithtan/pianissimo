@@ -320,10 +320,11 @@ export function PieceCard({
                   <Button variant="ghost" icon="hand" onClick={() => show('review')}>
                     {msg('Review hands and tempo…')}
                   </Button>
-                  <Button variant="ghost" icon="restart" onClick={() => show('clear')}>
+                  <hr />
+                  <Button variant="ghost" icon="restart" data-erases="" onClick={() => show('clear')}>
                     {msg('Clear practice history…')}
                   </Button>
-                  <Button variant="ghost" icon="trash" onClick={() => show('delete')}>
+                  <Button variant="ghost" icon="trash" data-erases="" onClick={() => show('delete')}>
                     {msg('Delete…')}
                   </Button>
                 </div>

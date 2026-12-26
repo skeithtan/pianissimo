@@ -932,8 +932,9 @@ describe('the piano goes away and comes back (U42, U71)', () => {
     expect(ui(h)).toMatchObject({ mode: 'wait', inputDisconnected: false, startEnabled: true, startReason: null })
     expect(ui(h).playing).toBe(false)
     expect(h.attempts).toHaveLength(1)
-    // Only the place it had reached was saved: not the mode, the hands or anything else.
-    expect(h.saves.slice(saves).every((s) => Object.keys(s.patch).join() === 'resume')).toBe(true)
+    // Only the place it had reached was saved, and when it was played: not the mode, the hands or anything else.
+    const saved = h.saves.slice(saves).flatMap((s) => Object.keys(s.patch))
+    expect(new Set(saved)).toEqual(new Set(['resume', 'practicedAt']))
     h.session.resume()
     await vi.waitFor(() => expect(h.session.engine.state.phase).toBe('running'))
     h.frames.flush()

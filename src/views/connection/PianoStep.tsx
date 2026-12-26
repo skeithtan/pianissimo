@@ -35,6 +35,7 @@ export function PianoStep({
 }) {
   const route = settings.value.route
   const granted = snap.access === 'granted'
+  const connected = granted && snap.input?.connected === true
   const request = () => void service.connect()
   return (
     <Step
@@ -43,7 +44,12 @@ export function PianoStep({
       title={msg('Your piano')}
       status={status}
       problem={snap.access === 'denied' || snap.access === 'error'}
-      lead={msg('Let Pianissimo hear your piano, and choose the port it sends its keys and pedals on.')}
+      settled={connected}
+      lead={
+        connected
+          ? msg('Remembered on this device.')
+          : msg('Let Pianissimo hear your piano, and choose the port it sends its keys and pedals on.')
+      }
     >
       {granted ? (
         <InputBody snap={snap} service={service} route={route} />
@@ -159,13 +165,7 @@ function InputBody({ snap, service, route }: { snap: MidiSnapshot; service: Midi
           </p>
         </Callout>
       ) : null}
-      {snap.input?.connected ? (
-        <Help>
-          {msg(
-            'Play a few keys softly and loudly, a chord, and each pedal. Every press and release should appear once in Live input, with its velocity.',
-          )}
-        </Help>
-      ) : null}
+      {snap.input?.connected ? <Help>{msg('Play a few keys and each pedal. They light up below.')}</Help> : null}
     </>
   )
 }

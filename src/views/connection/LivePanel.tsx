@@ -72,7 +72,7 @@ export function LivePanel({
         <h4 id="connection-live-title">{msg('Live input')}</h4>
         <span class={styles.liveStatus} data-on={listening ? '' : undefined}>
           <span class={styles.liveDot} aria-hidden="true" />
-          {listening ? msg('Listening to {0}', snap.input!.name) : msg('No input selected')}
+          {listening ? msg('Listening') : msg('No input selected')}
         </span>
       </header>
 

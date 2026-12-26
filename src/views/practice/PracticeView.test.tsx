@@ -1395,7 +1395,7 @@ describe('PracticeView', () => {
       const switches = accessibleMenuSwitches(menu).map(switchName)
       expect(switches).toEqual(['Metronome', 'Show keys'])
       expect(hasRecordIcon(byLabel(menu, 'Record performance'))).toBe(true)
-      expect(menu.textContent).toContain('Connected · Test piano')
+      expect(byLabel(menu, 'MIDI status: Connected · Test piano. Open Piano and sound')?.textContent).toBe('Test piano')
       expect(byLabel(menu, 'Settings')).not.toBeNull()
       // Show keys opens the guide slot from the menu.
       const keys = accessibleMenuSwitches(menu).find((el) => switchName(el) === 'Show keys')
@@ -1424,7 +1424,7 @@ describe('PracticeView', () => {
       const menu = dialog()!
       const switches = accessibleMenuSwitches(menu).map(switchName)
       expect(switches).toEqual(['Metronome'])
-      expect(menu.textContent).toContain('Connected · Test piano')
+      expect(byLabel(menu, 'MIDI status: Connected · Test piano. Open Piano and sound')?.textContent).toBe('Test piano')
       expect($(root, '[data-testid="guide-slot"]')?.dataset['open']).toBe('false')
     })
 

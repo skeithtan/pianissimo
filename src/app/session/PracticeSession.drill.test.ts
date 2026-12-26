@@ -78,6 +78,8 @@ describe('PracticeSession drillSpot and endDrill', () => {
     expect(h.saves.slice(savesBefore)).toEqual([])
 
     // Play three clean passes in the drill -> reaches target of 3.
+    // Nothing of the drill is kept but that the piece was played (U226).
+    const kept = () => h.saves.slice(savesBefore).filter((s) => Object.keys(s.patch).join() !== 'practicedAt')
     playTimeline(h)
     expect(h.session.ui.get().lastResult?.streak).toBe(1)
     expect(h.session.ui.get().lastResult?.targetReached).toBe(false)
@@ -90,7 +92,7 @@ describe('PracticeSession drillSpot and endDrill', () => {
     expect(doneResult.streak).toBe(3)
     expect(doneResult.targetReached).toBe(true)
     expect(h.session.ui.get().drill).toEqual({ returnText: 'Bars 1–2' })
-    expect(h.saves.slice(savesBefore)).toEqual([])
+    expect(kept()).toEqual([])
 
     // endDrill restores loop, Repeat, target, and ladder without persisting.
     h.session.endDrill()
@@ -101,7 +103,7 @@ describe('PracticeSession drillSpot and endDrill', () => {
     expect(restored.repeatTarget).toBe(5)
     expect(restored.ladder).toEqual({ goal: 1, step: 0.05, done: false })
     expect(restored.playing).toBe(false)
-    expect(h.saves.slice(savesBefore)).toEqual([])
+    expect(kept()).toEqual([])
   })
 
   it('restores "no loop" and Repeat off when the drill started from a non-Repeat pass', async () => {

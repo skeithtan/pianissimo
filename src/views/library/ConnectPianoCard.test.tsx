@@ -97,10 +97,13 @@ describe('the connect card (U149)', () => {
       const root = open('deny')
       expect(untranslatedText(root)).toEqual([])
       await press(root, msg('Connect'))
+      expect(root.textContent).toContain(msg('MIDI is blocked for this site'))
       expect(root.textContent).toContain(
-        msg('The browser is blocking your piano. Allow it for this site in the browser’s settings.'),
+        msg('Allow it in the browser’s settings, or open any piece to listen and read.'),
       )
       expect(untranslatedText(root)).toEqual([])
+      await press(root, msg('Show me how'))
+      expect(connectionOpen.value).toBe(true)
     } finally {
       restore()
     }

@@ -126,6 +126,29 @@ describe('KeyboardGuide', () => {
     expect(Number(bar(60)!.getAttribute('y'))).toBeLessThan(ROLL_GAP + 3)
   })
 
+  it('on a phone shows three octaves around the keys to play and slides to them (U228)', async () => {
+    setPanelWidth(378)
+    const target = (...midi: number[]) => midi.map((m) => key(m, 'target', String(m)))
+    const board = () => host.querySelector<SVGSVGElement>('[data-part="board"]')!
+    await mount({ keys: target(60, 64), labels: false, windowed: true })
+    const first = board()
+    const height = first.getAttribute('height')
+    // 21 white keys of 18 px fill the panel; the whole piano is still drawn.
+    expect(Number(first.getAttribute('width'))).toBe(52 * 18)
+    expect(host.querySelectorAll('[data-part="white-keys"] rect')).toHaveLength(52)
+    const at = first.style.transform
+    await mount({ keys: target(65, 67), labels: false, windowed: true })
+    expect(board().style.transform).toBe(at)
+    await mount({ keys: target(96), labels: false, windowed: true })
+    expect(board()).toBe(first)
+    expect(board().style.transform).not.toBe(at)
+    // A chord wider than the window: smaller keys, the same height.
+    await mount({ keys: target(36, 84), labels: false, windowed: true })
+    expect(Number(board().getAttribute('width'))).toBeLessThan(52 * 18)
+    expect(board().getAttribute('height')).toBe(height)
+    expect(host.querySelectorAll('[data-part="locator-mark"]')).toHaveLength(2)
+  })
+
   it('shows the roll direction for a marked arpeggio', async () => {
     await mount({ keys: [key(60, 'target', 'C4'), key(67, 'target', 'G4')], rollDirection: 'down' })
     expect(host.querySelector('[data-part="roll"]')?.getAttribute('data-direction')).toBe('down')

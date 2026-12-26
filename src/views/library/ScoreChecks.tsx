@@ -2,20 +2,17 @@ import type { ComponentChildren } from 'preact'
 import { useId, useState } from 'preact/hooks'
 import { settings } from '../../app/state'
 import type { ImportSummary as Summary } from '../../core/import/summary'
-import { importMessage } from '../../i18n/importMessage'
 import { msg } from '../../i18n/messages'
 import { Icon } from '../../ui/icons'
 import { formatDiagnostic } from './format'
-import { importIssues } from './review'
 import { Reveal } from './ReviewPanels'
 import styles from './library.module.css'
 import review from './review.module.css'
 
-type CheckKind = 'errors' | 'unsupported' | 'timing' | 'ottava' | 'rolls' | 'repeats' | 'changes' | 'warnings' | 'info'
+type CheckKind = 'ottava' | 'rolls' | 'repeats' | 'changes' | 'info'
 
 function CheckMark({ kind }: { kind: CheckKind }) {
   if (kind === 'info') return <Icon name="info" size={24} />
-  if (kind === 'errors' || kind === 'warnings') return <Icon name="alert" size={24} />
   return (
     <svg
       width="30"
@@ -28,12 +25,7 @@ function CheckMark({ kind }: { kind: CheckKind }) {
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      {kind === 'timing' ? (
-        <>
-          <path d="M3 19a13 13 0 0 1 26 0C25 6 7 6 3 19Z" fill="currentColor" stroke-width=".8" />
-          <circle cx="16" cy="17.5" r="3.1" fill="currentColor" stroke="none" />
-        </>
-      ) : kind === 'repeats' ? (
+      {kind === 'repeats' ? (
         <>
           <path d="M8 4v20" stroke-width="4" />
           <path d="M13 4v20" />
@@ -64,13 +56,8 @@ function CheckMark({ kind }: { kind: CheckKind }) {
             />
           ))}
         </>
-      ) : kind === 'changes' ? (
-        <path d="M12 5v19M20 3v19M7 12l18-5M7 20l18-5" stroke-width="2.2" />
       ) : (
-        <>
-          <path d="M3 4h26M3 9h26M3 14h26M3 19h26M3 24h26" stroke-width="1.3" opacity=".55" />
-          <path d="M5 4v20M27 4v20M10 18l12-8" stroke-width="2" />
-        </>
+        <path d="M12 5v19M20 3v19M7 12l18-5M7 20l18-5" stroke-width="2.2" />
       )}
     </svg>
   )
@@ -80,7 +67,6 @@ function Check({
   kind,
   title,
   counts,
-  tone,
   children,
   selected,
   select,
@@ -88,7 +74,6 @@ function Check({
   kind: CheckKind
   title: string
   counts: Record<CheckKind, number>
-  tone?: 'warning' | 'danger'
   selected: CheckKind | null
   select: (value: CheckKind | null) => void
   children: ComponentChildren
@@ -105,7 +90,6 @@ function Check({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => select(open ? null : kind)}
-        data-tone={tone}
       >
         <span class={review.checkName}>{title}</span>
         <span class={review.mark}>
@@ -115,7 +99,7 @@ function Check({
         <Icon name="down" size={16} />
       </button>
       <Reveal id={id} open={open}>
-        <div class={review.report} data-tone={tone} role="region" aria-label={title}>
+        <div class={review.report} role="region" aria-label={title}>
           {children}
         </div>
       </Reveal>
@@ -123,25 +107,15 @@ function Check({
   )
 }
 
-/** `compact`: the import review already lists errors, warnings, unsupported passages and timing above. */
-export function ScoreChecks({ summary, compact = false }: { summary: Summary; compact?: boolean }) {
+/** What else the importer read: the review above already lists errors, warnings, unsupported passages and timing. */
+export function ScoreChecks({ summary }: { summary: Summary }) {
   const [selected, select] = useState<CheckKind | null>(null)
-  const d = summary.diagnostics
-  const errors = d.list.filter((x) => x.severity === 'error')
-  const { warnings } = importIssues(summary)
   // Hand assignments can change here. Their diagrams already show the current
   // staff crossings, whereas the importer's original wording is fixed.
-  const infos = d.list.filter((x) => x.severity === 'info' && x.code !== 'hand-cross-staff')
-  // List each distinct timing note once per printed bar across parts and passes.
-  const timing = [...new Map(summary.timingIssues.map((t) => [JSON.stringify([t.bar, t.kind, t.text]), t])).values()]
+  const infos = summary.diagnostics.list.filter((x) => x.severity === 'info' && x.code !== 'hand-cross-staff')
   const r = summary.repeats
   const ch = summary.changes
-  // The missing tempo and hand confirmation already have their own controls.
   const counts = {
-    errors: compact ? 0 : errors.length,
-    warnings: compact ? 0 : warnings.length,
-    unsupported: compact ? 0 : summary.unsupported.length,
-    timing: compact ? 0 : timing.length,
     ottava: summary.ottavas.length,
     rolls: summary.rolls.length,
     repeats: r.repeatedBars.length,
@@ -151,52 +125,10 @@ export function ScoreChecks({ summary, compact = false }: { summary: Summary; co
   const size = Object.values(counts).filter(Boolean).length
   if (!size) return null
   const controls = { selected, select, counts }
-  const columns = size === 5 || size === 6 || size === 9 ? 3 : Math.min(size, 4)
+  const columns = size === 5 ? 3 : size
   return (
     <section class={review.checks} aria-labelledby="import-checks" style={{ '--columns': columns }} data-size={size}>
       <h4 id="import-checks">{msg('Score check')}</h4>
-      <Check {...controls} kind="errors" title={msg('Errors')} tone="danger">
-        <ul>
-          {errors.map((x, i) => (
-            <li key={i}>{formatDiagnostic(x, settings.value.naming)}</li>
-          ))}
-        </ul>
-      </Check>
-      <Check {...controls} kind="warnings" title={msg('Warnings')} tone="warning">
-        <ul>
-          {warnings.map((x, i) => (
-            <li key={i}>{formatDiagnostic(x, settings.value.naming)}</li>
-          ))}
-        </ul>
-      </Check>
-      <Check {...controls} kind="unsupported" title={msg('Unsupported passages')} tone="warning">
-        <>
-          <p class={styles.muted}>
-            {msg('You can view these bars, but they are left out of scored practice. No notes are dropped.')}
-          </p>
-          <ul>
-            {summary.unsupported.map((u, i) => (
-              <li key={i}>
-                {u.bars.includes('–') ? msg('Bars') : msg('Bar')} {u.bars}: {importMessage(u.message)}
-              </li>
-            ))}
-          </ul>
-        </>
-      </Check>
-      <Check {...controls} kind="timing" title={msg('Timing issues')} tone="warning">
-        <>
-          <p class={styles.muted}>
-            {msg('Fermatas, rit. and similar marks have no exact duration, so timing is not scored across them.')}
-          </p>
-          <ul>
-            {timing.map((t, i) => (
-              <li key={i}>
-                {msg('Bar')} {t.bar}: {importMessage(t.text)}
-              </li>
-            ))}
-          </ul>
-        </>
-      </Check>
       <Check {...controls} kind="ottava" title={msg('Ottava lines')}>
         <ul>
           {summary.ottavas.map((o) => (

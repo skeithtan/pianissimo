@@ -38,6 +38,14 @@ describe('mergePiece', () => {
     expect(mergePiece({ ...withTempo, lastOpenedAt: 999 }, bare)).toMatchObject({ userTempo: { beatBpm: 80 } })
   })
 
+  it('keeps the later time it was played (U226)', () => {
+    const newer = { ...local, lastOpenedAt: 200 }
+    expect(mergePiece({ ...local, practicedAt: 90 }, { ...newer, practicedAt: 40 }).practicedAt).toBe(90)
+    expect(mergePiece({ ...local, practicedAt: 90 }, newer).practicedAt).toBe(90)
+    expect(mergePiece(local, { ...newer, practicedAt: 40 }).practicedAt).toBe(40)
+    expect('practicedAt' in mergePiece(local, newer)).toBe(false)
+  })
+
   it('keeps the color the piece has here, whichever record is newer (U224)', () => {
     const newer = { ...local, lastOpenedAt: 200 }
     expect(mergePiece({ ...local, tile: 1 }, { ...newer, tile: 4 }).tile).toBe(1)
